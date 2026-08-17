@@ -28,3 +28,10 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+build/
+.dart_tool/
+*.iml
+.idea/
+*.env
+ios/Pods/
