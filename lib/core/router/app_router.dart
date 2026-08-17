@@ -8,7 +8,7 @@ import 'go_router_refresh_stream.dart';
 import '../../features/auth/controllers/auth_controller.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final authService = ref.watch(authServiceProvider);
+final authService = ref.watch(authServiceProvider);
 
   return GoRouter(
     initialLocation: '/splash',
@@ -26,6 +26,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       return null;
     },
+    
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/auth', builder: (_, _) => const AuthScreen()),
@@ -65,3 +66,18 @@ GoRoute(
     ],
   );
 });
+
+/// Чистая функция редиректа. Вынесена отдельно, чтобы покрыть её
+/// unit-тестами (критичное правило безопасности Фазы 5):
+/// при signedIn == false ЛЮБОЙ маршрут ведёт на /auth.
+String? authRedirect({
+  required bool signedIn,
+  required String matchedLocation,
+}) {
+  final onAuth = matchedLocation == '/auth';
+  final onSplash = matchedLocation == '/splash';
+
+  if (!signedIn && !onAuth) return '/auth';
+  if (signedIn && (onAuth || onSplash)) return '/';
+  return null;
+}
