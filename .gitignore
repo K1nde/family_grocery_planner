@@ -35,3 +35,4 @@ build/
 .idea/
 *.env
 ios/Pods/
+app/google-services.json
