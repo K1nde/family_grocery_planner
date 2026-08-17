@@ -1,25 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class FamilyGroceryPlannerApp extends StatelessWidget {
+import '../core/router/app_router.dart';
+import '../ui/theme/app_theme.dart'; // адаптируйте под имя вашего файла темы
+
+class FamilyGroceryPlannerApp extends ConsumerWidget {
   const FamilyGroceryPlannerApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Family Grocery Planner',
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(routerProvider);
+
+    return MaterialApp.router(
+      title: 'Family Shopping Planner',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF2E7D32),
-      ),
-      home: const Scaffold(
-        body: Center(
-          child: Text(
-            'Family Grocery Planner setup OK',
-            textAlign: TextAlign.center,
-          ),
-        ),
-      ),
+      theme: AppTheme.light,   // замените на ваш реальный геттер темы
+      routerConfig: router,
     );
   }
 }

@@ -1,26 +1,18 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'ui/screens/auth/auth_screen.dart';
-import 'ui/screens/family_setup/family_setup_screen.dart';
-import 'ui/theme/app_theme.dart';
-import 'ui/screens/settings/settings_screen.dart';
+import 'app/app.dart'; // или как у вас называется корневой виджет
+import 'firebase_options.dart';
 
-void main() {
-  runApp(const FamilyShoppingPlannerApp());
-}
-
-class FamilyShoppingPlannerApp extends StatelessWidget {
-  const FamilyShoppingPlannerApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Family Shopping Planner',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
-      home: const SettingsScreen(),
-    );
-  }
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  runApp(
+    const ProviderScope(   // <-- ОБЯЗАТЕЛЬНО обёртываем всё приложение
+      child: FamilyGroceryPlannerApp(),
+    ),
+  );
 }

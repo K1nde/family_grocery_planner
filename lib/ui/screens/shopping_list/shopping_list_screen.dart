@@ -266,7 +266,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                   horizontal: AppSpacing.screenPadding,
                 ),
                 itemCount: StoreType.values.length + 1,
-                separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+                separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return AppFilterChip(
@@ -310,7 +310,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                   : ListView.separated(
                       padding: const EdgeInsets.all(AppSpacing.screenPadding),
                       itemCount: visibleItems.length,
-                      separatorBuilder: (_, __) =>
+                      separatorBuilder: (_, _) =>
                           const SizedBox(height: AppSpacing.sm),
                       itemBuilder: (context, index) {
                         final item = visibleItems[index];
