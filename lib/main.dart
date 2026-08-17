@@ -1,15 +1,26 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
 
-import 'app/app.dart';
-import 'firebase_options.dart';
+import 'ui/screens/auth/auth_screen.dart';
+import 'ui/screens/family_setup/family_setup_screen.dart';
+import 'ui/theme/app_theme.dart';
+import 'ui/screens/settings/settings_screen.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+void main() {
+  runApp(const FamilyShoppingPlannerApp());
+}
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+class FamilyShoppingPlannerApp extends StatelessWidget {
+  const FamilyShoppingPlannerApp({super.key});
 
-  runApp(const FamilyGroceryPlannerApp());
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Family Shopping Planner',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.system,
+      home: const SettingsScreen(),
+    );
+  }
 }
