@@ -1,4 +1,4 @@
-## PRD: Family Shopping Planner (MVP)
+## PRD: Family Grocery Planner (MVP)
 
 **Продукт:** мобильное приложение для совместного семейного планирования покупок.  
 **Платформы MVP:** iOS / Android.  
