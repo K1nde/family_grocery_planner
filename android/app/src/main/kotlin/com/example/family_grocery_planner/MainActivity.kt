@@ -1,4 +1,4 @@
-package com.example.family_grocery_planner
+package com.K1nde.family_grocery_planner
 
 import io.flutter.embedding.android.FlutterActivity
 
