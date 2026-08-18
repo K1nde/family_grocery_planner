@@ -1,123 +1,92 @@
 // lib/features/auth/data/auth_service.dart
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/errors/auth_exception.dart';
 
 class AuthService {
-  AuthService({FirebaseAuth? auth}) : _auth = auth ?? FirebaseAuth.instance;
-
-  final FirebaseAuth _auth;
-
   static const int minPasswordLength = 6;
 
-  User? get currentUser => _auth.currentUser;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  bool get isSignedIn => _auth.currentUser != null;
+  /// Проверяет, что текущий пользователь действительно существует на сервере.
+  /// Если токен невалиден (пользователь удалён из консоли) — делает signOut.
+  Future<void> validateSession() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
 
-  /// Единственный источник правды для роутера и Riverpod.
-  Stream<User?> get authStateChanges => _auth.authStateChanges();
+    try {
+      await user.getIdToken(true);
+    } catch (e) {
+      await _auth.signOut();
+    }
+  }
 
-  /// Регистрация. displayName опционален — по UX_FLOWS,
-  /// чтобы участники семьи видели, кто добавил товар.
-  Future<User> signUp({
+  Future<void> signUp({
     required String email,
     required String password,
     String? displayName,
   }) async {
-    _validateEmail(email);
-    _validatePassword(password);
-
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
+        email: email,
         password: password,
       );
-
       final user = credential.user;
-      if (user == null) throw const AuthException(AuthErrorCode.unknown);
-
-      final name = displayName?.trim() ?? '';
-      if (name.isNotEmpty) {
-        await user.updateDisplayName(name);
-        await user.reload();
-        return _auth.currentUser ?? user;
+      if (user == null) {
+        throw const AuthException(
+          AuthErrorCode.unknown,
+          'Failed to create user',
+        );
       }
-      return user;
+
+      // Создаём документ пользователя в Firestore
+      await _firestore.collection('users').doc(user.uid).set({
+        'uid': user.uid,
+        'email': email,
+        'displayName': displayName ?? '',
+        'familyId': null,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      if (displayName != null && displayName.isNotEmpty) {
+        await user.updateDisplayName(displayName);
+      }
     } on FirebaseAuthException catch (e) {
-      throw AuthException(_mapErrorCode(e.code), e.message);
+      throw AuthException.fromFirebase(e);
+    } catch (e) {
+      if (e is AuthException) rethrow;
+      throw AuthException(
+        AuthErrorCode.unknown,
+        'Could not create account. Please try again.',
+        e,
+      );
     }
   }
 
-  Future<User> signIn({
+  Future<void> signIn({
     required String email,
     required String password,
   }) async {
-    _validateEmail(email);
-    if (password.isEmpty) {
-      throw const AuthException(AuthErrorCode.invalidCredentials);
-    }
-
     try {
-      final credential = await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
+      await _auth.signInWithEmailAndPassword(
+        email: email,
         password: password,
       );
-      final user = credential.user;
-      if (user == null) throw const AuthException(AuthErrorCode.unknown);
-      return user;
     } on FirebaseAuthException catch (e) {
-      throw AuthException(_mapErrorCode(e.code), e.message);
+      throw AuthException.fromFirebase(e);
+    } catch (e) {
+      if (e is AuthException) rethrow;
+      throw AuthException(
+        AuthErrorCode.unknown,
+        'Could not sign in. Please try again.',
+        e,
+      );
     }
   }
 
-  Future<void> signOut() => _auth.signOut();
-
-  /// Метод готов на будущее; UI "Forgot password" в MVP не критичен.
-  Future<void> sendPasswordResetEmail(String email) async {
-    _validateEmail(email);
-    try {
-      await _auth.sendPasswordResetEmail(email: email.trim());
-    } on FirebaseAuthException catch (e) {
-      throw AuthException(_mapErrorCode(e.code), e.message);
-    }
-  }
-
-  // ---------- Валидация (client-side, до запроса) ----------
-
-  static final RegExp _emailRegExp = RegExp(
-    r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
-  );
-
-  void _validateEmail(String email) {
-    if (!_emailRegExp.hasMatch(email.trim())) {
-      throw const AuthException(AuthErrorCode.invalidEmail);
-    }
-  }
-
-  void _validatePassword(String password) {
-    if (password.length < minPasswordLength) {
-      throw const AuthException(AuthErrorCode.weakPassword);
-    }
-  }
-
-  AuthErrorCode _mapErrorCode(String code) {
-    switch (code) {
-      case 'invalid-email':
-        return AuthErrorCode.invalidEmail;
-      case 'email-already-in-use':
-        return AuthErrorCode.emailAlreadyInUse;
-      case 'weak-password':
-        return AuthErrorCode.weakPassword;
-      case 'wrong-password':
-      case 'invalid-credential':
-        return AuthErrorCode.invalidCredentials;
-      case 'user-not-found':
-        return AuthErrorCode.userNotFound;
-      case 'too-many-requests':
-        return AuthErrorCode.tooManyRequests;
-      case 'network-request-failed':
-        return AuthErrorCode.networkError;
-      default:
-        return AuthErrorCode.unknown;
-    }
+  Future<void> signOut() async {
+    await _auth.signOut();
   }
 }

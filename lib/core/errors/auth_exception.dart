@@ -1,43 +1,77 @@
 // lib/core/errors/auth_exception.dart
+import 'package:firebase_auth/firebase_auth.dart';
+
+/// Коды ошибок авторизации для типизированной обработки в UI.
 enum AuthErrorCode {
   invalidEmail,
   emailAlreadyInUse,
   weakPassword,
-  invalidCredentials,
+  wrongPassword,
   userNotFound,
-  tooManyRequests,
   networkError,
   unknown,
 }
 
+/// Исключение, которое бросает AuthService.
+/// Содержит код ошибки и человеко-читаемое сообщение для UI.
 class AuthException implements Exception {
-  const AuthException(this.code, [this.originalMessage]);
-
   final AuthErrorCode code;
-  final String? originalMessage;
+  final String userMessage;
+  final Object? originalError;
 
-  /// Пользовательское сообщение — по спецификации UX_FLOWS.
-  String get userMessage {
-    switch (code) {
-      case AuthErrorCode.invalidEmail:
-        return 'Enter a valid email address';
-      case AuthErrorCode.emailAlreadyInUse:
-        return 'This email is already registered';
-      case AuthErrorCode.weakPassword:
-        return 'Password must be at least 6 characters';
-      case AuthErrorCode.invalidCredentials:
-        return 'Incorrect email or password';
-      case AuthErrorCode.userNotFound:
-        return 'No account found with this email';
-      case AuthErrorCode.tooManyRequests:
-        return 'Too many attempts. Please try again later';
-      case AuthErrorCode.networkError:
-        return 'No internet connection. Try again.';
-      case AuthErrorCode.unknown:
-        return 'Could not complete the request. Please try again.';
-    }
-  }
+  const AuthException(this.code, this.userMessage, [this.originalError]);
 
   @override
-  String toString() => 'AuthException($code): $originalMessage';
+  String toString() => 'AuthException($code): $userMessage';
+
+  /// Преобразует FirebaseAuthException в AuthException
+  /// с понятным сообщением для пользователя.
+  factory AuthException.fromFirebase(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-email':
+        return const AuthException(
+          AuthErrorCode.invalidEmail,
+          'Enter a valid email address',
+        );
+      case 'email-already-in-use':
+        return const AuthException(
+          AuthErrorCode.emailAlreadyInUse,
+          'This email is already registered',
+        );
+      case 'weak-password':
+        return const AuthException(
+          AuthErrorCode.weakPassword,
+          'Password must be at least 6 characters',
+        );
+      case 'wrong-password':
+      case 'invalid-credential':
+      case 'user-disabled':
+        return const AuthException(
+          AuthErrorCode.wrongPassword,
+          'Incorrect email or password',
+        );
+      case 'user-not-found':
+        return const AuthException(
+          AuthErrorCode.userNotFound,
+          'No account found with this email',
+        );
+      case 'network-request-failed':
+      case 'ERROR_INTERNET_DISCONNECTED':
+        return const AuthException(
+          AuthErrorCode.networkError,
+          'No internet connection. Try again.',
+        );
+      case 'too-many-requests':
+        return const AuthException(
+          AuthErrorCode.unknown,
+          'Too many attempts. Please try again later.',
+        );
+      default:
+        return AuthException(
+          AuthErrorCode.unknown,
+          e.message ?? 'Authentication failed. Please try again.',
+          e,
+        );
+    }
+  }
 }

@@ -1,26 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../ui/components/feedback/app_snackbar.dart';
+import '../../../ui/theme/app_spacing.dart';
+import '../../../features/family/presentation/providers/family_setup_providers.dart';
 
-import '../../components/buttons/app_button.dart';
-import '../../components/feedback/app_snackbar.dart';
-import '../../components/fields/app_text_field.dart';
-import '../../theme/app_spacing.dart';
+enum _FamilySetupMode { choice, create, join }
 
-enum _FamilySetupMode {
-  choice,
-  create,
-  join,
-}
-
-class FamilySetupScreen extends StatefulWidget {
+class FamilySetupScreen extends ConsumerStatefulWidget {
   const FamilySetupScreen({super.key});
 
   @override
-  State<FamilySetupScreen> createState() => _FamilySetupScreenState();
+  ConsumerState<FamilySetupScreen> createState() => _FamilySetupScreenState();
 }
 
-class _FamilySetupScreenState extends State<FamilySetupScreen> {
+class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
   _FamilySetupMode _mode = _FamilySetupMode.choice;
-
   final _familyNameController = TextEditingController();
   final _inviteCodeController = TextEditingController();
 
@@ -31,130 +26,138 @@ class _FamilySetupScreenState extends State<FamilySetupScreen> {
     super.dispose();
   }
 
-  void _backToChoice() {
-    setState(() {
-      _mode = _FamilySetupMode.choice;
-    });
+  void _backToChoice() => setState(() => _mode = _FamilySetupMode.choice);
+
+  Future<void> _createFamily() async {
+    final name = _familyNameController.text.trim();
+    await ref.read(createFamilyProvider.notifier).createFamily(name);
   }
+
+  Future<void> _joinFamily() async {
+    final code = _inviteCodeController.text.trim().toUpperCase();
+    await ref.read(joinFamilyProvider.notifier).joinFamily(code);
+  }
+
+  // --- РЕАЛИЗАЦИЯ UI ДЛЯ РАЗНЫХ РЕЖИМОВ ---
 
   List<Widget> _buildChoice(BuildContext context) {
     final theme = Theme.of(context);
-
     return [
-      Text(
-        'You don’t have a family yet.',
-        style: theme.textTheme.titleLarge,
-      ),
-      const SizedBox(height: AppSpacing.sm),
-      Text(
-        'Create a family or join with an invite code.',
-        style: theme.textTheme.bodyMedium,
-      ),
       const SizedBox(height: AppSpacing.xxl),
-      AppButton(
-        label: 'Create Family',
-        expand: true,
-        onPressed: () {
-          setState(() {
-            _mode = _FamilySetupMode.create;
-          });
-        },
+      Text(
+        'Welcome!',
+        style: theme.textTheme.headlineMedium,
+        textAlign: TextAlign.center,
       ),
       const SizedBox(height: AppSpacing.md),
-      AppButton(
-        variant: AppButtonVariant.secondary,
-        label: 'Join with Invite Code',
-        expand: true,
-        onPressed: () {
-          setState(() {
-            _mode = _FamilySetupMode.join;
-          });
-        },
+      Text(
+        'Create a new family space or join an existing one with an invite code.',
+        style: theme.textTheme.bodyMedium,
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: AppSpacing.xl),
+      ElevatedButton(
+        onPressed: () => setState(() => _mode = _FamilySetupMode.create),
+        child: const Text('Create Family'),
+      ),
+      const SizedBox(height: AppSpacing.md),
+      OutlinedButton(
+        onPressed: () => setState(() => _mode = _FamilySetupMode.join),
+        child: const Text('Join with Invite Code'),
       ),
     ];
   }
 
   List<Widget> _buildCreate(BuildContext context) {
     return [
-      AppTextField(
-        label: 'Family name',
-        hint: 'My Family',
-        helper: 'Optional',
+      TextField(
         controller: _familyNameController,
+        decoration: const InputDecoration(
+          labelText: 'Family Name',
+          hintText: 'e.g. Smith Family',
+          border: OutlineInputBorder(),
+        ),
       ),
-      const SizedBox(height: AppSpacing.xl),
-      AppButton(
-        label: 'Create Family',
-        expand: true,
-        onPressed: () {
-          showAppSnackBar(context, 'Family created placeholder');
-        },
+      const SizedBox(height: AppSpacing.lg),
+      ElevatedButton(
+        onPressed: _createFamily,
+        child: const Text('Create Family'),
       ),
       const SizedBox(height: AppSpacing.md),
-      AppButton(
-        variant: AppButtonVariant.text,
-        label: 'Back',
-        expand: true,
-        onPressed: _backToChoice,
+      Center(
+        child: TextButton(
+          onPressed: _backToChoice,
+          child: const Text('Back'),
+        ),
       ),
     ];
   }
 
   List<Widget> _buildJoin(BuildContext context) {
     return [
-      AppTextField(
-        label: 'Invite code',
-        hint: 'K4T9LZ',
-        helper: 'Enter the 6-character invite code',
+      TextField(
         controller: _inviteCodeController,
+        textCapitalization: TextCapitalization.characters,
+        decoration: const InputDecoration(
+          labelText: 'Invite Code',
+          hintText: 'e.g. K4T9LZ',
+          border: OutlineInputBorder(),
+        ),
       ),
-      const SizedBox(height: AppSpacing.xl),
-      AppButton(
-        label: 'Join',
-        expand: true,
-        onPressed: () {
-          showAppSnackBar(context, 'Join family placeholder');
-        },
+      const SizedBox(height: AppSpacing.lg),
+      ElevatedButton(
+        onPressed: _joinFamily,
+        child: const Text('Join Family'),
       ),
       const SizedBox(height: AppSpacing.md),
-      AppButton(
-        variant: AppButtonVariant.text,
-        label: 'Back',
-        expand: true,
-        onPressed: _backToChoice,
+      Center(
+        child: TextButton(
+          onPressed: _backToChoice,
+          child: const Text('Back'),
+        ),
       ),
     ];
   }
 
+  // --- ОСНОВНОЙ BUILD ---
+
   @override
   Widget build(BuildContext context) {
+    // Слушаем результаты create / join
+    ref.listen<CreateFamilyState>(createFamilyProvider, (_, next) {
+      if (next.error != null) showAppSnackBar(context, next.error!);
+      if (next.createdFamily != null) {
+        context.pushReplacement('/invite', extra: next.createdFamily);
+      }
+    });
+
+    ref.listen<JoinFamilyState>(joinFamilyProvider, (_, next) {
+      if (next.error != null) showAppSnackBar(context, next.error!);
+      if (next.joinedFamily != null) {
+    // ✅ НЕ делаем context.go — роутер сам перенаправит,
+    // когда userProfileStreamProvider эмитнет новый профиль с familyId.
+    // Явный редирект создаёт race condition с обновлением Firestore.
+  }
+    });
+
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Family setup'),
-      ),
+      appBar: AppBar(title: const Text('Family setup')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_mode == _FamilySetupMode.choice)
-                ..._buildChoice(context),
+              if (_mode == _FamilySetupMode.choice) ..._buildChoice(context),
               if (_mode == _FamilySetupMode.create) ...[
-                Text(
-                  'Create family',
-                  style: theme.textTheme.titleLarge,
-                ),
+                Text('Create family', style: theme.textTheme.titleLarge),
                 const SizedBox(height: AppSpacing.xl),
                 ..._buildCreate(context),
               ],
               if (_mode == _FamilySetupMode.join) ...[
-                Text(
-                  'Join family',
-                  style: theme.textTheme.titleLarge,
-                ),
+                Text('Join family', style: theme.textTheme.titleLarge),
                 const SizedBox(height: AppSpacing.xl),
                 ..._buildJoin(context),
               ],

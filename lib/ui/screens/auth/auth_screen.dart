@@ -8,7 +8,7 @@ import '../../../features/auth/controllers/auth_controller.dart';
 import '../../../features/auth/data/auth_service.dart';
 import '../../../features/auth/providers/pending_invite_provider.dart';
 import '../../theme/app_spacing.dart';
-
+import '../../../features/auth/controllers/auth_controller.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
