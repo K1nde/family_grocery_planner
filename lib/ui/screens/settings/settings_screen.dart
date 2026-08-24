@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../features/auth/controllers/auth_controller.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
@@ -32,10 +33,11 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
-    // Читаем реальные данные пользователя
-    final userAsync = ref.watch(authStateProvider);
-    final profileAsync = ref.watch(userProfileStreamProvider);
-    final familyAsync = ref.watch(currentFamilyStreamProvider);
+    // ✅ Используем существующие провайдеры:
+    // - authStateProvider возвращает UserProfile? (профиль пользователя)
+    // - currentFamilyProvider возвращает Family? (текущая семья)
+    final profileAsync = ref.watch(authStateProvider);
+    final familyAsync = ref.watch(currentFamilyProvider);
 
     // Пока грузится профиль или семья — показываем loader
     if (profileAsync.isLoading || familyAsync.isLoading) {
@@ -44,12 +46,11 @@ class SettingsScreen extends ConsumerWidget {
       );
     }
 
-    // ✅ Используем .value вместо .valueOrNull
-    final user = userAsync.value;
+    // ✅ Используем .value (в старых версиях Riverpod он nullable)
     final profile = profileAsync.value;
     final family = familyAsync.value;
 
-    final email = user?.email ?? 'Unknown';
+    final email = profile?.email ?? 'Unknown';
     final familyName = family?.name ?? 'No family';
     final inviteCode = family?.inviteCode;
 
@@ -79,7 +80,6 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-
             // --- Семья и invite code ---
             AppCard(
               child: Column(
@@ -117,7 +117,6 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xxl),
-
             // --- Sign out ---
             AppButton(
               variant: AppButtonVariant.destructive,

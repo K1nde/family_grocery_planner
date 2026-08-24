@@ -1,64 +1,46 @@
-// lib/features/auth/providers/auth_providers.dart
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../../../models/user_profile.dart';
 import '../data/auth_service.dart';
 
-/// Провайдер сервиса авторизации.
+/// Singleton-провайдер AuthService.
 final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService();
 });
 
-/// Стримит текущего пользователя Firebase Auth.
-final authStateProvider = StreamProvider<User?>((ref) {
+/// Сырой стрим Firebase Auth — возвращает User? (или null при выходе).
+final authStateChangesProvider = StreamProvider<User?>((ref) {
   return FirebaseAuth.instance.authStateChanges();
 });
 
-/// Текущий userId.
-/// ВАЖНО: используем FirebaseAuth.instance.currentUser как fallback,
-/// чтобы гарантировать наличие uid даже если StreamProvider ещё не эмитил значение.
+/// Профиль текущего пользователя из Firestore.
+/// Возвращает null, если пользователь не авторизован.
+final authStateProvider = StreamProvider<UserProfile?>((ref) {
+  final userAsync = ref.watch(authStateChangesProvider);
+  final user = userAsync.value;
+
+  if (user == null) return Stream.value(null);
+
+  return FirebaseFirestore.instance
+      .collection('users')
+      .doc(user.uid)
+      .snapshots()
+      .map((snapshot) {
+    if (!snapshot.exists) return null;
+
+    final rawData = snapshot.data();
+    if (rawData == null) return null;
+
+    // ✅ Явно приводим Map<String, Object?> к Map<String, dynamic>
+    final data = Map<String, dynamic>.from(rawData);
+
+    return UserProfile.fromMap(user.uid, data);
+  });
+});
+
+/// Удобный доступ к uid текущего пользователя.
 final currentUserIdProvider = Provider<String?>((ref) {
-  final authAsync = ref.watch(authStateProvider);
-  
-  // Сначала пытаемся получить из стрима
-  final uidFromStream = authAsync.value?.uid;
-  if (uidFromStream != null) return uidFromStream;
-  
-  // Fallback: берём напрямую из FirebaseAuth (синхронно, всегда актуально)
-  return FirebaseAuth.instance.currentUser?.uid;
-});
-
-/// Стримит UserProfile текущего пользователя.
-final userProfileStreamProvider = StreamProvider<UserProfile?>((ref) {
-  final authState = ref.watch(authStateProvider);
-  return authState.when(
-    data: (user) {
-      if (user == null) return Stream.value(null);
-      return FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .snapshots()
-          .map((snap) {
-        if (!snap.exists) return null;
-        return UserProfile.fromMap(snap.data()!);
-      }).handleError((error, stack) {
-        // При PERMISSION_DENIED или другой ошибке — возвращаем null
-        return null;
-      });
-    },
-    loading: () => const Stream.empty(),
-    error: (_, __) => Stream.value(null),
-  );
-});
-
-/// Простой геттер: есть ли у пользователя семья.
-final hasFamilyProvider = Provider<bool>((ref) {
-  final profileAsync = ref.watch(userProfileStreamProvider);
-  return profileAsync.when(
-    data: (profile) =>
-        profile?.familyId != null && profile!.familyId!.isNotEmpty,
-    loading: () => false,
-    error: (_, __) => false,
-  );
+  return ref.watch(authStateChangesProvider).value?.uid;
 });

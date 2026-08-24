@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../features/auth/providers/auth_providers.dart';
 import '../../models/family.dart';
 import '../../features/family/presentation/screens/create_family_screen.dart';
@@ -12,32 +13,27 @@ import '../../ui/screens/shopping_list/shopping_list_screen.dart';
 import '../../ui/screens/splash/splash_screen.dart';
 
 /// Простой ChangeNotifier, который уведомляет GoRouter
-/// о необходимости перепроверить редиректы при изменении
-/// authState или userProfile.
+/// о необходимости перепроверить редиректы при изменении authState.
 class _RouterRefreshNotifier extends ChangeNotifier {
   void notify() => notifyListeners();
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authStateProvider);
-  final userProfile = ref.watch(userProfileStreamProvider);
+  // ✅ Используем только authStateProvider, который возвращает UserProfile?
+  final userProfileAsync = ref.watch(authStateProvider);
 
   // Notifier, который будет триггерить refresh роутера
   final refreshNotifier = _RouterRefreshNotifier();
 
-  // Подписываемся на изменения провайдеров и уведомляем роутер
+  // Подписываемся на изменения провайдера и уведомляем роутер
   ref.listen<AsyncValue<dynamic>>(authStateProvider, (_, __) {
-    refreshNotifier.notify();
-  });
-  ref.listen<AsyncValue<dynamic>>(userProfileStreamProvider, (_, __) {
     refreshNotifier.notify();
   });
 
   // Освобождаем ресурсы, когда Provider уничтожается
   ref.onDispose(() => refreshNotifier.dispose());
 
-  final isAuthLoading = authState.isLoading;
-  final isProfileLoading = userProfile.isLoading;
+  final isProfileLoading = userProfileAsync.isLoading;
 
   return GoRouter(
     initialLocation: '/splash',
@@ -45,30 +41,23 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final currentPath = state.matchedLocation;
 
-      // 1. Грузится auth → splash
-      if (isAuthLoading) {
+      // 1. Грузится профиль → splash
+      if (isProfileLoading) {
         return currentPath == '/splash' ? null : '/splash';
       }
 
-      // Используем .value вместо .valueOrNull для совместимости
-      final user = authState.value;
-      final loggedIn = user != null;
+      // ✅ Используем .value вместо .valueOrNull для совместимости
+      final userProfile = userProfileAsync.value;
+      final loggedIn = userProfile != null;
 
       // 2. Не авторизован → auth
       if (!loggedIn) {
         return currentPath == '/auth' ? null : '/auth';
       }
 
-      // 3. Авторизован, но профиль ещё грузится → splash
-      if (isProfileLoading) {
-        return '/splash';
-      }
-
-      // 4. Профиль загружен, но семьи нет → family-setup
-      // Используем .value вместо .valueOrNull для совместимости
-      final profile = userProfile.value;
+      // 3. Авторизован, но семьи нет → family-setup
       final hasFamily =
-          profile?.familyId != null && profile!.familyId!.isNotEmpty;
+          userProfile.familyId != null && userProfile.familyId!.isNotEmpty;
 
       if (!hasFamily) {
         if (currentPath.startsWith('/family-setup') ||
@@ -80,7 +69,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/family-setup';
       }
 
-      // 5. Авторизован и есть семья → shopping-list
+      // 4. Авторизован и есть семья → shopping-list
       if (currentPath == '/auth' ||
           currentPath == '/splash' ||
           currentPath == '/family-setup' ||
