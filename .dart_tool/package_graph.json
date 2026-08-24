@@ -14,6 +14,7 @@
         "firebase_core",
         "flutter",
         "flutter_riverpod",
+        "font_awesome_flutter",
         "go_router",
         "intl",
         "shared_preferences",
@@ -75,6 +76,13 @@
         "stream_channel",
         "test_api",
         "vector_math"
+      ]
+    },
+    {
+      "name": "font_awesome_flutter",
+      "version": "11.0.0",
+      "dependencies": [
+        "flutter"
       ]
     },
     {

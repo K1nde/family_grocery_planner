@@ -80,7 +80,7 @@ class AppTextField extends StatelessWidget {
           vertical: AppSpacing.md,
         ),
         border: const OutlineInputBorder(
-          borderRadius: AppRadius.mediumBorder,
+          borderRadius: AppRadius.largeBorder,
         ),
         filled: true,
       ),

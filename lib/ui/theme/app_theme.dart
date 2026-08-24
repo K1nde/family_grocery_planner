@@ -34,15 +34,15 @@ abstract class AppTheme {
     );
 
     final textTheme = const TextTheme(
-      headlineSmall: AppTextStyles.headlineSmall,
-      titleLarge: AppTextStyles.titleLarge,
-      titleMedium: AppTextStyles.titleMedium,
-      bodyLarge: AppTextStyles.bodyLarge,
-      bodyMedium: AppTextStyles.bodyMedium,
-      bodySmall: AppTextStyles.bodySmall,
-      labelLarge: AppTextStyles.labelLarge,
-      labelMedium: AppTextStyles.labelMedium,
-      labelSmall: AppTextStyles.labelSmall,
+      headlineSmall: AppTextStyles.authSubtitle,
+      titleLarge: AppTextStyles.authSubtitle,
+      titleMedium: AppTextStyles.authSubtitle,
+      bodyLarge: AppTextStyles.authSubtitle,
+      bodyMedium: AppTextStyles.authSubtitle,
+      bodySmall: AppTextStyles.authSubtitle,
+      labelLarge: AppTextStyles.authSubtitle,
+      labelMedium: AppTextStyles.authSubtitle,
+      labelSmall: AppTextStyles.authSubtitle,
     ).apply(
       bodyColor: colorScheme.onSurface,
       displayColor: colorScheme.onSurface,
@@ -99,7 +99,7 @@ abstract class AppTheme {
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.md,
           ),
-          textStyle: AppTextStyles.labelLarge,
+          textStyle: AppTextStyles.authSubtitle,
           shape: const RoundedRectangleBorder(
             borderRadius: AppRadius.mediumBorder,
           ),
@@ -112,7 +112,7 @@ abstract class AppTheme {
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.md,
           ),
-          textStyle: AppTextStyles.labelLarge,
+          textStyle: AppTextStyles.authSubtitle,
           shape: const RoundedRectangleBorder(
             borderRadius: AppRadius.mediumBorder,
           ),
@@ -125,7 +125,7 @@ abstract class AppTheme {
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
           ),
-          textStyle: AppTextStyles.labelLarge,
+          textStyle: AppTextStyles.authSubtitle,
           shape: const RoundedRectangleBorder(
             borderRadius: AppRadius.mediumBorder,
           ),

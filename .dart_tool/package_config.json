@@ -224,6 +224,12 @@
       "languageVersion": "3.11"
     },
     {
+      "name": "font_awesome_flutter",
+      "rootUri": "file:///C:/Users/sasta/AppData/Local/Pub/Cache/hosted/pub.dev/font_awesome_flutter-11.0.0",
+      "packageUri": "lib/",
+      "languageVersion": "3.9"
+    },
+    {
       "name": "frontend_server_client",
       "rootUri": "file:///C:/Users/sasta/AppData/Local/Pub/Cache/hosted/pub.dev/frontend_server_client-4.0.0",
       "packageUri": "lib/",

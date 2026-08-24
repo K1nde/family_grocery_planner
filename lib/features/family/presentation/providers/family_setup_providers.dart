@@ -1,13 +1,15 @@
 import 'package:flutter/foundation.dart';
-import '../../../../models/family.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../models/family.dart';
 import '../../../auth/providers/auth_providers.dart';
 import '../../domain/family_exceptions.dart';
 import '../providers/family_providers.dart';
 
 // ============================================================
-// Create Family (без изменений)
+// Create Family
 // ============================================================
+
 class CreateFamilyState {
   final bool isLoading;
   final String? error;
@@ -51,6 +53,7 @@ class CreateFamilyNotifier extends Notifier<CreateFamilyState> {
     state = state.copyWith(isLoading: true, clearError: true);
 
     try {
+      // createFamily теперь возвращает Family, а не String
       final family = await repository.createFamily(name, userId);
       debugPrint('🔍 CreateFamily: family created, id = ${family.id}');
 
@@ -75,14 +78,15 @@ class CreateFamilyNotifier extends Notifier<CreateFamilyState> {
 }
 
 final createFamilyProvider = NotifierProvider.autoDispose<
-    CreateFamilyNotifier,
-    CreateFamilyState>(
+  CreateFamilyNotifier,
+  CreateFamilyState>(
   CreateFamilyNotifier.new,
 );
 
 // ============================================================
-// Join Family (ИСПРАВЛЕНО)
+// Join Family
 // ============================================================
+
 class JoinFamilyState {
   final bool isLoading;
   final String? error;
@@ -131,13 +135,11 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
       await repository.joinFamilyByInviteCode(code, userId);
       debugPrint('🔍 JoinFamily: joined to family');
 
-      // 2. Получаем семью, чтобы узнать её ID
+      // 2. Получаем семью (теперь возвращает Family, а не String)
       final family = await repository.getFamilyByInviteCode(code);
       debugPrint('🔍 JoinFamily: family id = ${family.id}');
 
-      // 3. ✅ КЛЮЧЕВОЕ: привязываем пользователя к семье
-      // Без этого в документе users/{uid} не появится familyId,
-      // и роутер вернёт пользователя обратно на /family-setup
+      // 3. Привязываем пользователя к семье
       debugPrint('🔍 JoinFamily: linking user to family...');
       await repository.linkUserToFamily(userId, family.id);
       debugPrint('🔍 JoinFamily: user linked successfully');
@@ -175,7 +177,7 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
 }
 
 final joinFamilyProvider = NotifierProvider.autoDispose<
-    JoinFamilyNotifier,
-    JoinFamilyState>(
+  JoinFamilyNotifier,
+  JoinFamilyState>(
   JoinFamilyNotifier.new,
 );

@@ -117,7 +117,7 @@ class AppButton extends StatelessWidget {
     final theme = Theme.of(context);
 
     final shape = const RoundedRectangleBorder(
-      borderRadius: AppRadius.mediumBorder,
+      borderRadius: AppRadius.largeBorder,
     );
 
     final minSize = switch (size) {
@@ -172,6 +172,7 @@ class AppButton extends StatelessWidget {
         return FilledButton.styleFrom(
           backgroundColor: theme.colorScheme.error,
           foregroundColor: theme.colorScheme.onError,
+          shadowColor: theme.colorScheme.primary,
           minimumSize: minSize,
           padding: padding,
           textStyle: textStyle,

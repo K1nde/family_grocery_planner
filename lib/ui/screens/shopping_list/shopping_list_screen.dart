@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../models/shopping_item.dart';
 import '../../components/cards/budget_summary_card.dart';
 import '../../components/cards/shopping_item_tile.dart';
 import '../../components/chips/filter_chip.dart';
@@ -8,121 +10,126 @@ import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/store_selector.dart';
 import '../../components/states/empty_state.dart';
+import '../../components/states/error_state.dart';
+import '../../components/states/loading_state.dart';
 import '../../theme/app_spacing.dart';
 import '../item_form/item_form_screen.dart';
 import '../settings/settings_screen.dart';
+import '../../../features/items/providers/items_providers.dart';
+import '../../../features/family/presentation/providers/family_providers.dart';
 
-class ShoppingListScreen extends StatefulWidget {
+class ShoppingListScreen extends ConsumerStatefulWidget {
   const ShoppingListScreen({super.key});
 
   @override
-  State<ShoppingListScreen> createState() => _ShoppingListScreenState();
+  ConsumerState<ShoppingListScreen> createState() => _ShoppingListScreenState();
 }
 
-class _ShoppingListScreenState extends State<ShoppingListScreen> {
+class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   StoreType? _storeFilter;
 
-  final List<_ListItem> _items = [
-    const _ListItem(
-      id: '1',
-      name: 'Milk',
-      store: StoreType.walmart,
-      quantity: 2,
-      price: 3.49,
-      status: ShoppingItemStatus.planned,
-    ),
-    const _ListItem(
-      id: '2',
-      name: 'Bread',
-      store: StoreType.kroger,
-      quantity: 1,
-      price: 2.99,
-      status: ShoppingItemStatus.planned,
-    ),
-    const _ListItem(
-      id: '3',
-      name: 'Eggs',
-      store: StoreType.walmart,
-      quantity: 1,
-      price: 4.29,
-      status: ShoppingItemStatus.purchased,
-    ),
-    const _ListItem(
-      id: '4',
-      name: 'Paper towels',
-      store: StoreType.other,
-      quantity: 1,
-      status: ShoppingItemStatus.planned,
-    ),
-  ];
+  // ---------------------------------------------------------------------------
+  // Маппинг между UI и моделью
+  // ---------------------------------------------------------------------------
 
-  List<_ListItem> get _visibleItems {
-    final items = _storeFilter == null
-        ? List.of(_items)
-        : _items.where((item) => item.store == _storeFilter).toList();
+  StoreType _storeKeyToType(String key) {
+    switch (key) {
+      case 'kroger':
+        return StoreType.kroger;
+      case 'other':
+        return StoreType.other;
+      case 'walmart':
+      default:
+        return StoreType.walmart;
+    }
+  }
 
-    items.sort((a, b) {
-      if (a.status != b.status) {
-        return a.status == ShoppingItemStatus.planned ? -1 : 1;
+  String _storeTypeToKey(StoreType type) {
+    switch (type) {
+      case StoreType.kroger:
+        return 'kroger';
+      case StoreType.other:
+        return 'other';
+      case StoreType.walmart:
+        return 'walmart';
+    }
+  }
+
+  ShoppingItemStatus _isDoneToStatus(bool isDone) {
+    return isDone ? ShoppingItemStatus.purchased : ShoppingItemStatus.planned;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Вычисляемые свойства
+  // ---------------------------------------------------------------------------
+
+  List<ShoppingItem> _getVisibleItems(List<ShoppingItem> items) {
+    final filtered = _storeFilter == null
+        ? List.of(items)
+        : items.where((item) => _storeKeyToType(item.storeKey) == _storeFilter).toList();
+
+    filtered.sort((a, b) {
+      if (a.isDone != b.isDone) {
+        return a.isDone ? 1 : -1;
       }
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
 
-    return items;
+    return filtered;
   }
 
-  Map<StoreType, double> get _storeTotals {
+  Map<StoreType, double> _calculateStoreTotals(List<ShoppingItem> items) {
     final totals = {
       for (final store in StoreType.values) store: 0.0,
     };
 
-    for (final item in _items) {
-      if (item.status != ShoppingItemStatus.planned) continue;
-
-      final price = item.price;
+    for (final item in items) {
+      if (item.isDone) continue;
+      final price = item.estimatedPrice;
       if (price == null) continue;
-
-      totals[item.store] = (totals[item.store] ?? 0) + price * item.quantity;
+      final storeType = _storeKeyToType(item.storeKey);
+      totals[storeType] = (totals[storeType] ?? 0.0) + price * item.quantity;
     }
 
     return totals;
   }
 
-  double get _total {
-    return _storeTotals.values.fold(0.0, (sum, value) => sum + value);
+  double _calculateTotal(Map<StoreType, double> storeTotals) {
+    return storeTotals.values.fold(0.0, (sum, value) => sum + value);
   }
 
-  int get _itemsWithoutPrice {
-    return _items
-        .where(
-          (item) => item.status == ShoppingItemStatus.planned && item.price == null,
-        )
-        .length;
+  int _countItemsWithoutPrice(List<ShoppingItem> items) {
+    return items.where((item) => !item.isDone && item.estimatedPrice == null).length;
   }
 
-  int _countFor(StoreType? store) {
-    if (store == null) return _items.length;
-    return _items.where((item) => item.store == store).length;
+  int _countFor(List<ShoppingItem> items, StoreType? store) {
+    if (store == null) return items.length;
+    return items.where((item) => _storeKeyToType(item.storeKey) == store).length;
   }
 
-  void _toggleItem(String id) {
-    setState(() {
-      final index = _items.indexWhere((item) => item.id == id);
-      if (index == -1) return;
+  // ---------------------------------------------------------------------------
+  // Действия
+  // ---------------------------------------------------------------------------
 
-      final item = _items[index];
-
-      _items[index] = item.copyWith(
-        status: item.status == ShoppingItemStatus.planned
-            ? ShoppingItemStatus.purchased
-            : ShoppingItemStatus.planned,
-      );
-    });
-
-    showAppSnackBar(context, 'Status updated');
+  Future<void> _toggleItem(ShoppingItem item) async {
+    final repo = ref.read(itemsRepositoryProvider);
+    
+    // Оптимистичное обновление
+    ref.invalidate(itemsStreamProvider(ref.read(currentListIdProvider)!));
+    
+    try {
+      await repo.toggleDone(item);
+      if (mounted) {
+        showAppSnackBar(context, 'Status updated');
+      }
+    } catch (e) {
+      if (mounted) {
+        showAppSnackBar(context, 'Could not update status. Try again.');
+      }
+    }
   }
 
-  Future<void> _deleteItem(_ListItem item) async {
+  Future<void> _deleteItem(ShoppingItem item) async {
     final confirmed = await showAppConfirmDialog(
       context,
       title: 'Delete item?',
@@ -132,17 +139,24 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
     );
 
     if (confirmed == true) {
-      setState(() {
-        _items.removeWhere((e) => e.id == item.id);
-      });
-
-      if (mounted) {
-        showAppSnackBar(context, 'Item deleted');
+      final repo = ref.read(itemsRepositoryProvider);
+      try {
+        await repo.deleteItem(item.id);
+        if (mounted) {
+          showAppSnackBar(context, 'Item deleted');
+        }
+      } catch (e) {
+        if (mounted) {
+          showAppSnackBar(context, 'Could not delete item. Try again.');
+        }
       }
     }
   }
 
   Future<void> _addItem() async {
+    final listId = ref.read(currentListIdProvider);
+    if (listId == null) return;
+
     final result = await Navigator.of(context).push<Map<String, Object?>>(
       MaterialPageRoute(
         builder: (_) => const ItemFormScreen(),
@@ -151,73 +165,161 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
 
     if (result == null) return;
 
-    setState(() {
-      _items.add(
-        _ListItem(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          name: result['name'] as String,
-          store: result['store'] as StoreType,
-          quantity: result['quantity'] as int,
-          price: result['price'] as double?,
-          note: result['note'] as String?,
-          status: ShoppingItemStatus.planned,
-        ),
-      );
-    });
+    final repo = ref.read(itemsRepositoryProvider);
+    final familyId = ref.read(currentFamilyIdProvider);
+    
+    final newItem = ShoppingItem(
+      id: '', // будет сгенерирован в репозитории
+      listId: listId,
+      familyId: familyId ?? '',
+      name: result['name'] as String,
+      brand: null,
+      size: null,
+      quantity: result['quantity'] as int,
+      storeKey: _storeTypeToKey(result['store'] as StoreType),
+      estimatedPrice: result['price'] as double?,
+      currency: 'USD',
+      note: result['note'] as String?,
+      isDone: false,
+      addedBy: '', // TODO: получить из auth
+      updatedAt: DateTime.now(),
+    );
 
-    if (mounted) {
-      showAppSnackBar(context, 'Item added');
+    try {
+      await repo.addItem(newItem);
+      if (mounted) {
+        showAppSnackBar(context, 'Item added');
+      }
+    } catch (e) {
+      if (mounted) {
+        showAppSnackBar(context, 'Could not add item. Try again.');
+      }
     }
   }
+  Future<void> _editItem(ShoppingItem item) async {
+  final result = await Navigator.of(context).push<Map<String, Object?>>(
+    MaterialPageRoute(
+      builder: (_) => ItemFormScreen(item: item),
+    ),
+  );
 
-  Future<void> _clearPurchased() async {
-    final purchasedCount = _items
-        .where((item) => item.status == ShoppingItemStatus.purchased)
-        .length;
+  if (result == null) return; // Пользователь нажал Cancel
 
-    if (purchasedCount == 0) {
+  final repo = ref.read(itemsRepositoryProvider);
+
+  // Создаём обновлённый товар с теми же id, listId, familyId, addedBy
+  final updatedItem = ShoppingItem(
+    id: item.id,
+    listId: item.listId,
+    familyId: item.familyId,
+    name: result['name'] as String,
+    brand: item.brand, // Сохраняем существующие поля
+    size: item.size,
+    quantity: result['quantity'] as int,
+    storeKey: _storeTypeToKey(result['store'] as StoreType),
+    estimatedPrice: result['price'] as double?,
+    currency: item.currency,
+    note: result['note'] as String?,
+    isDone: item.isDone, // Сохраняем статус
+    addedBy: item.addedBy,
+    updatedAt: DateTime.now(),
+  );
+
+  try {
+    await repo.updateItem(updatedItem);
+    if (mounted) {
+      showAppSnackBar(context, 'Item updated');
+    }
+  } catch (e) {
+    if (mounted) {
+      showAppSnackBar(context, 'Could not update item. Try again.');
+    }
+  }
+}
+  Future<void> _clearPurchased(List<ShoppingItem> items) async {
+    final purchasedItems = items.where((item) => item.isDone).toList();
+    
+    if (purchasedItems.isEmpty) {
       showAppSnackBar(context, 'No purchased items');
       return;
     }
 
     final confirmed = await showClearPurchasedDialog(
       context,
-      purchasedCount: purchasedCount,
+      purchasedCount: purchasedItems.length,
     );
 
     if (confirmed == true) {
-      setState(() {
-        _items.removeWhere(
-          (item) => item.status == ShoppingItemStatus.purchased,
-        );
-      });
-
-      if (mounted) {
-        showAppSnackBar(context, 'Purchased items cleared');
+      final repo = ref.read(itemsRepositoryProvider);
+      try {
+        // Удаляем все купленные товары
+        for (final item in purchasedItems) {
+          await repo.deleteItem(item.id);
+        }
+        if (mounted) {
+          showAppSnackBar(context, 'Purchased items cleared');
+        }
+      } catch (e) {
+        if (mounted) {
+          showAppSnackBar(context, 'Could not clear items. Try again.');
+        }
       }
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // UI
+  // ---------------------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
-    final visibleItems = _visibleItems;
-    final storeTotals = _storeTotals;
+    final listId = ref.watch(currentListIdProvider);
+    
+    if (listId == null) {
+      return const Scaffold(
+        body: LoadingState(),
+      );
+    }
+
+    final itemsAsync = ref.watch(itemsStreamProvider(listId));
+
+    return itemsAsync.when(
+      loading: () => const Scaffold(
+        body: LoadingState(),
+      ),
+      error: (error, stack) => Scaffold(
+        body: ErrorState(
+          message: 'Could not load items',
+          onRetry: () {
+            ref.invalidate(itemsStreamProvider(listId));
+          },
+        ),
+      ),
+      data: (items) => _buildContent(items),
+    );
+  }
+
+  Widget _buildContent(List<ShoppingItem> items) {
+    final visibleItems = _getVisibleItems(items);
+    final storeTotals = _calculateStoreTotals(items);
+    final total = _calculateTotal(storeTotals);
+    final itemsWithoutPrice = _countItemsWithoutPrice(items);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Smith Family'),
+        title: const Text('Smith Family'), // TODO: получить из семьи
         actions: [
           IconButton(
             tooltip: 'Invite members',
             icon: const Icon(Icons.person_add_outlined),
             onPressed: () {
-              showAppSnackBar(context, 'Invite code: K4T9LZ');
+              showAppSnackBar(context, 'Invite code: K4T9LZ'); // TODO: получить из семьи
             },
           ),
           PopupMenuButton<String>(
             onSelected: (value) {
               if (value == 'clear') {
-                _clearPurchased();
+                _clearPurchased(items);
               } else if (value == 'settings') {
                 Navigator.of(context).push(
                   MaterialPageRoute(
@@ -252,9 +354,9 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                 0,
               ),
               child: BudgetSummaryCard(
-                total: _total,
+                total: total,
                 storeTotals: storeTotals,
-                itemsWithoutPrice: _itemsWithoutPrice,
+                itemsWithoutPrice: itemsWithoutPrice,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -270,7 +372,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return AppFilterChip(
-                      label: 'All (${_countFor(null)})',
+                      label: 'All (${_countFor(items, null)})',
                       selected: _storeFilter == null,
                       onSelected: () {
                         setState(() {
@@ -279,9 +381,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                       },
                     );
                   }
-
                   final store = StoreType.values[index - 1];
-
                   return AppFilterChip(
                     label: store.label,
                     amount: formatUsd(storeTotals[store] ?? 0),
@@ -310,22 +410,18 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                   : ListView.separated(
                       padding: const EdgeInsets.all(AppSpacing.screenPadding),
                       itemCount: visibleItems.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppSpacing.sm),
+                      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
                       itemBuilder: (context, index) {
                         final item = visibleItems[index];
-
                         return ShoppingItemTile(
                           name: item.name,
-                          store: item.store,
+                          store: _storeKeyToType(item.storeKey),
                           quantity: item.quantity,
-                          estimatedPrice: item.price,
+                          estimatedPrice: item.estimatedPrice,
                           note: item.note,
-                          status: item.status,
-                          onTap: () {
-                            showAppSnackBar(context, 'Edit item placeholder');
-                          },
-                          onStatusChanged: (_) => _toggleItem(item.id),
+                          status: _isDoneToStatus(item.isDone),
+                          onTap: () => _editItem(item),
+                          onStatusChanged: (_) => _toggleItem(item),
                           onDelete: () => _deleteItem(item),
                         );
                       },
@@ -339,46 +435,6 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Add item'),
       ),
-    );
-  }
-}
-
-class _ListItem {
-  const _ListItem({
-    required this.id,
-    required this.name,
-    required this.store,
-    required this.quantity,
-    required this.status,
-    this.price,
-    this.note,
-  });
-
-  final String id;
-  final String name;
-  final StoreType store;
-  final int quantity;
-  final double? price;
-  final String? note;
-  final ShoppingItemStatus status;
-
-  _ListItem copyWith({
-    String? id,
-    String? name,
-    StoreType? store,
-    int? quantity,
-    double? price,
-    String? note,
-    ShoppingItemStatus? status,
-  }) {
-    return _ListItem(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      store: store ?? this.store,
-      quantity: quantity ?? this.quantity,
-      price: price ?? this.price,
-      note: note ?? this.note,
-      status: status ?? this.status,
     );
   }
 }
