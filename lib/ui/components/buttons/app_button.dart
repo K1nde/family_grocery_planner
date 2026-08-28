@@ -172,7 +172,6 @@ class AppButton extends StatelessWidget {
         return FilledButton.styleFrom(
           backgroundColor: theme.colorScheme.error,
           foregroundColor: theme.colorScheme.onError,
-          shadowColor: theme.colorScheme.primary,
           minimumSize: minSize,
           padding: padding,
           textStyle: textStyle,

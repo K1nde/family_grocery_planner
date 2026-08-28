@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
@@ -18,8 +20,6 @@ class SettingsScreen extends ConsumerWidget {
     if (!context.mounted) return;
     showAppSnackBar(context, 'Signing out...');
     await ref.read(authControllerProvider.notifier).signOut();
-    // После signOut authStateProvider эмитит null,
-    // и go_router автоматически перенаправит на /auth.
   }
 
   Future<void> _copyInviteCode(BuildContext context, String code) async {
@@ -32,21 +32,17 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final currentLocale = ref.watch(localeProvider);
 
-    // ✅ Используем существующие провайдеры:
-    // - authStateProvider возвращает UserProfile? (профиль пользователя)
-    // - currentFamilyProvider возвращает Family? (текущая семья)
     final profileAsync = ref.watch(authStateProvider);
     final familyAsync = ref.watch(currentFamilyProvider);
 
-    // Пока грузится профиль или семья — показываем loader
     if (profileAsync.isLoading || familyAsync.isLoading) {
       return const Scaffold(
         body: LoadingState(),
       );
     }
 
-    // ✅ Используем .value (в старых версиях Riverpod он nullable)
     final profile = profileAsync.value;
     final family = familyAsync.value;
 
@@ -56,12 +52,58 @@ class SettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: Text(context.l10n.settings),
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.screenPadding),
           children: [
+            // --- Язык приложения ---
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.l10n.language,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment<String>(
+                        value: 'system',
+                        label: Text(context.l10n.systemLanguage),
+                      ),
+                      ButtonSegment<String>(
+                        value: 'ru',
+                        label: Text(context.l10n.russian),
+                      ),
+                      ButtonSegment<String>(
+                        value: 'en',
+                        label: Text(context.l10n.english),
+                      ),
+                    ],
+                    selected: {
+                      currentLocale == null
+                          ? 'system'
+                          : currentLocale.languageCode,
+                    },
+                    onSelectionChanged: (selection) {
+                      final selected = selection.first;
+                      if (selected == 'system') {
+                        ref.read(localeProvider.notifier).setLocale(null);
+                      } else {
+                        ref
+                            .read(localeProvider.notifier)
+                            .setLocale(Locale(selected));
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+
             // --- Профиль ---
             AppCard(
               child: Column(
@@ -80,6 +122,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
+
             // --- Семья и invite code ---
             AppCard(
               child: Column(
@@ -117,6 +160,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xxl),
+
             // --- Sign out ---
             AppButton(
               variant: AppButtonVariant.destructive,
@@ -129,4 +173,4 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
-}
+}

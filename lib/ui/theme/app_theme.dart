@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 import 'app_radius.dart';
@@ -33,23 +34,36 @@ abstract class AppTheme {
       outline: AppColors.outline,
     );
 
-    final textTheme = const TextTheme(
-      headlineSmall: AppTextStyles.authSubtitle,
-      titleLarge: AppTextStyles.authSubtitle,
-      titleMedium: AppTextStyles.authSubtitle,
-      bodyLarge: AppTextStyles.authSubtitle,
-      bodyMedium: AppTextStyles.authSubtitle,
-      bodySmall: AppTextStyles.authSubtitle,
-      labelLarge: AppTextStyles.authSubtitle,
-      labelMedium: AppTextStyles.authSubtitle,
-      labelSmall: AppTextStyles.authSubtitle,
+    final baseTextTheme = GoogleFonts.nunitoTextTheme(
+      ThemeData(brightness: brightness).textTheme,
     ).apply(
       bodyColor: colorScheme.onSurface,
       displayColor: colorScheme.onSurface,
     );
 
+    final textTheme = baseTextTheme.copyWith(
+      // Заголовки (Comfortaa)
+      displayLarge: GoogleFonts.comfortaa(textStyle: baseTextTheme.displayLarge),
+      displayMedium: GoogleFonts.comfortaa(textStyle: baseTextTheme.displayMedium),
+      displaySmall: GoogleFonts.comfortaa(textStyle: baseTextTheme.displaySmall),
+      headlineLarge: GoogleFonts.comfortaa(textStyle: baseTextTheme.headlineLarge, fontWeight: FontWeight.w700),
+      headlineMedium: GoogleFonts.comfortaa(textStyle: baseTextTheme.headlineMedium, fontWeight: FontWeight.w700),
+      headlineSmall: GoogleFonts.comfortaa(textStyle: baseTextTheme.headlineSmall, fontWeight: FontWeight.w600),
+      titleLarge: GoogleFonts.comfortaa(textStyle: baseTextTheme.titleLarge, fontWeight: FontWeight.w600),
+      titleMedium: GoogleFonts.comfortaa(textStyle: baseTextTheme.titleMedium, fontWeight: FontWeight.w600),
+      titleSmall: GoogleFonts.comfortaa(textStyle: baseTextTheme.titleSmall, fontWeight: FontWeight.w600),
+      // Основной текст и кнопки (Nunito)
+      bodyLarge: GoogleFonts.nunito(textStyle: baseTextTheme.bodyLarge),
+      bodyMedium: GoogleFonts.nunito(textStyle: baseTextTheme.bodyMedium),
+      bodySmall: GoogleFonts.nunito(textStyle: baseTextTheme.bodySmall),
+      labelLarge: GoogleFonts.nunito(textStyle: baseTextTheme.labelLarge, fontWeight: FontWeight.w600),
+      labelMedium: GoogleFonts.nunito(textStyle: baseTextTheme.labelMedium),
+      labelSmall: GoogleFonts.nunito(textStyle: baseTextTheme.labelSmall),
+    );
+
     return ThemeData(
       useMaterial3: true,
+      fontFamily: GoogleFonts.nunito().fontFamily,
       colorScheme: colorScheme,
       scaffoldBackgroundColor:
           isDark ? const Color(0xFF121413) : AppColors.background,
@@ -59,7 +73,11 @@ abstract class AppTheme {
         elevation: 0,
         centerTitle: false,
         foregroundColor: colorScheme.onSurface,
-        titleTextStyle: textTheme.titleLarge,
+        titleTextStyle: GoogleFonts.comfortaa(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: colorScheme.onSurface,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -99,7 +117,7 @@ abstract class AppTheme {
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.md,
           ),
-          textStyle: AppTextStyles.authSubtitle,
+          textStyle: textTheme.labelLarge,
           shape: const RoundedRectangleBorder(
             borderRadius: AppRadius.mediumBorder,
           ),
@@ -112,7 +130,7 @@ abstract class AppTheme {
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.md,
           ),
-          textStyle: AppTextStyles.authSubtitle,
+          textStyle: textTheme.labelLarge,
           shape: const RoundedRectangleBorder(
             borderRadius: AppRadius.mediumBorder,
           ),
@@ -125,7 +143,7 @@ abstract class AppTheme {
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
           ),
-          textStyle: AppTextStyles.authSubtitle,
+          textStyle: textTheme.labelLarge,
           shape: const RoundedRectangleBorder(
             borderRadius: AppRadius.mediumBorder,
           ),

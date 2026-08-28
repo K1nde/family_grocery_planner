@@ -36,3 +36,5 @@ build/
 *.env
 ios/Pods/
 app/google-services.json
+# Widget Preview related
+.widget_preview/

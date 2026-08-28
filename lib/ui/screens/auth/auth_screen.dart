@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../components/feedback/app_snackbar.dart';
+
+import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
 import '../../../features/auth/data/auth_service.dart';
 import '../../../features/auth/providers/pending_invite_provider.dart';
+import '../../components/buttons/social_auth_button.dart';
+import '../../components/chips/app_segmented_control.dart';
+import '../../components/feedback/app_snackbar.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 
-// Цвет фона экрана и полей ввода (из макета)
-const Color _kScreenBackground = Color(0xFFF6F7F9);
-
-// Цвет тени зелёной кнопки «Войти»
-const Color _kPrimaryShadow = Color(0xFF439F01);
+enum AuthMethod { email, phone }
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
@@ -26,18 +28,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   );
 
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  final _loginInputController = TextEditingController();
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
+
   bool _obscurePassword = true;
   bool _isLogin = true;
-  bool _isEmailTab = true;
-
+  AuthMethod _authMethod = AuthMethod.email;
   String? _serverError;
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _loginInputController.dispose();
     _passwordController.dispose();
     _nameController.dispose();
     super.dispose();
@@ -57,11 +59,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final controller = ref.read(authControllerProvider.notifier);
     final ok = _isLogin
         ? await controller.signIn(
-            email: _emailController.text,
+            email: _loginInputController.text,
             password: _passwordController.text,
           )
         : await controller.signUp(
-            email: _emailController.text,
+            email: _loginInputController.text,
             password: _passwordController.text,
             displayName: _nameController.text,
           );
@@ -72,7 +74,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     if (message == null) return;
 
     if (message == 'No internet connection. Try again.') {
-      showAppSnackBar(context, message);
+      showAppSnackBar(context, context.l10n.noInternetError);
     } else {
       setState(() => _serverError = message);
     }
@@ -86,22 +88,51 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     });
   }
 
+  InputDecoration _buildInputDecoration({
+    required String hint,
+    required IconData prefixIcon,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: AppTextStyles.authFieldHint,
+      prefixIcon: Icon(prefixIcon, color: AppColors.textTertiary, size: 20),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: AppColors.background,
+      border: const OutlineInputBorder(
+        borderRadius: AppRadius.mediumBorder,
+        borderSide: BorderSide(color: AppColors.divider),
+      ),
+      enabledBorder: const OutlineInputBorder(
+        borderRadius: AppRadius.mediumBorder,
+        borderSide: BorderSide(color: AppColors.divider),
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderRadius: AppRadius.mediumBorder,
+        borderSide: BorderSide(color: AppColors.primaryShadow),
+      ),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 12,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isLoading = ref.watch(authControllerProvider).isLoading;
     final pendingInvite = ref.watch(pendingInviteCodeProvider);
     final screenWidth = MediaQuery.of(context).size.width;
-
-    // Адаптивная высота иллюстрации: меньше на узких экранах
     final illustrationHeight = screenWidth < 360 ? 140.0 : 180.0;
+    final isEmail = _authMethod == AuthMethod.email;
 
     return Scaffold(
-      backgroundColor: _kScreenBackground,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         top: false,
         child: Center(
           child: SingleChildScrollView(
-            // ✅ Компактные отступы по краям
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.screenPadding,
               vertical: AppSpacing.sm,
@@ -113,190 +144,114 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Небольшой отступ сверху (иконка близко к краю)
-                    const SizedBox(height: 3),
+                    const SizedBox(height: AppSpacing.xs),
 
-                    // ── ИКОНКА ПРИЛОЖЕНИЯ ───────────────────────────────
+                    // Иконка приложения
                     Center(
                       child: Image.asset(
                         'lib/assets/images/app_icon.png',
                         width: 80,
                         height: 80,
-                        errorBuilder: (_, __, ___) => Container(
+                        errorBuilder: (context, error, stackTrace) => Container(
                           width: 80,
                           height: 80,
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(22),
-                            boxShadow: [
+                            color: AppColors.background,
+                            borderRadius: AppRadius.mediumBorder,
+                            border: Border.all(color: AppColors.divider),
+                            boxShadow: const [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.06),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
+                                color: AppColors.divider,
+                                offset: Offset(0, 3),
+                                blurRadius: 0,
                               ),
                             ],
                           ),
                           child: const Icon(
                             Icons.shopping_cart,
                             size: 40,
-                            color: _kPrimaryShadow,
+                            color: AppColors.primaryShadow,
                           ),
                         ),
                       ),
                     ),
 
-                    const SizedBox(height: AppSpacing.md), // было lg
+                    const SizedBox(height: AppSpacing.md),
 
-                    // ── ИЛЛЮСТРАЦИЯ ─────────────────────────────────────
+                    // Иллюстрация
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: AppRadius.mediumBorder,
                       child: Image.asset(
                         'lib/assets/images/auth_illustration.png',
                         width: double.infinity,
                         height: illustrationHeight,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => Container(
+                        errorBuilder: (context, error, stackTrace) => Container(
                           height: illustrationHeight,
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(22),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.06),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
+                            color: AppColors.background,
+                            borderRadius: AppRadius.mediumBorder,
+                            border: Border.all(color: AppColors.divider),
                           ),
                           child: const Center(
-                            child: Icon(Icons.image_outlined,
-                                size: 48, color: Color(0xFFD1D5DB)),
+                            child: Icon(
+                              Icons.image_outlined,
+                              size: 48,
+                              color: AppColors.border,
+                            ),
                           ),
                         ),
                       ),
                     ),
 
-                    const SizedBox(height: AppSpacing.xs), // было xl
+                    const SizedBox(height: AppSpacing.xs),
 
-                    // ── ЗАГОЛОВОК ───────────────────────────────────────
-                    const Text(
-                      'Добро пожаловать!',
+                    // Заголовки
+                    Text(
+                      context.l10n.welcomeTitle,
                       textAlign: TextAlign.center,
                       style: AppTextStyles.authTitle,
                     ),
-
-                    const SizedBox(height: 4), // было sm (8)
-
-                    // ── ПОДЗАГОЛОВОК ────────────────────────────────────
-                    const Text(
-                      'Начните планировать покупки вместе с семьёй уже сегодня',
+                    const SizedBox(height: 4),
+                    Text(
+                      context.l10n.welcomeSubtitle,
                       textAlign: TextAlign.center,
-                      style: AppTextStyles.authFieldLabel,
+                      style: AppTextStyles.authSubtitle,
                     ),
 
-                    const SizedBox(height: AppSpacing.lg), // было xl
+                    const SizedBox(height: AppSpacing.lg),
 
-                    // Сегментированный контроль EMAIL / ТЕЛЕФОН
-Container(
-  decoration: BoxDecoration(
-    color: const Color(0xFFEAECEF),
-    borderRadius: BorderRadius.circular(12),
-  ),
-  child: Row(
-    children: [
-      Expanded(
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => setState(() => _isEmailTab = true),
-            borderRadius: BorderRadius.circular(12),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 50),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: _isEmailTab ? Colors.white : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: _isEmailTab
-                    ? [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.08),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
+                    // Переключатель Email / Телефон (слайдер на всю ширину полей ввода)
+                    AppSegmentedControl<AuthMethod>(
+                      selectedValue: _authMethod,
+                      items: [
+                        AppSegmentItem(
+                          value: AuthMethod.email,
+                          label: context.l10n.emailTab,
+                          icon: Icons.email_outlined,
                         ),
-                      ]
-                    : null,
-              ),
-              child: Text(
-                'EMAIL',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  letterSpacing: 0.5,
-                  color: _isEmailTab
-                      ? const Color(0xFF1A1A1A)
-                      : const Color(0xFF9CA3AF),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-      Expanded(
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => setState(() => _isEmailTab = false),
-            borderRadius: BorderRadius.circular(12),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 50),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: !_isEmailTab ? Colors.white : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: !_isEmailTab
-                    ? [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.08),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
+                        AppSegmentItem(
+                          value: AuthMethod.phone,
+                          label: context.l10n.phoneTab,
+                          icon: Icons.phone_android_outlined,
                         ),
-                      ]
-                    : null,
-              ),
-              child: Text(
-                'ТЕЛЕФОН',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  letterSpacing: 0.5,
-                  color: !_isEmailTab
-                      ? const Color(0xFF1A1A1A)
-                      : const Color(0xFF9CA3AF),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ],
-  ),
-),
+                      ],
+                      onChanged: (method) =>
+                          setState(() => _authMethod = method),
+                    ),
 
-                    const SizedBox(height: AppSpacing.md), // было lg
+                    const SizedBox(height: AppSpacing.md),
 
-                    // ─── ПРИГЛАШЕНИЕ (если есть) ─────────────────────────
+                    // Инвайт
                     if (pendingInvite != null) ...[
                       Container(
                         padding: const EdgeInsets.all(AppSpacing.sm),
                         decoration: BoxDecoration(
-                          color: _kPrimaryShadow.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
+                          color: AppColors.primaryShadow.withValues(alpha: 0.1),
+                          borderRadius: AppRadius.mediumBorder,
                         ),
-                        child: const Text(
-                          "You've been invited to join a family. "
-                          'Create an account or log in to continue.',
+                        child: Text(
+                          context.l10n.invitedBanner,
                           textAlign: TextAlign.center,
                           style: AppTextStyles.authInvite,
                         ),
@@ -304,74 +259,62 @@ Container(
                       const SizedBox(height: AppSpacing.md),
                     ],
 
-                    // ── ПОЛЕ EMAIL / ТЕЛЕФОН ────────────────────────────
+                    // Название поля Email/Phone над полем
+                    Text(
+                      isEmail ? context.l10n.emailLabel : context.l10n.phoneLabel,
+                      style: AppTextStyles.authFieldLabel,
+                    ),
+                    const SizedBox(height: 6),
+
+                    // Поле Email/Phone
                     TextFormField(
-                      controller: _emailController,
-                      keyboardType: _isEmailTab
+                      controller: _loginInputController,
+                      keyboardType: isEmail
                           ? TextInputType.emailAddress
                           : TextInputType.phone,
                       textInputAction: TextInputAction.next,
                       style: AppTextStyles.authFieldText,
-                      decoration: InputDecoration(
-                        labelText: _isEmailTab ? 'Email' : 'Phone',
-                        labelStyle: AppTextStyles.authFieldLabel,
-                        hintText:
-                            _isEmailTab ? 'example@mail.ru' : '+1 (555) 123-4567',
-                        hintStyle: AppTextStyles.authFieldHint,
-                        prefixIcon: Icon(
-                          _isEmailTab ? Icons.email_outlined : Icons.phone_outlined,
-                          color: const Color(0xFF9CA3AF),
-                          size: 20,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: _kPrimaryShadow),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: 12,
-                        ),
+                      decoration: _buildInputDecoration(
+                        hint: isEmail ? context.l10n.emailHint : context.l10n.phoneHint,
+                        prefixIcon: isEmail
+                            ? Icons.email_outlined
+                            : Icons.phone_outlined,
                       ),
                       validator: (value) {
                         final input = value?.trim() ?? '';
                         if (input.isEmpty) {
-                          return _isEmailTab
-                              ? 'Enter a valid email address'
-                              : 'Enter a valid phone number';
+                          return isEmail
+                              ? context.l10n.enterValidEmail
+                              : context.l10n.enterValidPhone;
                         }
-                        if (_isEmailTab && !_emailRegExp.hasMatch(input)) {
-                          return 'Enter a valid email address';
+                        if (isEmail && !_emailRegExp.hasMatch(input)) {
+                          return context.l10n.enterValidEmail;
                         }
                         return null;
                       },
                     ),
 
-                    const SizedBox(height: AppSpacing.md), // было lg
+                    const SizedBox(height: AppSpacing.md),
 
-                    // ─── ПОЛЕ ПАРОЛЬ ─────────────────────────────────────
+                    // Название поля Password над полем
+                    Text(
+                      context.l10n.passwordLabel,
+                      style: AppTextStyles.authFieldLabel,
+                    ),
+                    const SizedBox(height: 6),
+
+                    // Поле Password
                     TextFormField(
                       controller: _passwordController,
                       obscureText: _obscurePassword,
                       style: AppTextStyles.authFieldText,
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        labelStyle: AppTextStyles.authFieldLabel,
-                        hintText: 'Минимум 8 символов',
-                        hintStyle: AppTextStyles.authFieldHint,
-                        prefixIcon: const Icon(
-                          Icons.lock_outline,
-                          color: Color(0xFF9CA3AF),
-                          size: 20,
-                        ),
+                      decoration: _buildInputDecoration(
+                        hint: context.l10n.passwordHint,
+                        prefixIcon: Icons.lock_outline,
                         suffixIcon: IconButton(
+                          tooltip: _obscurePassword
+                              ? context.l10n.showPasswordTooltip
+                              : context.l10n.hidePasswordTooltip,
                           onPressed: () {
                             setState(() => _obscurePassword = !_obscurePassword);
                           },
@@ -379,75 +322,42 @@ Container(
                             _obscurePassword
                                 ? Icons.visibility_outlined
                                 : Icons.visibility_off_outlined,
-                            color: const Color(0xFF9CA3AF),
+                            color: AppColors.textTertiary,
                             size: 20,
                           ),
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: _kPrimaryShadow),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: 12,
                         ),
                       ),
                       validator: (value) {
                         if (value == null ||
                             value.length < AuthService.minPasswordLength) {
-                          return 'Password must be at least '
-                              '${AuthService.minPasswordLength} characters';
+                          return context.l10n.passwordMinLength(
+                            AuthService.minPasswordLength,
+                          );
                         }
                         return null;
                       },
                     ),
 
-                    // ─── ИМЯ (только при регистрации) ────────────────────
+                    // Поле Display Name (при регистрации)
                     if (!_isLogin) ...[
                       const SizedBox(height: AppSpacing.md),
+                      Text(
+                        context.l10n.displayNameLabel,
+                        style: AppTextStyles.authFieldLabel,
+                      ),
+                      const SizedBox(height: 6),
                       TextFormField(
                         controller: _nameController,
                         textInputAction: TextInputAction.done,
                         style: AppTextStyles.authFieldText,
-                        decoration: InputDecoration(
-                          labelText: 'Display Name (optional)',
-                          labelStyle: AppTextStyles.authFieldLabel,
-                          hintText: 'How others will see you',
-                          hintStyle: AppTextStyles.authFieldHint,
-                          prefixIcon: const Icon(
-                            Icons.person_outline,
-                            color: Color(0xFF9CA3AF),
-                            size: 20,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: _kPrimaryShadow),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: 12,
-                          ),
+                        decoration: _buildInputDecoration(
+                          hint: context.l10n.displayNameHint,
+                          prefixIcon: Icons.person_outline,
                         ),
                       ),
                     ],
 
-                    // ─── ОШИБКА СЕРВЕРА ──────────────────────────────────
+                    // Ошибка сервера
                     if (_serverError != null) ...[
                       const SizedBox(height: AppSpacing.sm),
                       Text(
@@ -457,33 +367,32 @@ Container(
                       ),
                     ],
 
-                    const SizedBox(height: AppSpacing.lg), // было xl
+                    const SizedBox(height: AppSpacing.lg),
 
-                    // ─── КНОПКА «ВОЙТИ» ──────────────────────────────────
+                    // Кнопка CTA
                     Container(
-                      height: 50, // было 52
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: const [
+                      constraints: const BoxConstraints(minHeight: 50),
+                      decoration: const BoxDecoration(
+                        borderRadius: AppRadius.mediumBorder,
+                        boxShadow: [
                           BoxShadow(
-                            color: _kPrimaryShadow,
+                            color: AppColors.primaryShadow,
                             offset: Offset(0, 4),
                             blurRadius: 0,
-                            spreadRadius: 0,
                           ),
                         ],
                       ),
                       child: ElevatedButton(
                         onPressed: isLoading ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF5FD63C),
+                          backgroundColor: AppColors.primaryAccent,
                           foregroundColor: Colors.white,
                           shadowColor: Colors.transparent,
                           elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: AppRadius.mediumBorder,
                           ),
-                          padding: EdgeInsets.zero,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
                         child: isLoading
                             ? const SizedBox(
@@ -499,10 +408,12 @@ Container(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    _isLogin ? 'Войти' : 'Создать аккаунт',
+                                    _isLogin
+                                        ? context.l10n.signInButton
+                                        : context.l10n.signUpButton,
                                     style: AppTextStyles.authButtonLabel,
                                   ),
-                                  const SizedBox(width: 6),
+                                  const SizedBox(width: AppSpacing.sm),
                                   const Icon(
                                     Icons.arrow_forward,
                                     color: Colors.white,
@@ -513,89 +424,79 @@ Container(
                       ),
                     ),
 
-                    const SizedBox(height: AppSpacing.md), // было lg
+                    const SizedBox(height: AppSpacing.md),
 
-                    // ─── ССЫЛКА «НЕТ АККАУНТА?» ──────────────────────────
+                    // Переключатель режима (Логин / Регистрация)
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          _isLogin ? 'Нет аккаунта? ' : 'Уже есть аккаунт? ',
+                          _isLogin
+                              ? context.l10n.noAccountPrompt
+                              : context.l10n.alreadyHaveAccountPrompt,
                           style: AppTextStyles.authLinkLabel,
                         ),
                         GestureDetector(
                           onTap: _toggleMode,
                           child: Text(
-                            _isLogin ? 'Зарегистрироваться' : 'Войти',
+                            _isLogin
+                                ? context.l10n.signUpLink
+                                : context.l10n.signInLink,
                             style: AppTextStyles.authLink,
                           ),
                         ),
                       ],
                     ),
 
-                    const SizedBox(height: AppSpacing.lg), // было xl
+                    const SizedBox(height: AppSpacing.lg),
 
-                    // ─── РАЗДЕЛИТЕЛЬ «ИЛИ ЧЕРЕЗ» ─────────────────────────
+                    // Разделитель
                     Row(
                       children: [
-                        Expanded(
-                          child: Container(
-                            height: 1,
-                            color: const Color(0xFFE5E7EB),
-                          ),
-                        ),
+                        const Expanded(child: Divider(color: AppColors.divider)),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Text(
-                            'ИЛИ ЧЕРЕЗ',
+                            context.l10n.orDivider,
                             style: AppTextStyles.authDivider,
                           ),
                         ),
-                        Expanded(
-                          child: Container(
-                            height: 1,
-                            color: const Color(0xFFE5E7EB),
-                          ),
-                        ),
+                        const Expanded(child: Divider(color: AppColors.divider)),
                       ],
                     ),
 
-                    const SizedBox(height: AppSpacing.md), // было lg
+                    const SizedBox(height: AppSpacing.md),
 
-                    // ─── КНОПКА GOOGLE ───────────────────────────────────
-                    _buildSocialButton(
+                    // Кнопки соцсетей
+                    SocialAuthButton(
                       icon: Icons.g_mobiledata,
-                      label: 'Войти через Google',
+                      label: context.l10n.signInWithGoogle,
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Вход через Google будет доступен позже'),
-                          ),
+                        showAppSnackBar(
+                          context,
+                          context.l10n.googleAuthLater,
                         );
                       },
                     ),
 
-                    const SizedBox(height: AppSpacing.sm), // было md
+                    const SizedBox(height: AppSpacing.sm),
 
-                    // ─── КНОПКА GITHUB ───────────────────────────────────
-                    _buildSocialButton(
-                      icon: Icons.code,
-                      label: 'Войти через GitHub',
+                    SocialAuthButton(
+                      icon: Icons.apple,
+                      label: context.l10n.signInWithApple,
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Вход через GitHub будет доступен позже'),
-                          ),
+                        showAppSnackBar(
+                          context,
+                          context.l10n.appleAuthLater,
                         );
                       },
                     ),
 
-                    const SizedBox(height: AppSpacing.lg), // было xl
+                    const SizedBox(height: AppSpacing.lg),
 
-                    // ─── ФУТЕР ───────────────────────────────────────────
-                    const Text(
-                      'НАЖИМАЯ «ВОЙТИ», ВЫ СОГЛАШАЕТЕСЬ С НАШИМИ УСЛОВИЯМИ '
-                      'ИСПОЛЬЗОВАНИЯ И ПОЛИТИКОЙ КОНФИДЕНЦИАЛЬНОСТИ',
+                    // Футер
+                    Text(
+                      context.l10n.termsFooter,
                       textAlign: TextAlign.center,
                       style: AppTextStyles.authFooter,
                     ),
@@ -604,44 +505,6 @@ Container(
                   ],
                 ),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSocialButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      height: 48, // было 52
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            offset: const Offset(0, 2),
-            blurRadius: 4,
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 20, color: const Color(0xFF374151)),
-                const SizedBox(width: 8),
-                Text(label, style: AppTextStyles.authSocialButton),
-              ],
             ),
           ),
         ),

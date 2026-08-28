@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 
 import '../../../features/family/presentation/providers/family_setup_providers.dart';
+import '../../theme/app_text_styles.dart';
 
 class JoinFamilyScreen extends ConsumerStatefulWidget {
   const JoinFamilyScreen({super.key});
@@ -51,19 +52,14 @@ class _JoinFamilyScreenState extends ConsumerState<JoinFamilyScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Enter invite code',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
-              ),
+              style: AppTextStyles.titleLarge,
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Ask your family member for the 6-character invite code.',
-              style: TextStyle(
-                color: Colors.grey,
-              ),
+              style: AppTextStyles.bodySecondary,
             ),
             const SizedBox(height: 32),
             TextFormField(

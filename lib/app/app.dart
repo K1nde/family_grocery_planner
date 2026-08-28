@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/localization/app_localizations_ext.dart';
+import '../core/localization/locale_provider.dart';
 import '../core/router/app_router.dart';
-import '../ui/theme/app_theme.dart'; // адаптируйте под имя вашего файла темы
+import '../ui/theme/app_theme.dart';
 
 class FamilyGroceryPlannerApp extends ConsumerWidget {
   const FamilyGroceryPlannerApp({super.key});
@@ -10,12 +12,17 @@ class FamilyGroceryPlannerApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    final locale = ref.watch(localeProvider);
 
     return MaterialApp.router(
-      title: 'Family Shopping Planner',
+      onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,   // замените на ваш реальный геттер темы
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
       routerConfig: router,
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
     );
   }
-}
+}
