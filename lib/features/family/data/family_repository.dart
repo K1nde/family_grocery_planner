@@ -68,7 +68,7 @@ class FamilyRepository {
     }
 
     final doc = snapshot.docs.first;
-    return Family.fromMap(doc.id, doc.data()!);
+    return Family.fromMap(doc.id, doc.data());
   }
 
   /// Присоединяет пользователя к семье по invite code.
@@ -92,6 +92,43 @@ class FamilyRepository {
       final data = snapshot.data()!;
       return Family.fromMap(snapshot.id, data);
     });
+  }
+
+  /// Стрим пользователей-членов семьи
+  Stream<List<Map<String, dynamic>>> streamFamilyMembers(String familyId) {
+    return _firestore
+        .collection('users')
+        .where('familyId', isEqualTo: familyId)
+        .snapshots()
+        .map((snap) => snap.docs.map((d) {
+              final data = Map<String, dynamic>.from(d.data());
+              data['uid'] = d.id;
+              return data;
+            }).toList());
+  }
+
+  /// Исключает участника из семьи и отвязывает его familyId
+  Future<void> removeMember({
+    required String familyId,
+    required String memberId,
+  }) async {
+    final batch = _firestore.batch();
+
+    // Удаляем из списка memberIds семьи
+    final familyRef = _col.doc(familyId);
+    batch.update(familyRef, {
+      'memberIds': FieldValue.arrayRemove([memberId]),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    // Очищаем familyId у пользователя
+    final userRef = _firestore.collection('users').doc(memberId);
+    batch.update(userRef, {
+      'familyId': null,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    await batch.commit();
   }
 
   /// Генерирует 6-символьный invite code.

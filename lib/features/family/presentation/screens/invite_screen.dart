@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../ui/components/app_top_bar.dart';
 import '../../../../ui/components/buttons/app_button.dart';
-import '../../../../ui/components//feedback/app_snackbar.dart';
+import '../../../../ui/components/feedback/app_snackbar.dart';
 import '../../../../models/family.dart';
 import '../../../../ui/theme/app_spacing.dart';
 
@@ -13,7 +14,7 @@ class InviteScreen extends StatelessWidget {
   const InviteScreen({super.key, required this.family});
 
   void _copyCode(BuildContext context) {
-    final code = family.inviteCode ?? '';
+    final code = family.inviteCode;
     Clipboard.setData(ClipboardData(text: code));
     showAppSnackBar(context, 'Invite code copied');
   }
@@ -23,8 +24,15 @@ class InviteScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Invite family'),
+      appBar: AppTopBar(
+        title: 'Пригласить в семью',
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/shopping-list');
+          }
+        },
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -50,7 +58,7 @@ class InviteScreen extends StatelessWidget {
                   color: theme.colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: theme.colorScheme.primary.withOpacity(0.3),
+                    color: theme.colorScheme.primary.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Column(
@@ -66,7 +74,7 @@ class InviteScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      family.inviteCode ?? '—',
+                      family.inviteCode,
                       style: theme.textTheme.displaySmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         letterSpacing: 4,

@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../ui/components/app_top_bar.dart';
 import '../../../../ui/components/buttons/app_button.dart';
-import '../../../../ui/components//feedback/app_snackbar.dart';
+import '../../../../ui/components/feedback/app_snackbar.dart';
 import '../../../../ui/theme/app_spacing.dart';
 import '../providers/family_setup_providers.dart';
 import '../../../../ui/components/fields/app_text_field.dart';
-import '../../../auth/providers/auth_providers.dart'; // <-- Добавьте эту строку
+import '../../../auth/providers/auth_providers.dart';
 
 
 class CreateFamilyScreen extends ConsumerStatefulWidget {
@@ -58,8 +59,8 @@ class _CreateFamilyScreenState extends ConsumerState<CreateFamilyScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Create family'),
+      appBar: const AppTopBar(
+        title: 'Создать семью',
       ),
       body: SafeArea(
         child: SingleChildScrollView(

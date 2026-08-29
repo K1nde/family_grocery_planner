@@ -1,128 +1,132 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import 'app_colors.dart';
+import 'app_fonts.dart';
+
+export 'app_font_sizes.dart';
 
 /// Централизованные текстовые стили приложения.
-/// Шрифты: Comfortaa — для всех заголовков, Nunito — для всего остального текста.
+/// Все стили построены на основе `AppFonts`, `AppFontSizes` и `AppColors`.
 class AppTextStyles {
   AppTextStyles._();
 
-  // ────────────────────────────────────────────────────────────────────────
-  // AUTH SCREEN
+  // ─────────────────────────────────────────────────────────────────────────
+  // AUTH & SETUP SCREENS
   // ─────────────────────────────────────────────────────────────────────────
 
   /// Заголовок «Добро пожаловать!» (Comfortaa)
-  static final TextStyle authTitle = GoogleFonts.comfortaa(
-    fontSize: 26,
+  static final TextStyle authTitle = AppFonts.header(
+    fontSize: AppFontSizes.authTitle,
     fontWeight: FontWeight.w700,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
     height: 1.2,
     letterSpacing: -0.3,
   );
 
   /// Подзаголовок под заголовком (Nunito)
-  static final TextStyle authSubtitle = GoogleFonts.nunito(
-    fontSize: 14,
+  static final TextStyle authSubtitle = AppFonts.body(
+    fontSize: AppFontSizes.body,
     fontWeight: FontWeight.w400,
-    color: const Color(0xFF6B7280),
+    color: AppColors.textSecondary,
     height: 1.4,
   );
 
   /// Текст сегмента (EMAIL / ТЕЛЕФОН) — активный (Nunito)
-  static final TextStyle authTabActive = GoogleFonts.nunito(
-    fontSize: 13,
+  static final TextStyle authTabActive = AppFonts.body(
+    fontSize: AppFontSizes.bodySmall,
     fontWeight: FontWeight.w700,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
     letterSpacing: 0.2,
   );
 
   /// Текст сегмента — неактивный (Nunito)
-  static final TextStyle authTabInactive = GoogleFonts.nunito(
-    fontSize: 13,
+  static final TextStyle authTabInactive = AppFonts.body(
+    fontSize: AppFontSizes.bodySmall,
     fontWeight: FontWeight.w600,
-    color: const Color(0xFF9CA3AF),
+    color: AppColors.textTertiary,
     letterSpacing: 0.2,
   );
 
-  /// Лейбл поля ввода (Email / Password) (Nunito)
-  static final TextStyle authFieldLabel = GoogleFonts.nunito(
-    fontSize: 13,
+  /// Лейбл поля ввода (Email / Password / Название) (Nunito)
+  static final TextStyle authFieldLabel = AppFonts.body(
+    fontSize: AppFontSizes.bodySmall,
     fontWeight: FontWeight.w600,
-    color: const Color(0xFF4B5563),
+    color: AppColors.textDark,
     letterSpacing: 0.2,
   );
 
   /// Hint в полях ввода (Nunito)
-  static final TextStyle authFieldHint = GoogleFonts.nunito(
-    fontSize: 14,
+  static final TextStyle authFieldHint = AppFonts.body(
+    fontSize: AppFontSizes.body,
     fontWeight: FontWeight.w400,
-    color: const Color(0xFF9CA3AF),
+    color: AppColors.textTertiary,
   );
 
   /// Основной текст в полях ввода (Nunito)
-  static final TextStyle authFieldText = GoogleFonts.nunito(
-    fontSize: 15,
+  static final TextStyle authFieldText = AppFonts.body(
+    fontSize: AppFontSizes.bodyLarge,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
   );
 
-  /// Лейбл основной кнопки «Войти» (Nunito)
-  static final TextStyle authButtonLabel = GoogleFonts.nunito(
-    fontSize: 16,
+  /// Лейбл основной кнопки (Nunito)
+  static final TextStyle authButtonLabel = AppFonts.body(
+    fontSize: AppFontSizes.titleMedium,
     fontWeight: FontWeight.w700,
-    color: Colors.white,
+    color: AppColors.onPrimary,
     letterSpacing: 0.2,
   );
 
   /// Текст ссылки «Зарегистрироваться» / «Войти» (Nunito)
-  static final TextStyle authLink = GoogleFonts.nunito(
-    fontSize: 14,
+  static final TextStyle authLink = AppFonts.body(
+    fontSize: AppFontSizes.body,
     fontWeight: FontWeight.w700,
-    color: const Color(0xFF439F01),
+    color: AppColors.primaryShadow,
   );
 
   /// Текст рядом со ссылкой «Нет аккаунта?» (Nunito)
-  static final TextStyle authLinkLabel = GoogleFonts.nunito(
-    fontSize: 14,
+  static final TextStyle authLinkLabel = AppFonts.body(
+    fontSize: AppFontSizes.body,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF6B7280),
+    color: AppColors.textSecondary,
   );
 
   /// Разделитель «ИЛИ ЧЕРЕЗ» (Nunito)
-  static final TextStyle authDivider = GoogleFonts.nunito(
-    fontSize: 11,
+  static final TextStyle authDivider = AppFonts.body(
+    fontSize: AppFontSizes.caption,
     fontWeight: FontWeight.w700,
-    color: const Color(0xFF9CA3AF),
+    color: AppColors.textTertiary,
     letterSpacing: 0.8,
   );
 
   /// Текст на социальных кнопках (Nunito)
-  static final TextStyle authSocialButton = GoogleFonts.nunito(
-    fontSize: 14,
+  static final TextStyle authSocialButton = AppFonts.body(
+    fontSize: AppFontSizes.body,
     fontWeight: FontWeight.w600,
-    color: const Color(0xFF374151),
+    color: AppColors.textDark,
   );
 
   /// Футер — условия использования (Nunito)
-  static final TextStyle authFooter = GoogleFonts.nunito(
-    fontSize: 10,
+  static final TextStyle authFooter = AppFonts.body(
+    fontSize: AppFontSizes.badge,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF9CA3AF),
+    color: AppColors.textTertiary,
     height: 1.4,
     letterSpacing: 0.1,
   );
 
-  /// Текст ошибки сервера (Nunito)
-  static final TextStyle authError = GoogleFonts.nunito(
-    fontSize: 13,
+  /// Текст ошибки (Nunito)
+  static final TextStyle authError = AppFonts.body(
+    fontSize: AppFontSizes.bodySmall,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFFEF4444),
+    color: AppColors.error,
   );
 
   /// Текст приглашения (pending invite) (Nunito)
-  static final TextStyle authInvite = GoogleFonts.nunito(
-    fontSize: 13,
+  static final TextStyle authInvite = AppFonts.body(
+    fontSize: AppFontSizes.bodySmall,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
     height: 1.4,
   );
 
@@ -131,76 +135,76 @@ class AppTextStyles {
   // ─────────────────────────────────────────────────────────────────────────
 
   /// Заголовки (Comfortaa)
-  static final TextStyle headlineLarge = GoogleFonts.comfortaa(
-    fontSize: 28,
+  static final TextStyle headlineLarge = AppFonts.header(
+    fontSize: AppFontSizes.display,
     fontWeight: FontWeight.w700,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
   );
 
-  static final TextStyle headlineMedium = GoogleFonts.comfortaa(
-    fontSize: 22,
+  static final TextStyle headlineMedium = AppFonts.header(
+    fontSize: AppFontSizes.headline,
     fontWeight: FontWeight.w700,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
   );
 
-  static final TextStyle headlineSmall = GoogleFonts.comfortaa(
-    fontSize: 18,
+  static final TextStyle headlineSmall = AppFonts.header(
+    fontSize: AppFontSizes.title,
     fontWeight: FontWeight.w700,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
   );
 
-  static final TextStyle titleLarge = GoogleFonts.comfortaa(
-    fontSize: 18,
+  static final TextStyle titleLarge = AppFonts.header(
+    fontSize: AppFontSizes.title,
     fontWeight: FontWeight.w600,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
   );
 
-  static final TextStyle titleMedium = GoogleFonts.comfortaa(
-    fontSize: 16,
+  static final TextStyle titleMedium = AppFonts.header(
+    fontSize: AppFontSizes.titleMedium,
     fontWeight: FontWeight.w600,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
   );
 
-  static final TextStyle titleSmall = GoogleFonts.comfortaa(
-    fontSize: 14,
+  static final TextStyle titleSmall = AppFonts.header(
+    fontSize: AppFontSizes.body,
     fontWeight: FontWeight.w600,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
   );
 
   /// Основной текст (Nunito)
-  static final TextStyle bodyLarge = GoogleFonts.nunito(
-    fontSize: 16,
+  static final TextStyle bodyLarge = AppFonts.body(
+    fontSize: AppFontSizes.titleMedium,
     fontWeight: FontWeight.w400,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
   );
 
-  static final TextStyle bodyPrimary = GoogleFonts.nunito(
-    fontSize: 14,
+  static final TextStyle bodyPrimary = AppFonts.body(
+    fontSize: AppFontSizes.body,
     fontWeight: FontWeight.w400,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
   );
 
-  static final TextStyle bodySecondary = GoogleFonts.nunito(
-    fontSize: 13,
+  static final TextStyle bodySecondary = AppFonts.body(
+    fontSize: AppFontSizes.bodySmall,
     fontWeight: FontWeight.w400,
-    color: const Color(0xFF6B7280),
+    color: AppColors.textSecondary,
   );
 
-  static final TextStyle labelLarge = GoogleFonts.nunito(
-    fontSize: 14,
+  static final TextStyle labelLarge = AppFonts.body(
+    fontSize: AppFontSizes.body,
     fontWeight: FontWeight.w600,
-    color: const Color(0xFF1A1A1A),
+    color: AppColors.textPrimary,
   );
 
-  static final TextStyle labelMedium = GoogleFonts.nunito(
-    fontSize: 12,
+  static final TextStyle labelMedium = AppFonts.body(
+    fontSize: AppFontSizes.label,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF6B7280),
+    color: AppColors.textSecondary,
   );
 
-  static final TextStyle labelSmall = GoogleFonts.nunito(
-    fontSize: 11,
+  static final TextStyle labelSmall = AppFonts.body(
+    fontSize: AppFontSizes.caption,
     fontWeight: FontWeight.w500,
-    color: const Color(0xFF9CA3AF),
+    color: AppColors.textTertiary,
   );
-}
+}

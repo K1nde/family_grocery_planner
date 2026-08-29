@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_text_styles.dart';
 import '../fields/store_selector.dart';
 
 class StoreBadge extends StatelessWidget {
@@ -50,8 +51,7 @@ class StoreBadge extends StatelessWidget {
         ),
         child: Text(
           store.label,
-          style: TextStyle(
-            fontSize: 12,
+          style: AppTextStyles.labelMedium.copyWith(
             fontWeight: FontWeight.w600,
             color: _foreground(),
           ),

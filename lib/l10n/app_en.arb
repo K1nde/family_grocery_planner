@@ -2,7 +2,7 @@
   "@@locale": "en",
   "appTitle": "Family Shopping Planner",
   "welcomeTitle": "Welcome!",
-  "welcomeSubtitle": "Start planning family grocery shopping together today",
+  "welcomeSubtitle": "Start planning grocery shopping together today",
   "emailTab": "Email",
   "phoneTab": "Phone",
   "emailLabel": "Email",
@@ -48,7 +48,7 @@
   "save": "Save",
   "delete": "Delete",
   "settings": "Settings",
-  "language": "Language",
+  "language": "App Language",
   "systemLanguage": "System default",
   "russian": "Russian",
   "english": "English",
@@ -76,5 +76,95 @@
   "invalidCodeError": "Invalid verification code. Please check and try again.",
   "codeExpiredError": "Code has expired. Please request a new one.",
   "tooManyAttemptsError": "Too many failed attempts. Please request a new code.",
-  "codeSentSuccess": "A new code has been sent to your email."
+  "codeSentSuccess": "A new code has been sent to your email.",
+  "shoppingList": "Shopping List",
+  "tabList": "List",
+  "tabStats": "Statistics",
+  "tabProfile": "Profile",
+  "toBuySection": "TO BUY",
+  "purchasedSection": "PURCHASED",
+  "allPurchasedDone": "All planned items are purchased! 🎉",
+  "emptyShoppingListTitle": "Shopping list is empty",
+  "emptyShoppingListPrompt": "Tap the button below to add your first item.",
+  "addItemButton": "Add Item",
+  "editItemTitle": "Edit Item",
+  "addItemTitle": "Add Item",
+  "allStores": "All Stores",
+  "filter": "Filter",
+  "filterStoresTooltip": "Filter stores",
+  "clearPurchased": "Clear",
+  "clearPurchasedTooltip": "Clear purchased items",
+  "toBuyAction": "To buy",
+  "deleteAction": "Delete",
+  "deleteItemDialogTitle": "Delete item?",
+  "deleteItemDialogMessage": "will be deleted from the shopping list.",
+  "itemAddedSuccess": "Item added",
+  "itemUpdatedSuccess": "Item updated",
+  "itemDeletedSuccess": "Item deleted",
+  "purchasedClearedSuccess": "Purchased items cleared",
+  "noPurchasedToClear": "No purchased items to clear",
+  "myFamily": "My Family",
+  "yourFamily": "Your family",
+  "invite": "Invite",
+  "familyCreator": "Family Creator",
+  "familyMember": "Family Member",
+  "kickMemberDialogTitle": "Remove from family?",
+  "kickMemberDialogMessage": "Are you sure you want to remove «{name}» from the family?",
+  "@kickMemberDialogMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kick": "Remove",
+  "memberKickedSuccess": "Member removed from family",
+  "changeProfilePhoto": "Change profile photo",
+  "chooseFromGallery": "Choose from gallery",
+  "orChooseAvatar": "Or choose an avatar:",
+  "avatarUpdatedSuccess": "Avatar updated successfully",
+  "avatarSelectedSuccess": "Avatar selected",
+  "signOutButton": "Sign Out",
+  "signOutDialogTitle": "Sign Out?",
+  "signOutDialogMessage": "Are you sure you want to sign out of your account?",
+  "signOutConfirm": "Sign Out",
+  "signingOut": "Signing out...",
+  "noFamilyMembersYet": "No other members in family yet",
+  "youLabel": "You",
+  "qtySuffix": "pcs",
+  "inviteFamilyDialogTitle": "Invite to Family",
+  "inviteFamilyDialogMessage": "Send this code to your loved ones so they can join «{name}»:",
+  "@inviteFamilyDialogMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "copyCodeButton": "Copy",
+  "closeButton": "Close",
+  "codeCopiedSuccess": "Invite code copied: {code}",
+  "@codeCopiedSuccess": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetAndExpenses": "Budget & Expenses",
+  "plannedSummary": "Planned",
+  "purchasedSummary": "Purchased",
+  "totalItems": "Total items",
+  "byStore": "By store",
+  "spent": "Spent",
+  "notifications": "Notifications",
+  "notificationsSubtitle": "Sync and purchase reminders",
+  "subscriptionManagement": "Manage Subscription",
+  "subscriptionSubtitle": "Family Premium Plan",
+  "supportBlock": "Support",
+  "helpAndFaq": "Help & FAQ",
+  "privacyPolicy": "Privacy Policy",
+  "faqDescription": "Find answers to frequently asked questions about shared grocery lists and family features.",
+  "privacyPolicyDescription": "Your personal data is securely protected. We do not share your information with third parties.",
+  "premiumFeatureComingSoon": "Premium subscription management will be available in the next update."
 }

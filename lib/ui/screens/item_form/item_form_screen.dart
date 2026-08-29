@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/shopping_item.dart';
+import '../../components/app_top_bar.dart';
 import '../../components/buttons/app_button.dart';
 import '../../components/fields/app_text_field.dart';
 import '../../components/fields/store_selector.dart';
+import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 
 /// Универсальная форма для создания и редактирования товара.
@@ -59,17 +61,6 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     }
   }
 
-  String _storeTypeToKey(StoreType type) {
-    switch (type) {
-      case StoreType.kroger:
-        return 'kroger';
-      case StoreType.other:
-        return 'other';
-      case StoreType.walmart:
-        return 'walmart';
-    }
-  }
-
   @override
   void dispose() {
     _nameController.dispose();
@@ -102,8 +93,9 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEditing ? 'Edit Item' : 'Add Item'),
+      backgroundColor: AppColors.background,
+      appBar: AppTopBar(
+        title: _isEditing ? 'Редактировать товар' : 'Добавить товар',
       ),
       body: SafeArea(
         child: Padding(

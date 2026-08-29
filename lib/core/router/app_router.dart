@@ -20,9 +20,6 @@ class _RouterRefreshNotifier extends ChangeNotifier {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
-  // ✅ Используем только authStateProvider, который возвращает UserProfile?
-  final userProfileAsync = ref.watch(authStateProvider);
-
   // Notifier, который будет триггерить refresh роутера
   final refreshNotifier = _RouterRefreshNotifier();
 
@@ -34,12 +31,12 @@ final routerProvider = Provider<GoRouter>((ref) {
   // Освобождаем ресурсы, когда Provider уничтожается
   ref.onDispose(() => refreshNotifier.dispose());
 
-  final isProfileLoading = userProfileAsync.isLoading;
-
   return GoRouter(
     initialLocation: '/splash',
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
+      final userProfileAsync = ref.read(authStateProvider);
+      final isProfileLoading = userProfileAsync.isLoading;
       final currentPath = state.matchedLocation;
 
       // 1. Грузится профиль → splash
@@ -47,7 +44,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         return currentPath == '/splash' ? null : '/splash';
       }
 
-      // ✅ Используем .value вместо .valueOrNull для совместимости
       final userProfile = userProfileAsync.value;
       final loggedIn = userProfile != null;
 

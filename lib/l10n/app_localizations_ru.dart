@@ -140,7 +140,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settings => 'Настройки';
 
   @override
-  String get language => 'Language / Язык';
+  String get language => 'Язык приложения';
 
   @override
   String get systemLanguage => 'Системный';
@@ -189,4 +189,222 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get codeSentSuccess => 'Новый код отправлен на вашу почту.';
+
+  @override
+  String get shoppingList => 'Список покупок';
+
+  @override
+  String get tabList => 'Список';
+
+  @override
+  String get tabStats => 'Статистика';
+
+  @override
+  String get tabProfile => 'Профиль';
+
+  @override
+  String get toBuySection => 'НУЖНО КУПИТЬ';
+
+  @override
+  String get purchasedSection => 'КУПЛЕНО';
+
+  @override
+  String get allPurchasedDone => 'Все запланированные товары куплены! 🎉';
+
+  @override
+  String get emptyShoppingListTitle => 'Список покупок пуст';
+
+  @override
+  String get emptyShoppingListPrompt =>
+      'Нажмите кнопку ниже, чтобы добавить первый товар.';
+
+  @override
+  String get addItemButton => 'Добавить товар';
+
+  @override
+  String get editItemTitle => 'Редактировать товар';
+
+  @override
+  String get addItemTitle => 'Добавить товар';
+
+  @override
+  String get allStores => 'Все магазины';
+
+  @override
+  String get filter => 'Фильтр';
+
+  @override
+  String get filterStoresTooltip => 'Фильтр магазинов';
+
+  @override
+  String get clearPurchased => 'Очистить';
+
+  @override
+  String get clearPurchasedTooltip => 'Очистить купленное';
+
+  @override
+  String get toBuyAction => 'В список';
+
+  @override
+  String get deleteAction => 'Удалить';
+
+  @override
+  String get deleteItemDialogTitle => 'Удалить товар?';
+
+  @override
+  String get deleteItemDialogMessage => 'будет удален из списка покупок.';
+
+  @override
+  String get itemAddedSuccess => 'Товар добавлен';
+
+  @override
+  String get itemUpdatedSuccess => 'Товар обновлен';
+
+  @override
+  String get itemDeletedSuccess => 'Товар удален';
+
+  @override
+  String get purchasedClearedSuccess => 'Купленные товары очищены';
+
+  @override
+  String get noPurchasedToClear => 'Нет купленных товаров для очистки';
+
+  @override
+  String get myFamily => 'Моя Семья';
+
+  @override
+  String get yourFamily => 'Ваша семья';
+
+  @override
+  String get invite => 'Пригласить';
+
+  @override
+  String get familyCreator => 'Создатель семьи';
+
+  @override
+  String get familyMember => 'Участник семьи';
+
+  @override
+  String get kickMemberDialogTitle => 'Исключить из семьи?';
+
+  @override
+  String kickMemberDialogMessage(String name) {
+    return 'Вы действительно хотите исключить «$name» из семьи?';
+  }
+
+  @override
+  String get kick => 'Исключить';
+
+  @override
+  String get memberKickedSuccess => 'Участник исключен из семьи';
+
+  @override
+  String get changeProfilePhoto => 'Изменить фото профиля';
+
+  @override
+  String get chooseFromGallery => 'Выбрать из галереи';
+
+  @override
+  String get orChooseAvatar => 'Или выберите аватар:';
+
+  @override
+  String get avatarUpdatedSuccess => 'Аватар успешно обновлен';
+
+  @override
+  String get avatarSelectedSuccess => 'Аватар выбран';
+
+  @override
+  String get signOutButton => 'Выйти из аккаунта';
+
+  @override
+  String get signOutDialogTitle => 'Выйти из аккаунта?';
+
+  @override
+  String get signOutDialogMessage =>
+      'Вы уверены, что хотите выйти из своего аккаунта?';
+
+  @override
+  String get signOutConfirm => 'Выйти';
+
+  @override
+  String get signingOut => 'Выход из аккаунта...';
+
+  @override
+  String get noFamilyMembersYet => 'В семье пока нет других участников';
+
+  @override
+  String get youLabel => 'Вы';
+
+  @override
+  String get qtySuffix => 'шт.';
+
+  @override
+  String get inviteFamilyDialogTitle => 'Пригласить в семью';
+
+  @override
+  String inviteFamilyDialogMessage(String name) {
+    return 'Отправьте этот код близким, чтобы они присоединились к семье «$name»:';
+  }
+
+  @override
+  String get copyCodeButton => 'Скопировать';
+
+  @override
+  String get closeButton => 'Закрыть';
+
+  @override
+  String codeCopiedSuccess(String code) {
+    return 'Код приглашения скопирован: $code';
+  }
+
+  @override
+  String get budgetAndExpenses => 'Бюджет и расходы';
+
+  @override
+  String get plannedSummary => 'Запланировано';
+
+  @override
+  String get purchasedSummary => 'Куплено';
+
+  @override
+  String get totalItems => 'Всего товаров';
+
+  @override
+  String get byStore => 'По магазинам';
+
+  @override
+  String get spent => 'Потрачено';
+
+  @override
+  String get notifications => 'Уведомления';
+
+  @override
+  String get notificationsSubtitle => 'Синхронизация и напоминания';
+
+  @override
+  String get subscriptionManagement => 'Управление подпиской';
+
+  @override
+  String get subscriptionSubtitle => 'Тариф Family Premium';
+
+  @override
+  String get supportBlock => 'Поддержка';
+
+  @override
+  String get helpAndFaq => 'Справка и FAQ';
+
+  @override
+  String get privacyPolicy => 'Политика конфиденциальности';
+
+  @override
+  String get faqDescription =>
+      'Здесь вы можете найти ответы на популярные вопросы по использованию приложения и совместным покупкам.';
+
+  @override
+  String get privacyPolicyDescription =>
+      'Ваши данные надежно защищены. Мы не передаем вашу персональную информацию третьим лицам.';
+
+  @override
+  String get premiumFeatureComingSoon =>
+      'Раздел управления премиум-подпиской будет доступен в следующем обновлении.';
 }

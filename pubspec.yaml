@@ -49,6 +49,7 @@ dependencies:
   google_fonts: ^8.2.1
   mailer: ^6.1.1
   http: ^1.3.0
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:
@@ -75,8 +76,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - lib/assets/images/app_icon.png
-    - lib/assets/images/auth_illustration.png
+    - lib/assets/images/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

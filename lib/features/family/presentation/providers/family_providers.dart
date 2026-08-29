@@ -32,3 +32,13 @@ final currentListIdProvider = Provider<String?>((ref) {
   final family = ref.watch(currentFamilyProvider).value;
   return family?.shoppingListId;
 });
+
+/// Стрим пользователей, входящих в текущую семью.
+final familyMembersStreamProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
+  final familyId = ref.watch(currentFamilyIdProvider);
+  if (familyId == null) return Stream.value([]);
+  return ref
+      .watch(familyRepositoryProvider)
+      .streamFamilyMembers(familyId)
+      .handleError((error, stackTrace) => <Map<String, dynamic>>[]);
+});

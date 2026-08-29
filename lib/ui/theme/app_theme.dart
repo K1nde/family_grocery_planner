@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
+import 'app_fonts.dart';
 import 'app_radius.dart';
 import 'app_spacing.dart';
-import 'app_text_styles.dart';
 
 abstract class AppTheme {
   static ThemeData get light => _build(Brightness.light);
@@ -29,41 +28,34 @@ abstract class AppTheme {
       onError: AppColors.onError,
       errorContainer: AppColors.errorContainer,
       onErrorContainer: AppColors.onErrorContainer,
-      surface: isDark ? const Color(0xFF161918) : AppColors.surface,
+      surface: isDark ? const Color(0xFF161918) : AppColors.background,
       onSurface: isDark ? const Color(0xFFE8EAE8) : AppColors.onSurface,
       outline: AppColors.outline,
     );
 
-    final baseTextTheme = GoogleFonts.nunitoTextTheme(
-      ThemeData(brightness: brightness).textTheme,
-    ).apply(
-      bodyColor: colorScheme.onSurface,
-      displayColor: colorScheme.onSurface,
-    );
-
-    final textTheme = baseTextTheme.copyWith(
-      // Заголовки (Comfortaa)
-      displayLarge: GoogleFonts.comfortaa(textStyle: baseTextTheme.displayLarge),
-      displayMedium: GoogleFonts.comfortaa(textStyle: baseTextTheme.displayMedium),
-      displaySmall: GoogleFonts.comfortaa(textStyle: baseTextTheme.displaySmall),
-      headlineLarge: GoogleFonts.comfortaa(textStyle: baseTextTheme.headlineLarge, fontWeight: FontWeight.w700),
-      headlineMedium: GoogleFonts.comfortaa(textStyle: baseTextTheme.headlineMedium, fontWeight: FontWeight.w700),
-      headlineSmall: GoogleFonts.comfortaa(textStyle: baseTextTheme.headlineSmall, fontWeight: FontWeight.w600),
-      titleLarge: GoogleFonts.comfortaa(textStyle: baseTextTheme.titleLarge, fontWeight: FontWeight.w600),
-      titleMedium: GoogleFonts.comfortaa(textStyle: baseTextTheme.titleMedium, fontWeight: FontWeight.w600),
-      titleSmall: GoogleFonts.comfortaa(textStyle: baseTextTheme.titleSmall, fontWeight: FontWeight.w600),
-      // Основной текст и кнопки (Nunito)
-      bodyLarge: GoogleFonts.nunito(textStyle: baseTextTheme.bodyLarge),
-      bodyMedium: GoogleFonts.nunito(textStyle: baseTextTheme.bodyMedium),
-      bodySmall: GoogleFonts.nunito(textStyle: baseTextTheme.bodySmall),
-      labelLarge: GoogleFonts.nunito(textStyle: baseTextTheme.labelLarge, fontWeight: FontWeight.w600),
-      labelMedium: GoogleFonts.nunito(textStyle: baseTextTheme.labelMedium),
-      labelSmall: GoogleFonts.nunito(textStyle: baseTextTheme.labelSmall),
+    final textTheme = TextTheme(
+      // Заголовки (через AppFonts.header)
+      displayLarge: AppFonts.header(fontSize: 57, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
+      displayMedium: AppFonts.header(fontSize: 45, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
+      displaySmall: AppFonts.header(fontSize: 36, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
+      headlineLarge: AppFonts.header(fontSize: 32, fontWeight: FontWeight.w700, color: colorScheme.onSurface),
+      headlineMedium: AppFonts.header(fontSize: AppFontSizes.display, fontWeight: FontWeight.w700, color: colorScheme.onSurface),
+      headlineSmall: AppFonts.header(fontSize: AppFontSizes.authTitle, fontWeight: FontWeight.w600, color: colorScheme.onSurface),
+      titleLarge: AppFonts.header(fontSize: AppFontSizes.headline, fontWeight: FontWeight.w600, color: colorScheme.onSurface),
+      titleMedium: AppFonts.header(fontSize: AppFontSizes.titleMedium, fontWeight: FontWeight.w600, color: colorScheme.onSurface),
+      titleSmall: AppFonts.header(fontSize: AppFontSizes.body, fontWeight: FontWeight.w600, color: colorScheme.onSurface),
+      // Основной текст и кнопки (через AppFonts.body)
+      bodyLarge: AppFonts.body(fontSize: AppFontSizes.titleMedium, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
+      bodyMedium: AppFonts.body(fontSize: AppFontSizes.body, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
+      bodySmall: AppFonts.body(fontSize: AppFontSizes.label, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
+      labelLarge: AppFonts.body(fontSize: AppFontSizes.body, fontWeight: FontWeight.w600, color: colorScheme.onSurface),
+      labelMedium: AppFonts.body(fontSize: AppFontSizes.label, fontWeight: FontWeight.w500, color: colorScheme.onSurface),
+      labelSmall: AppFonts.body(fontSize: AppFontSizes.caption, fontWeight: FontWeight.w500, color: colorScheme.onSurface),
     );
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: GoogleFonts.nunito().fontFamily,
+      fontFamily: AppFonts.bodyFamily,
       colorScheme: colorScheme,
       scaffoldBackgroundColor:
           isDark ? const Color(0xFF121413) : AppColors.background,
@@ -73,8 +65,8 @@ abstract class AppTheme {
         elevation: 0,
         centerTitle: false,
         foregroundColor: colorScheme.onSurface,
-        titleTextStyle: GoogleFonts.comfortaa(
-          fontSize: 20,
+        titleTextStyle: AppFonts.header(
+          fontSize: AppFontSizes.titleLarge,
           fontWeight: FontWeight.w700,
           color: colorScheme.onSurface,
         ),

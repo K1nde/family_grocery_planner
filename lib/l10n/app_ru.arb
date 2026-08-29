@@ -48,7 +48,7 @@
   "save": "Сохранить",
   "delete": "Удалить",
   "settings": "Настройки",
-  "language": "Language / Язык",
+  "language": "Язык приложения",
   "systemLanguage": "Системный",
   "russian": "Русский",
   "english": "English",
@@ -76,5 +76,95 @@
   "invalidCodeError": "Неверный код подтверждения. Пожалуйста, проверьте и попробуйте снова.",
   "codeExpiredError": "Срок действия кода истек. Запросите новый.",
   "tooManyAttemptsError": "Превышено количество попыток. Запросите новый код.",
-  "codeSentSuccess": "Новый код отправлен на вашу почту."
+  "codeSentSuccess": "Новый код отправлен на вашу почту.",
+  "shoppingList": "Список покупок",
+  "tabList": "Список",
+  "tabStats": "Статистика",
+  "tabProfile": "Профиль",
+  "toBuySection": "НУЖНО КУПИТЬ",
+  "purchasedSection": "КУПЛЕНО",
+  "allPurchasedDone": "Все запланированные товары куплены! 🎉",
+  "emptyShoppingListTitle": "Список покупок пуст",
+  "emptyShoppingListPrompt": "Нажмите кнопку ниже, чтобы добавить первый товар.",
+  "addItemButton": "Добавить товар",
+  "editItemTitle": "Редактировать товар",
+  "addItemTitle": "Добавить товар",
+  "allStores": "Все магазины",
+  "filter": "Фильтр",
+  "filterStoresTooltip": "Фильтр магазинов",
+  "clearPurchased": "Очистить",
+  "clearPurchasedTooltip": "Очистить купленное",
+  "toBuyAction": "В список",
+  "deleteAction": "Удалить",
+  "deleteItemDialogTitle": "Удалить товар?",
+  "deleteItemDialogMessage": "будет удален из списка покупок.",
+  "itemAddedSuccess": "Товар добавлен",
+  "itemUpdatedSuccess": "Товар обновлен",
+  "itemDeletedSuccess": "Товар удален",
+  "purchasedClearedSuccess": "Купленные товары очищены",
+  "noPurchasedToClear": "Нет купленных товаров для очистки",
+  "myFamily": "Моя Семья",
+  "yourFamily": "Ваша семья",
+  "invite": "Пригласить",
+  "familyCreator": "Создатель семьи",
+  "familyMember": "Участник семьи",
+  "kickMemberDialogTitle": "Исключить из семьи?",
+  "kickMemberDialogMessage": "Вы действительно хотите исключить «{name}» из семьи?",
+  "@kickMemberDialogMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "kick": "Исключить",
+  "memberKickedSuccess": "Участник исключен из семьи",
+  "changeProfilePhoto": "Изменить фото профиля",
+  "chooseFromGallery": "Выбрать из галереи",
+  "orChooseAvatar": "Или выберите аватар:",
+  "avatarUpdatedSuccess": "Аватар успешно обновлен",
+  "avatarSelectedSuccess": "Аватар выбран",
+  "signOutButton": "Выйти из аккаунта",
+  "signOutDialogTitle": "Выйти из аккаунта?",
+  "signOutDialogMessage": "Вы уверены, что хотите выйти из своего аккаунта?",
+  "signOutConfirm": "Выйти",
+  "signingOut": "Выход из аккаунта...",
+  "noFamilyMembersYet": "В семье пока нет других участников",
+  "youLabel": "Вы",
+  "qtySuffix": "шт.",
+  "inviteFamilyDialogTitle": "Пригласить в семью",
+  "inviteFamilyDialogMessage": "Отправьте этот код близким, чтобы они присоединились к семье «{name}»:",
+  "@inviteFamilyDialogMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "copyCodeButton": "Скопировать",
+  "closeButton": "Закрыть",
+  "codeCopiedSuccess": "Код приглашения скопирован: {code}",
+  "@codeCopiedSuccess": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetAndExpenses": "Бюджет и расходы",
+  "plannedSummary": "Запланировано",
+  "purchasedSummary": "Куплено",
+  "totalItems": "Всего товаров",
+  "byStore": "По магазинам",
+  "spent": "Потрачено",
+  "notifications": "Уведомления",
+  "notificationsSubtitle": "Синхронизация и напоминания",
+  "subscriptionManagement": "Управление подпиской",
+  "subscriptionSubtitle": "Тариф Family Premium",
+  "supportBlock": "Поддержка",
+  "helpAndFaq": "Справка и FAQ",
+  "privacyPolicy": "Политика конфиденциальности",
+  "faqDescription": "Здесь вы можете найти ответы на популярные вопросы по использованию приложения и совместным покупкам.",
+  "privacyPolicyDescription": "Ваши данные надежно защищены. Мы не передаем вашу персональную информацию третьим лицам.",
+  "premiumFeatureComingSoon": "Раздел управления премиум-подпиской будет доступен в следующем обновлении."
 }

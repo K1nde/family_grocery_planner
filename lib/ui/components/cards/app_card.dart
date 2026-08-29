@@ -18,12 +18,17 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     final decoration = BoxDecoration(
-      color: theme.colorScheme.surface,
+      color: AppColors.background,
       borderRadius: AppRadius.largeBorder,
-      border: Border.all(color: AppColors.outlineVariant),
+      border: Border.all(color: AppColors.divider),
+      boxShadow: const [
+        BoxShadow(
+          color: AppColors.divider,
+          offset: Offset(0, 2),
+          blurRadius: 0,
+        ),
+      ],
     );
 
     if (onTap == null) {

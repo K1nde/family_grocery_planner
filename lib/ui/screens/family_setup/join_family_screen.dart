@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../ui/components/app_top_bar.dart';
 import '../../../features/family/presentation/providers/family_setup_providers.dart';
 import '../../theme/app_text_styles.dart';
 
@@ -44,8 +44,8 @@ class _JoinFamilyScreenState extends ConsumerState<JoinFamilyScreen> {
     });
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Join Family'),
+      appBar: const AppTopBar(
+        title: 'Присоединиться к семье',
       ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
@@ -121,9 +121,9 @@ class _JoinFamilyScreenState extends ConsumerState<JoinFamilyScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text(
+                  : Text(
                       'Join Family',
-                      style: TextStyle(fontSize: 18),
+                      style: AppTextStyles.authButtonLabel,
                     ),
             ),
           ],

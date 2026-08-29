@@ -8,48 +8,117 @@ class ItemsRepository {
 
   final FirebaseFirestore _firestore;
 
-  static const String _collection = 'items';
+  /// Ссылка на подколлекцию товаров семьи: /families/{familyId}/items
+  CollectionReference<Map<String, dynamic>> _itemsCol(String familyId) =>
+      _firestore.collection('families').doc(familyId).collection('items');
 
-  CollectionReference<Map<String, dynamic>> get _col =>
-      _firestore.collection(_collection);
+  /// Ссылка на подколлекцию транзакций семьи: /families/{familyId}/transactions
+  CollectionReference<Map<String, dynamic>> _transactionsCol(String familyId) =>
+      _firestore.collection('families').doc(familyId).collection('transactions');
+
+  String _resolveFamilyId(ShoppingItem item) {
+    if (item.familyId.isNotEmpty) return item.familyId;
+    if (item.listId.isNotEmpty) return item.listId;
+    throw ArgumentError('familyId or listId must not be empty');
+  }
 
   Future<String> addItem(ShoppingItem item) async {
+    final familyId = _resolveFamilyId(item);
+    final col = _itemsCol(familyId);
+
     final now = FieldValue.serverTimestamp();
     final data = _toData(item, isNew: true)
       ..['createdAt'] = now
       ..['updatedAt'] = now;
 
-    final docId = item.id.isNotEmpty ? item.id : _col.doc().id;
+    final docRef = item.id.isNotEmpty ? col.doc(item.id) : col.doc();
+    final docId = docRef.id;
     final dataWithId = {...data, 'id': docId};
 
-    await _col.doc(docId).set(dataWithId);
+    await docRef.set(dataWithId);
     return docId;
   }
 
   Future<void> updateItem(ShoppingItem item) async {
+    final familyId = _resolveFamilyId(item);
     final data = _toData(item, isNew: false)
       ..['updatedAt'] = FieldValue.serverTimestamp();
 
-    await _col.doc(item.id).update(data);
+    await _itemsCol(familyId).doc(item.id).update(data);
   }
 
-  Future<void> deleteItem(String itemId) async {
-    await _col.doc(itemId).delete();
+  Future<void> deleteItem(String itemId, {String? familyId}) async {
+    final fId = (familyId != null && familyId.isNotEmpty) ? familyId : null;
+    if (fId != null) {
+      await _itemsCol(fId).doc(itemId).delete();
+      return;
+    }
+
+    // Fallback search if familyId was not explicitly passed
+    try {
+      final query = await _firestore
+          .collectionGroup('items')
+          .where('id', isEqualTo: itemId)
+          .limit(1)
+          .get();
+      if (query.docs.isNotEmpty) {
+        await query.docs.first.reference.delete();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> deleteItemFromFamily({
+    required String familyId,
+    required String itemId,
+  }) async {
+    await _itemsCol(familyId).doc(itemId).delete();
   }
 
   Future<void> toggleDone(ShoppingItem item) async {
-    await _col.doc(item.id).update({
+    final familyId = _resolveFamilyId(item);
+    await _itemsCol(familyId).doc(item.id).update({
       'isDone': !item.isDone,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
 
-  Stream<List<ShoppingItem>> streamItemsByListId(String listId) {
-    return _col
-        .where('listId', isEqualTo: listId)
+  Stream<List<ShoppingItem>> streamItemsByFamilyId(String familyId) {
+    if (familyId.isEmpty) return Stream.value([]);
+    return _itemsCol(familyId)
         .orderBy('createdAt', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map(_fromDoc).toList(growable: false));
+        .map((snapshot) => snapshot.docs.map(_fromDoc).toList(growable: false))
+        .handleError((_) => <ShoppingItem>[]);
+  }
+
+  /// Стрим товаров активного списка/семьи
+  Stream<List<ShoppingItem>> streamItemsByListId(String listId) =>
+      streamItemsByFamilyId(listId);
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // ТРАНЗАКЦИИ / ИСТОРИЯ ПОКУПОК
+  // ───────────────────────────────────────────────────────────────────────────
+
+  Future<String> addTransaction({
+    required String familyId,
+    required Map<String, dynamic> transactionData,
+  }) async {
+    final col = _transactionsCol(familyId);
+    final docRef = col.doc();
+    await docRef.set({
+      ...transactionData,
+      'id': docRef.id,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return docRef.id;
+  }
+
+  Stream<List<Map<String, dynamic>>> streamTransactions(String familyId) {
+    if (familyId.isEmpty) return Stream.value([]);
+    return _transactionsCol(familyId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs.map((doc) => doc.data()).toList());
   }
 
   ShoppingItem _fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {

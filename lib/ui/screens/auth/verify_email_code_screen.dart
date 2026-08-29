@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
+import '../../components/app_top_bar.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
@@ -120,13 +121,9 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: _changeEmail,
-        ),
+      appBar: AppTopBar(
+        title: context.l10n.verifyEmailTitle,
+        onBack: _changeEmail,
       ),
       body: SafeArea(
         child: Center(

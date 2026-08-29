@@ -17,7 +17,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeSubtitle =>
-      'Start planning family grocery shopping together today';
+      'Start planning grocery shopping together today';
 
   @override
   String get emailTab => 'Email';
@@ -139,7 +139,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
-  String get language => 'Language';
+  String get language => 'App Language';
 
   @override
   String get systemLanguage => 'System default';
@@ -188,4 +188,223 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get codeSentSuccess => 'A new code has been sent to your email.';
+
+  @override
+  String get shoppingList => 'Shopping List';
+
+  @override
+  String get tabList => 'List';
+
+  @override
+  String get tabStats => 'Statistics';
+
+  @override
+  String get tabProfile => 'Profile';
+
+  @override
+  String get toBuySection => 'TO BUY';
+
+  @override
+  String get purchasedSection => 'PURCHASED';
+
+  @override
+  String get allPurchasedDone => 'All planned items are purchased! 🎉';
+
+  @override
+  String get emptyShoppingListTitle => 'Shopping list is empty';
+
+  @override
+  String get emptyShoppingListPrompt =>
+      'Tap the button below to add your first item.';
+
+  @override
+  String get addItemButton => 'Add Item';
+
+  @override
+  String get editItemTitle => 'Edit Item';
+
+  @override
+  String get addItemTitle => 'Add Item';
+
+  @override
+  String get allStores => 'All Stores';
+
+  @override
+  String get filter => 'Filter';
+
+  @override
+  String get filterStoresTooltip => 'Filter stores';
+
+  @override
+  String get clearPurchased => 'Clear';
+
+  @override
+  String get clearPurchasedTooltip => 'Clear purchased items';
+
+  @override
+  String get toBuyAction => 'To buy';
+
+  @override
+  String get deleteAction => 'Delete';
+
+  @override
+  String get deleteItemDialogTitle => 'Delete item?';
+
+  @override
+  String get deleteItemDialogMessage =>
+      'will be deleted from the shopping list.';
+
+  @override
+  String get itemAddedSuccess => 'Item added';
+
+  @override
+  String get itemUpdatedSuccess => 'Item updated';
+
+  @override
+  String get itemDeletedSuccess => 'Item deleted';
+
+  @override
+  String get purchasedClearedSuccess => 'Purchased items cleared';
+
+  @override
+  String get noPurchasedToClear => 'No purchased items to clear';
+
+  @override
+  String get myFamily => 'My Family';
+
+  @override
+  String get yourFamily => 'Your family';
+
+  @override
+  String get invite => 'Invite';
+
+  @override
+  String get familyCreator => 'Family Creator';
+
+  @override
+  String get familyMember => 'Family Member';
+
+  @override
+  String get kickMemberDialogTitle => 'Remove from family?';
+
+  @override
+  String kickMemberDialogMessage(String name) {
+    return 'Are you sure you want to remove «$name» from the family?';
+  }
+
+  @override
+  String get kick => 'Remove';
+
+  @override
+  String get memberKickedSuccess => 'Member removed from family';
+
+  @override
+  String get changeProfilePhoto => 'Change profile photo';
+
+  @override
+  String get chooseFromGallery => 'Choose from gallery';
+
+  @override
+  String get orChooseAvatar => 'Or choose an avatar:';
+
+  @override
+  String get avatarUpdatedSuccess => 'Avatar updated successfully';
+
+  @override
+  String get avatarSelectedSuccess => 'Avatar selected';
+
+  @override
+  String get signOutButton => 'Sign Out';
+
+  @override
+  String get signOutDialogTitle => 'Sign Out?';
+
+  @override
+  String get signOutDialogMessage =>
+      'Are you sure you want to sign out of your account?';
+
+  @override
+  String get signOutConfirm => 'Sign Out';
+
+  @override
+  String get signingOut => 'Signing out...';
+
+  @override
+  String get noFamilyMembersYet => 'No other members in family yet';
+
+  @override
+  String get youLabel => 'You';
+
+  @override
+  String get qtySuffix => 'pcs';
+
+  @override
+  String get inviteFamilyDialogTitle => 'Invite to Family';
+
+  @override
+  String inviteFamilyDialogMessage(String name) {
+    return 'Send this code to your loved ones so they can join «$name»:';
+  }
+
+  @override
+  String get copyCodeButton => 'Copy';
+
+  @override
+  String get closeButton => 'Close';
+
+  @override
+  String codeCopiedSuccess(String code) {
+    return 'Invite code copied: $code';
+  }
+
+  @override
+  String get budgetAndExpenses => 'Budget & Expenses';
+
+  @override
+  String get plannedSummary => 'Planned';
+
+  @override
+  String get purchasedSummary => 'Purchased';
+
+  @override
+  String get totalItems => 'Total items';
+
+  @override
+  String get byStore => 'By store';
+
+  @override
+  String get spent => 'Spent';
+
+  @override
+  String get notifications => 'Notifications';
+
+  @override
+  String get notificationsSubtitle => 'Sync and purchase reminders';
+
+  @override
+  String get subscriptionManagement => 'Manage Subscription';
+
+  @override
+  String get subscriptionSubtitle => 'Family Premium Plan';
+
+  @override
+  String get supportBlock => 'Support';
+
+  @override
+  String get helpAndFaq => 'Help & FAQ';
+
+  @override
+  String get privacyPolicy => 'Privacy Policy';
+
+  @override
+  String get faqDescription =>
+      'Find answers to frequently asked questions about shared grocery lists and family features.';
+
+  @override
+  String get privacyPolicyDescription =>
+      'Your personal data is securely protected. We do not share your information with third parties.';
+
+  @override
+  String get premiumFeatureComingSoon =>
+      'Premium subscription management will be available in the next update.';
 }

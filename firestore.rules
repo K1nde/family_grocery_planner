@@ -6,8 +6,11 @@ service cloud.firestore {
       return request.auth != null;
     }
     
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function isFamilyMember(familyId) {
+      return isSignedIn() && (
+        request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberIds ||
+        get(/databases/$(database)/documents/families/$(familyId)).data.ownerId == request.auth.uid
+      );
     }
 
     // =========================================================
@@ -42,14 +45,33 @@ service cloud.firestore {
     }
     
     // =========================================================
-    // КОЛЛЕКЦИЯ: users
+    // КОЛЛЕКЦИЯ: users (Профили пользователей)
     // =========================================================
     match /users/{userId} {
-      allow read, write: if isSignedIn() && request.auth.uid == userId;
+      // Чтение профилей разрешено всем авторизованным пользователям
+      // (необходимо для отображения членов семьи в блоке «Моя семья»)
+      allow read: if isSignedIn();
+      
+      // Создание своего профиля
+      allow create: if isSignedIn() && request.auth.uid == userId;
+
+      // Обновление профиля:
+      // - Пользователь может обновлять свой профиль
+      // - Или создатель семьи (ownerId) может отвязать участника (familyId: null)
+      allow update: if isSignedIn() && (
+        request.auth.uid == userId ||
+        (
+          resource.data.familyId != null &&
+          get(/databases/$(database)/documents/families/$(resource.data.familyId)).data.ownerId == request.auth.uid
+        )
+      );
+
+      // Удаление только своего профиля
+      allow delete: if isSignedIn() && request.auth.uid == userId;
     }
     
     // =========================================================
-    // КОЛЛЕКЦИЯ: families
+    // КОЛЛЕКЦИЯ: families (Семьи и подколлекции)
     // =========================================================
     match /families/{familyId} {
       // Читать может любой авторизованный пользователь
@@ -65,24 +87,26 @@ service cloud.firestore {
       // - пользователь добавляет себя в memberIds (join by invite code)
       allow update: if isSignedIn() && (
         request.auth.uid in resource.data.memberIds ||
-        request.auth.uid in request.resource.data.memberIds
+        request.auth.uid in request.resource.data.memberIds ||
+        resource.data.ownerId == request.auth.uid
       );
       
-      // Удалять может только участник семьи
-      allow delete: if isSignedIn() && request.auth.uid in resource.data.memberIds;
-    }
-    
-    // =========================================================
-    // КОЛЛЕКЦИЯ: items
-    // =========================================================
-    match /items/{itemId} {
-      allow read: if isSignedIn();
-      
-      allow create: if isSignedIn() && 
-                       request.resource.data.familyId == getUserData().familyId;
-      
-      allow update, delete: if isSignedIn() && 
-                               resource.data.familyId == getUserData().familyId;
+      // Удалять может только создатель семьи
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      // ─────────────────────────────────────────────────────────
+      // ПОДКОЛЛЕКЦИЯ: items (Товары конкретной семьи)
+      // ─────────────────────────────────────────────────────────
+      match /items/{itemId} {
+        allow read, write: if isFamilyMember(familyId);
+      }
+
+      // ─────────────────────────────────────────────────────────
+      // ПОДКОЛЛЕКЦИЯ: transactions (Финансовые транзакции семьи)
+      // ─────────────────────────────────────────────────────────
+      match /transactions/{transactionId} {
+        allow read, write: if isFamilyMember(familyId);
+      }
     }
   }
 }

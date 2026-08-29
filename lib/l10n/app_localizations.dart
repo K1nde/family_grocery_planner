@@ -113,7 +113,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Start planning family grocery shopping together today'**
+  /// **'Start planning grocery shopping together today'**
   String get welcomeSubtitle;
 
   /// No description provided for @emailTab.
@@ -347,7 +347,7 @@ abstract class AppLocalizations {
   /// No description provided for @language.
   ///
   /// In en, this message translates to:
-  /// **'Language'**
+  /// **'App Language'**
   String get language;
 
   /// No description provided for @systemLanguage.
@@ -433,6 +433,420 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A new code has been sent to your email.'**
   String get codeSentSuccess;
+
+  /// No description provided for @shoppingList.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping List'**
+  String get shoppingList;
+
+  /// No description provided for @tabList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get tabList;
+
+  /// No description provided for @tabStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get tabStats;
+
+  /// No description provided for @tabProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get tabProfile;
+
+  /// No description provided for @toBuySection.
+  ///
+  /// In en, this message translates to:
+  /// **'TO BUY'**
+  String get toBuySection;
+
+  /// No description provided for @purchasedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'PURCHASED'**
+  String get purchasedSection;
+
+  /// No description provided for @allPurchasedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'All planned items are purchased! 🎉'**
+  String get allPurchasedDone;
+
+  /// No description provided for @emptyShoppingListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping list is empty'**
+  String get emptyShoppingListTitle;
+
+  /// No description provided for @emptyShoppingListPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the button below to add your first item.'**
+  String get emptyShoppingListPrompt;
+
+  /// No description provided for @addItemButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Item'**
+  String get addItemButton;
+
+  /// No description provided for @editItemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Item'**
+  String get editItemTitle;
+
+  /// No description provided for @addItemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Item'**
+  String get addItemTitle;
+
+  /// No description provided for @allStores.
+  ///
+  /// In en, this message translates to:
+  /// **'All Stores'**
+  String get allStores;
+
+  /// No description provided for @filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get filter;
+
+  /// No description provided for @filterStoresTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter stores'**
+  String get filterStoresTooltip;
+
+  /// No description provided for @clearPurchased.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearPurchased;
+
+  /// No description provided for @clearPurchasedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear purchased items'**
+  String get clearPurchasedTooltip;
+
+  /// No description provided for @toBuyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'To buy'**
+  String get toBuyAction;
+
+  /// No description provided for @deleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get deleteAction;
+
+  /// No description provided for @deleteItemDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete item?'**
+  String get deleteItemDialogTitle;
+
+  /// No description provided for @deleteItemDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'will be deleted from the shopping list.'**
+  String get deleteItemDialogMessage;
+
+  /// No description provided for @itemAddedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Item added'**
+  String get itemAddedSuccess;
+
+  /// No description provided for @itemUpdatedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Item updated'**
+  String get itemUpdatedSuccess;
+
+  /// No description provided for @itemDeletedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Item deleted'**
+  String get itemDeletedSuccess;
+
+  /// No description provided for @purchasedClearedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchased items cleared'**
+  String get purchasedClearedSuccess;
+
+  /// No description provided for @noPurchasedToClear.
+  ///
+  /// In en, this message translates to:
+  /// **'No purchased items to clear'**
+  String get noPurchasedToClear;
+
+  /// No description provided for @myFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'My Family'**
+  String get myFamily;
+
+  /// No description provided for @yourFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'Your family'**
+  String get yourFamily;
+
+  /// No description provided for @invite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite'**
+  String get invite;
+
+  /// No description provided for @familyCreator.
+  ///
+  /// In en, this message translates to:
+  /// **'Family Creator'**
+  String get familyCreator;
+
+  /// No description provided for @familyMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Family Member'**
+  String get familyMember;
+
+  /// No description provided for @kickMemberDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from family?'**
+  String get kickMemberDialogTitle;
+
+  /// No description provided for @kickMemberDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to remove «{name}» from the family?'**
+  String kickMemberDialogMessage(String name);
+
+  /// No description provided for @kick.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get kick;
+
+  /// No description provided for @memberKickedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Member removed from family'**
+  String get memberKickedSuccess;
+
+  /// No description provided for @changeProfilePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Change profile photo'**
+  String get changeProfilePhoto;
+
+  /// No description provided for @chooseFromGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get chooseFromGallery;
+
+  /// No description provided for @orChooseAvatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Or choose an avatar:'**
+  String get orChooseAvatar;
+
+  /// No description provided for @avatarUpdatedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar updated successfully'**
+  String get avatarUpdatedSuccess;
+
+  /// No description provided for @avatarSelectedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar selected'**
+  String get avatarSelectedSuccess;
+
+  /// No description provided for @signOutButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign Out'**
+  String get signOutButton;
+
+  /// No description provided for @signOutDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign Out?'**
+  String get signOutDialogTitle;
+
+  /// No description provided for @signOutDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to sign out of your account?'**
+  String get signOutDialogMessage;
+
+  /// No description provided for @signOutConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign Out'**
+  String get signOutConfirm;
+
+  /// No description provided for @signingOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing out...'**
+  String get signingOut;
+
+  /// No description provided for @noFamilyMembersYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No other members in family yet'**
+  String get noFamilyMembersYet;
+
+  /// No description provided for @youLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get youLabel;
+
+  /// No description provided for @qtySuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'pcs'**
+  String get qtySuffix;
+
+  /// No description provided for @inviteFamilyDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite to Family'**
+  String get inviteFamilyDialogTitle;
+
+  /// No description provided for @inviteFamilyDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this code to your loved ones so they can join «{name}»:'**
+  String inviteFamilyDialogMessage(String name);
+
+  /// No description provided for @copyCodeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copyCodeButton;
+
+  /// No description provided for @closeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get closeButton;
+
+  /// No description provided for @codeCopiedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite code copied: {code}'**
+  String codeCopiedSuccess(String code);
+
+  /// No description provided for @budgetAndExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget & Expenses'**
+  String get budgetAndExpenses;
+
+  /// No description provided for @plannedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned'**
+  String get plannedSummary;
+
+  /// No description provided for @purchasedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchased'**
+  String get purchasedSummary;
+
+  /// No description provided for @totalItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Total items'**
+  String get totalItems;
+
+  /// No description provided for @byStore.
+  ///
+  /// In en, this message translates to:
+  /// **'By store'**
+  String get byStore;
+
+  /// No description provided for @spent.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent'**
+  String get spent;
+
+  /// No description provided for @notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notifications;
+
+  /// No description provided for @notificationsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync and purchase reminders'**
+  String get notificationsSubtitle;
+
+  /// No description provided for @subscriptionManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Subscription'**
+  String get subscriptionManagement;
+
+  /// No description provided for @subscriptionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Family Premium Plan'**
+  String get subscriptionSubtitle;
+
+  /// No description provided for @supportBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Support'**
+  String get supportBlock;
+
+  /// No description provided for @helpAndFaq.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & FAQ'**
+  String get helpAndFaq;
+
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy Policy'**
+  String get privacyPolicy;
+
+  /// No description provided for @faqDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Find answers to frequently asked questions about shared grocery lists and family features.'**
+  String get faqDescription;
+
+  /// No description provided for @privacyPolicyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Your personal data is securely protected. We do not share your information with third parties.'**
+  String get privacyPolicyDescription;
+
+  /// No description provided for @premiumFeatureComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Premium subscription management will be available in the next update.'**
+  String get premiumFeatureComingSoon;
 }
 
 class _AppLocalizationsDelegate
