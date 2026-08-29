@@ -367,6 +367,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'English'**
   String get english;
+
+  /// No description provided for @verifyEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify Email'**
+  String get verifyEmailTitle;
+
+  /// No description provided for @verifyEmailSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a 6-digit confirmation code to {email}'**
+  String verifyEmailSubtitle(String email);
+
+  /// No description provided for @enterCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 6-digit code'**
+  String get enterCodeLabel;
+
+  /// No description provided for @verifyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify & Continue'**
+  String get verifyButton;
+
+  /// No description provided for @resendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend code'**
+  String get resendCode;
+
+  /// No description provided for @resendCodeIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend code in {seconds}s'**
+  String resendCodeIn(int seconds);
+
+  /// No description provided for @changeEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Change email'**
+  String get changeEmail;
+
+  /// No description provided for @invalidCodeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid verification code. Please check and try again.'**
+  String get invalidCodeError;
+
+  /// No description provided for @codeExpiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Code has expired. Please request a new one.'**
+  String get codeExpiredError;
+
+  /// No description provided for @tooManyAttemptsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many failed attempts. Please request a new code.'**
+  String get tooManyAttemptsError;
+
+  /// No description provided for @codeSentSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'A new code has been sent to your email.'**
+  String get codeSentSuccess;
 }
 
 class _AppLocalizationsDelegate

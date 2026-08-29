@@ -4,10 +4,16 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../models/user_profile.dart';
 import '../data/auth_service.dart';
+import '../data/email_verification_service.dart';
 
 /// Singleton-провайдер AuthService.
 final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService();
+});
+
+/// Singleton-провайдер EmailVerificationService.
+final emailVerificationServiceProvider = Provider<EmailVerificationService>((ref) {
+  return EmailVerificationService();
 });
 
 /// Сырой стрим Firebase Auth — возвращает User? (или null при выходе).

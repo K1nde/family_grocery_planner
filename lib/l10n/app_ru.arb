@@ -51,5 +51,30 @@
   "language": "Language / Язык",
   "systemLanguage": "Системный",
   "russian": "Русский",
-  "english": "English"
+  "english": "English",
+  "verifyEmailTitle": "Подтверждение Email",
+  "verifyEmailSubtitle": "Мы отправили 6-значный код подтверждения на адрес {email}",
+  "@verifyEmailSubtitle": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "enterCodeLabel": "Введите 6-значный код",
+  "verifyButton": "Подтвердить и продолжить",
+  "resendCode": "Отправить код повторно",
+  "resendCodeIn": "Отправить повторно через {seconds} сек",
+  "@resendCodeIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "changeEmail": "Изменить email",
+  "invalidCodeError": "Неверный код подтверждения. Пожалуйста, проверьте и попробуйте снова.",
+  "codeExpiredError": "Срок действия кода истек. Запросите новый.",
+  "tooManyAttemptsError": "Превышено количество попыток. Запросите новый код.",
+  "codeSentSuccess": "Новый код отправлен на вашу почту."
 }

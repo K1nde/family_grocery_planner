@@ -9,6 +9,9 @@ enum AuthErrorCode {
   wrongPassword,
   userNotFound,
   networkError,
+  invalidVerificationCode,
+  expiredVerificationCode,
+  tooManyAttempts,
   unknown,
 }
 

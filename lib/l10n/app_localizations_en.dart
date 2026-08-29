@@ -149,4 +149,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get english => 'English';
+
+  @override
+  String get verifyEmailTitle => 'Verify Email';
+
+  @override
+  String verifyEmailSubtitle(String email) {
+    return 'We sent a 6-digit confirmation code to $email';
+  }
+
+  @override
+  String get enterCodeLabel => 'Enter 6-digit code';
+
+  @override
+  String get verifyButton => 'Verify & Continue';
+
+  @override
+  String get resendCode => 'Resend code';
+
+  @override
+  String resendCodeIn(int seconds) {
+    return 'Resend code in ${seconds}s';
+  }
+
+  @override
+  String get changeEmail => 'Change email';
+
+  @override
+  String get invalidCodeError =>
+      'Invalid verification code. Please check and try again.';
+
+  @override
+  String get codeExpiredError => 'Code has expired. Please request a new one.';
+
+  @override
+  String get tooManyAttemptsError =>
+      'Too many failed attempts. Please request a new code.';
+
+  @override
+  String get codeSentSuccess => 'A new code has been sent to your email.';
 }

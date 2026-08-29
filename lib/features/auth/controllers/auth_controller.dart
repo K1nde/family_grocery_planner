@@ -3,33 +3,108 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/auth_exception.dart';
 import '../providers/auth_providers.dart';
 
-/// Единый контроллер для Sign In / Sign Up.
+class PendingRegistration {
+  final String email;
+  final String password;
+  final String? displayName;
+
+  const PendingRegistration({
+    required this.email,
+    required this.password,
+    this.displayName,
+  });
+}
+
+/// Единый контроллер для Sign In / Sign Up и верификации email.
 /// UI читает state как AsyncValue: loading / error / data.
 class AuthController extends Notifier<AsyncValue<void>> {
+  PendingRegistration? _pendingRegistration;
+
+  PendingRegistration? get pendingRegistration => _pendingRegistration;
+
   @override
   AsyncValue<void> build() => const AsyncData(null);
 
-  Future<bool> signUp({
+  /// Шаг 1 регистрации: отправка 6-значного кода подтверждения на email.
+  Future<bool> startRegistration({
     required String email,
     required String password,
     String? displayName,
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(authServiceProvider).signUp(
-            email: email,
-            password: password,
-            displayName: displayName,
-          );
+      final verificationService = ref.read(emailVerificationServiceProvider);
+      await verificationService.sendVerificationCode(email: email);
+      _pendingRegistration = PendingRegistration(
+        email: email,
+        password: password,
+        displayName: displayName,
+      );
     });
     return !state.hasError;
+  }
+
+  /// Шаг 2 регистрации: проверка кода и создание аккаунта в Firebase.
+  Future<bool> verifyEmailAndRegister(String code) async {
+    final pending = _pendingRegistration;
+    if (pending == null) {
+      state = AsyncError(
+        const AuthException(
+          AuthErrorCode.unknown,
+          'Registration session expired. Please start over.',
+        ),
+        StackTrace.current,
+      );
+      return false;
+    }
+
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final verificationService = ref.read(emailVerificationServiceProvider);
+      await verificationService.verifyCode(
+        email: pending.email,
+        inputCode: code,
+      );
+
+      await ref.read(authServiceProvider).signUp(
+            email: pending.email,
+            password: pending.password,
+            displayName: pending.displayName,
+          );
+
+      _pendingRegistration = null;
+    });
+
+    return !state.hasError;
+  }
+
+  /// Повторная отправка кода подтверждения.
+  Future<bool> resendVerificationCode() async {
+    final pending = _pendingRegistration;
+    if (pending == null) return false;
+
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      final verificationService = ref.read(emailVerificationServiceProvider);
+      await verificationService.sendVerificationCode(email: pending.email);
+    });
+
+    return !state.hasError;
+  }
+
+  /// Отмена текущей регистрации и возврат к вводу данных.
+  void cancelPendingRegistration() {
+    _pendingRegistration = null;
+    state = const AsyncData(null);
   }
 
   Future<bool> signIn({required String email, required String password}) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(authServiceProvider)
-          .signIn(email: email, password: password);
+      await ref.read(authServiceProvider).signIn(
+            email: email,
+            password: password,
+          );
     });
     return !state.hasError;
   }
@@ -40,6 +115,7 @@ class AuthController extends Notifier<AsyncValue<void>> {
   String? get errorMessage {
     final error = state.error;
     if (error is AuthException) return error.userMessage;
+    if (error != null) return error.toString();
     return null;
   }
 }

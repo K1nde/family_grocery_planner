@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
@@ -46,36 +47,61 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Future<void> _submit() async {
-    if (ref.read(authControllerProvider).isLoading) return;
+    debugPrint('👉 [AuthScreen] _submit called. _isLogin = $_isLogin, authMethod = $_authMethod');
+
+    if (ref.read(authControllerProvider).isLoading) {
+      debugPrint('👉 [AuthScreen] Already loading, skipping submit.');
+      return;
+    }
 
     if (_serverError != null) {
       setState(() => _serverError = null);
     }
 
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final isValid = _formKey.currentState?.validate() ?? false;
+    debugPrint('👉 [AuthScreen] Form validate result: $isValid');
+    if (!isValid) return;
 
     setState(() => _serverError = null);
 
+    final email = _loginInputController.text.trim();
+    final password = _passwordController.text;
+    final name = _nameController.text.trim();
+
     final controller = ref.read(authControllerProvider.notifier);
+    debugPrint('👉 [AuthScreen] Calling ${ _isLogin ? "signIn" : "startRegistration" } for email: $email');
+
     final ok = _isLogin
         ? await controller.signIn(
-            email: _loginInputController.text,
-            password: _passwordController.text,
+            email: email,
+            password: password,
           )
-        : await controller.signUp(
-            email: _loginInputController.text,
-            password: _passwordController.text,
-            displayName: _nameController.text,
+        : await controller.startRegistration(
+            email: email,
+            password: password,
+            displayName: name,
           );
 
-    if (ok || !mounted) return;
+    debugPrint('👉 [AuthScreen] Auth action result ok = $ok');
+
+    if (!mounted) return;
+
+    if (ok) {
+      if (!_isLogin) {
+        debugPrint('👉 [AuthScreen] Navigating to /verify-email for $email');
+        context.push('/verify-email', extra: email);
+      }
+      return;
+    }
 
     final message = controller.errorMessage;
+    debugPrint('👉 [AuthScreen] Auth failed with message: $message');
     if (message == null) return;
 
     if (message == 'No internet connection. Try again.') {
       showAppSnackBar(context, context.l10n.noInternetError);
     } else {
+      showAppSnackBar(context, message);
       setState(() => _serverError = message);
     }
   }

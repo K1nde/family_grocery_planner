@@ -150,4 +150,43 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get english => 'English';
+
+  @override
+  String get verifyEmailTitle => 'Подтверждение Email';
+
+  @override
+  String verifyEmailSubtitle(String email) {
+    return 'Мы отправили 6-значный код подтверждения на адрес $email';
+  }
+
+  @override
+  String get enterCodeLabel => 'Введите 6-значный код';
+
+  @override
+  String get verifyButton => 'Подтвердить и продолжить';
+
+  @override
+  String get resendCode => 'Отправить код повторно';
+
+  @override
+  String resendCodeIn(int seconds) {
+    return 'Отправить повторно через $seconds сек';
+  }
+
+  @override
+  String get changeEmail => 'Изменить email';
+
+  @override
+  String get invalidCodeError =>
+      'Неверный код подтверждения. Пожалуйста, проверьте и попробуйте снова.';
+
+  @override
+  String get codeExpiredError => 'Срок действия кода истек. Запросите новый.';
+
+  @override
+  String get tooManyAttemptsError =>
+      'Превышено количество попыток. Запросите новый код.';
+
+  @override
+  String get codeSentSuccess => 'Новый код отправлен на вашу почту.';
 }

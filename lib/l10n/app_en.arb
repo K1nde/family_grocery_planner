@@ -51,5 +51,30 @@
   "language": "Language",
   "systemLanguage": "System default",
   "russian": "Russian",
-  "english": "English"
+  "english": "English",
+  "verifyEmailTitle": "Verify Email",
+  "verifyEmailSubtitle": "We sent a 6-digit confirmation code to {email}",
+  "@verifyEmailSubtitle": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "enterCodeLabel": "Enter 6-digit code",
+  "verifyButton": "Verify & Continue",
+  "resendCode": "Resend code",
+  "resendCodeIn": "Resend code in {seconds}s",
+  "@resendCodeIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "changeEmail": "Change email",
+  "invalidCodeError": "Invalid verification code. Please check and try again.",
+  "codeExpiredError": "Code has expired. Please request a new one.",
+  "tooManyAttemptsError": "Too many failed attempts. Please request a new code.",
+  "codeSentSuccess": "A new code has been sent to your email."
 }

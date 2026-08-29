@@ -7,6 +7,7 @@ import '../../models/family.dart';
 import '../../features/family/presentation/screens/create_family_screen.dart';
 import '../../features/family/presentation/screens/invite_screen.dart';
 import '../../ui/screens/auth/auth_screen.dart';
+import '../../ui/screens/auth/verify_email_code_screen.dart';
 import '../../ui/screens/family_setup/family_setup_screen.dart';
 import '../../ui/screens/settings/settings_screen.dart';
 import '../../ui/screens/shopping_list/shopping_list_screen.dart';
@@ -26,7 +27,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _RouterRefreshNotifier();
 
   // Подписываемся на изменения провайдера и уведомляем роутер
-  ref.listen<AsyncValue<dynamic>>(authStateProvider, (_, __) {
+  ref.listen<AsyncValue<dynamic>>(authStateProvider, (previous, next) {
     refreshNotifier.notify();
   });
 
@@ -50,8 +51,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       final userProfile = userProfileAsync.value;
       final loggedIn = userProfile != null;
 
-      // 2. Не авторизован → auth
+      // 2. Не авторизован → auth или verify-email
       if (!loggedIn) {
+        if (currentPath == '/verify-email') return null;
         return currentPath == '/auth' ? null : '/auth';
       }
 
@@ -71,6 +73,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // 4. Авторизован и есть семья → shopping-list
       if (currentPath == '/auth' ||
+          currentPath == '/verify-email' ||
           currentPath == '/splash' ||
           currentPath == '/family-setup' ||
           currentPath.startsWith('/create-family') ||
@@ -89,6 +92,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/auth',
         builder: (context, state) => const AuthScreen(),
+      ),
+      GoRoute(
+        path: '/verify-email',
+        builder: (context, state) {
+          final email = state.extra as String?;
+          return VerifyEmailCodeScreen(initialEmail: email);
+        },
       ),
       GoRoute(
         path: '/family-setup',
