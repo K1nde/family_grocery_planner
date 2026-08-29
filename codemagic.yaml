@@ -18,6 +18,6 @@ workflows:
           mv build/ios/iphoneos/Runner.app build/ios/iphoneos/Payload/
           cd build/ios/iphoneos
           # Называем файл, например, shopping_list.ipa
-          zip -r shopping_list.ipa Payload
+          zip -r -y shopping_list.ipa Payload
     artifacts:
       - build/ios/iphoneos/*.ipa
