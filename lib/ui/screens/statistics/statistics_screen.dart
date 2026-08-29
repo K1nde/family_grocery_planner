@@ -82,22 +82,51 @@ class StatisticsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        title: context.l10n.tabStats,
-        showBackButton: false,
-      ),
       body: itemsAsync.when(
         loading: () => const LoadingState(),
         error: (error, stack) => ErrorState(
-          message: 'Error loading statistics',
+          title: context.l10n.somethingWentWrong,
+          message: context.l10n.statsLoadError,
+          retryLabel: context.l10n.retryButton,
           onRetry: () => ref.invalidate(itemsStreamProvider(listId)),
         ),
         data: (items) {
           if (items.isEmpty) {
-            return EmptyState(
-              icon: Icons.bar_chart_rounded,
-              title: context.l10n.emptyShoppingListTitle,
-              message: context.l10n.emptyShoppingListPrompt,
+            return CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              slivers: [
+                SliverAppBar(
+                  title: Text(
+                    context.l10n.tabStats,
+                    style: AppTextStyles.headlineSmall,
+                  ),
+                  centerTitle: true,
+                  backgroundColor: AppColors.background,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  floating: true,
+                  snap: true,
+                  bottom: const PreferredSize(
+                    preferredSize: Size.fromHeight(1.0),
+                    child: Divider(
+                      height: 1.0,
+                      thickness: 1.0,
+                      color: AppColors.divider,
+                    ),
+                  ),
+                ),
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: EmptyState(
+                    icon: Icons.bar_chart_rounded,
+                    title: context.l10n.emptyShoppingListTitle,
+                    message: context.l10n.emptyShoppingListPrompt,
+                  ),
+                ),
+              ],
             );
           }
 
@@ -111,16 +140,42 @@ class StatisticsScreen extends ConsumerWidget {
           final plannedCount = totalCount - purchasedCount;
           final progress = totalCount > 0 ? (purchasedCount / totalCount) : 0.0;
 
-          return SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.screenPadding),
-              children: [
-                // Основная сводка бюджета
-                BudgetSummaryCard(
-                  total: plannedTotal,
-                  storeTotals: storeTotals,
-                  itemsWithoutPrice: itemsWithoutPrice,
+          return CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            slivers: [
+              SliverAppBar(
+                title: Text(
+                  context.l10n.tabStats,
+                  style: AppTextStyles.headlineSmall,
                 ),
+                centerTitle: true,
+                backgroundColor: AppColors.background,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                floating: true,
+                snap: true,
+                bottom: const PreferredSize(
+                  preferredSize: Size.fromHeight(1.0),
+                  child: Divider(
+                    height: 1.0,
+                    thickness: 1.0,
+                    color: AppColors.divider,
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    // Основная сводка бюджета
+                    BudgetSummaryCard(
+                      total: plannedTotal,
+                      storeTotals: storeTotals,
+                      itemsWithoutPrice: itemsWithoutPrice,
+                    ),
 
                 const SizedBox(height: AppSpacing.lg),
 
@@ -213,12 +268,14 @@ class StatisticsScreen extends ConsumerWidget {
                 ),
 
                 const SizedBox(height: AppSpacing.md),
-              ],
+              ]),
             ),
-          );
-        },
-      ),
-    );
+          ),
+        ],
+      );
+    },
+  ),
+);
   }
 }
 
@@ -308,7 +365,10 @@ class _StoreDetailRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${pendingItems.length} planned • ${purchasedItems.length} bought',
+                context.l10n.storeStatsBreakdown(
+                  pendingItems.length,
+                  purchasedItems.length,
+                ),
                 style: AppTextStyles.bodySecondary,
               ),
             ],

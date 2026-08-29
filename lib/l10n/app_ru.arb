@@ -86,12 +86,17 @@
   "allPurchasedDone": "Все запланированные товары куплены! 🎉",
   "emptyShoppingListTitle": "Список покупок пуст",
   "emptyShoppingListPrompt": "Нажмите кнопку ниже, чтобы добавить первый товар.",
+  "noFilterResultsTitle": "Нет товаров по фильтру",
+  "noFilterResultsPrompt": "Попробуйте выбрать другие магазины в фильтре или сбросить его.",
   "addItemButton": "Добавить товар",
   "editItemTitle": "Редактировать товар",
   "addItemTitle": "Добавить товар",
   "allStores": "Все магазины",
   "filter": "Фильтр",
   "filterStoresTooltip": "Фильтр магазинов",
+  "filterByStore": "Фильтр по магазинам",
+  "applyFilter": "Применить",
+  "resetFilter": "Сбросить",
   "clearPurchased": "Очистить",
   "clearPurchasedTooltip": "Очистить купленное",
   "toBuyAction": "В список",
@@ -166,5 +171,75 @@
   "privacyPolicy": "Политика конфиденциальности",
   "faqDescription": "Здесь вы можете найти ответы на популярные вопросы по использованию приложения и совместным покупкам.",
   "privacyPolicyDescription": "Ваши данные надежно защищены. Мы не передаем вашу персональную информацию третьим лицам.",
-  "premiumFeatureComingSoon": "Раздел управления премиум-подпиской будет доступен в следующем обновлении."
+  "premiumFeatureComingSoon": "Раздел управления премиум-подпиской будет доступен в следующем обновлении.",
+  "yourFamily": "Ваша семья",
+  "familySetupTitle": "Добро пожаловать в FamilyCart!",
+  "familySetupSubtitle": "Покупки лучше делать вместе. Создайте новую семью или присоединитесь к существующей",
+  "createTab": "Создать",
+  "joinTab": "Присоединиться",
+  "familyNameLabel": "НАЗВАНИЕ СЕМЬИ",
+  "familyNameHint": "Например, Семья Ивановых",
+  "enterFamilyNameError": "Введите название семьи",
+  "familyNameMinLengthError": "Название должно содержать не менее 2 символов",
+  "inviteCodeLabel": "INVITE CODE",
+  "inviteCodeHint": "Например, K4T9LZ",
+  "enterInviteCodeError": "Введите код приглашения",
+  "inviteCodeLengthError": "Код должен содержать 6 символов",
+  "createFamilyButton": "Создать семью",
+  "joinFamilyButton": "Присоединиться",
+  "storeLabel": "Магазин",
+  "storeOther": "Другой",
+  "itemNameLabel": "Название товара",
+  "itemNameHint": "Например, Молоко",
+  "enterItemNameError": "Введите название товара",
+  "quantityLabel": "Количество",
+  "enterQuantityError": "Введите количество",
+  "quantityMinError": "Количество должно быть не менее 1",
+  "priceOptionalLabel": "Примерная цена (необязательно)",
+  "noteOptionalLabel": "Заметка (необязательно)",
+  "noteHint": "Например, 2.5% жирности",
+  "saveChangesButton": "Сохранить изменения",
+  "addToListButton": "Добавить в список",
+  "updateStatusFailed": "Не удалось обновить статус",
+  "addItemFailed": "Не удалось добавить товар",
+  "updateItemFailed": "Не удалось обновить товар",
+  "clearPurchasedFailed": "Не удалось очистить товары",
+  "uploadImageFailed": "Не удалось загрузить изображение",
+  "kickMemberFailed": "Не удалось исключить участника",
+  "joinFamilyTitle": "Присоединиться к семье",
+  "createFamilyTitle": "Создать семью",
+  "inviteToFamilyTitle": "Пригласить в семью",
+  "estimatedTotal": "Примерный итог",
+  "itemsWithoutPriceCount": "{count, plural, one{1 товар без цены и не влияет на итог.} few{{count} товара без цены и не влияют на итог.} other{{count} товаров без цены и не влияют на итог.}}",
+  "@itemsWithoutPriceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storeStatsBreakdown": "{pending} запланировано • {purchased} куплено",
+  "@storeStatsBreakdown": {
+    "placeholders": {
+      "pending": {
+        "type": "int"
+      },
+      "purchased": {
+        "type": "int"
+      }
+    }
+  },
+  "statsLoadError": "Не удалось загрузить статистику",
+  "retryButton": "Повторить",
+  "somethingWentWrong": "Что-то пошло не так",
+  "confirmLabel": "Подтвердить",
+  "clearPurchasedDialogTitle": "Очистить купленные товары?",
+  "clearPurchasedDialogMessage": "{count, plural, one{1 купленный товар будет удален из списка.} few{{count} купленных товара будут удалены из списка.} other{{count} купленных товаров будут удалены из списка.}}",
+  "@clearPurchasedDialogMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

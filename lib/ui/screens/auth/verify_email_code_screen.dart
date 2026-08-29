@@ -118,20 +118,31 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
     final isLoading = ref.watch(authControllerProvider).isLoading;
     final pending = ref.read(authControllerProvider.notifier).pendingRegistration;
     final targetEmail = widget.initialEmail ?? pending?.email ?? 'example@mail.ru';
+    final bottomInset = MediaQuery.of(context).padding.bottom;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        title: context.l10n.verifyEmailTitle,
-        onBack: _changeEmail,
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.screenPadding,
-              vertical: AppSpacing.md,
-            ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppTopBar(
+          title: context.l10n.verifyEmailTitle,
+          onBack: _changeEmail,
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenPadding,
+                AppSpacing.md,
+                AppSpacing.screenPadding,
+                bottomInset + AppSpacing.xl,
+              ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Column(
@@ -336,6 +347,7 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }

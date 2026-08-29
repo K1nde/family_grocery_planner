@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
+import 'springy_button.dart';
 
 enum AppButtonVariant {
   primary,
@@ -60,6 +61,13 @@ class AppButton extends StatelessWidget {
         onPressed: effectiveOnPressed,
         style: style,
         child: child,
+      );
+    }
+
+    if (effectiveOnPressed != null) {
+      button = SpringyButton(
+        onTap: effectiveOnPressed,
+        child: button,
       );
     }
 

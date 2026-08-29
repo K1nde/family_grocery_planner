@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
 import '../../../features/auth/providers/pending_invite_provider.dart';
 import '../../../features/family/presentation/providers/family_setup_providers.dart';
@@ -114,10 +115,10 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
   Future<void> _handleBack() async {
     final confirmed = await showAppConfirmDialog(
       context,
-      title: 'Выйти из аккаунта?',
-      message: 'Вы уверены, что хотите выйти? Вы сможете войти снова в любое время.',
-      confirmLabel: 'Выйти',
-      cancelLabel: 'Отмена',
+      title: context.l10n.signOutDialogTitle,
+      message: context.l10n.signOutDialogMessage,
+      confirmLabel: context.l10n.signOutConfirm,
+      cancelLabel: context.l10n.cancel,
       isDestructive: true,
     );
 
@@ -156,231 +157,242 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
     final isCreate = _mode == FamilySetupMode.create;
     final screenWidth = MediaQuery.of(context).size.width;
     final illustrationHeight = screenWidth < 360 ? 130.0 : 160.0;
+    final bottomInset = MediaQuery.of(context).padding.bottom;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        title: 'Ваша семья',
-        onBack: _handleBack,
-      ),
-      body: SafeArea(
-        top: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenPadding,
-              AppSpacing.sm,
-              AppSpacing.screenPadding,
-              AppSpacing.md,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Иллюстрация
-                    ClipRRect(
-                      borderRadius: AppRadius.mediumBorder,
-                      child: Image.asset(
-                        'lib/assets/images/family_setup.png',
-                        width: double.infinity,
-                        height: illustrationHeight,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) => Container(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppTopBar(
+          title: context.l10n.yourFamily,
+          onBack: _handleBack,
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenPadding,
+                AppSpacing.sm,
+                AppSpacing.screenPadding,
+                bottomInset + AppSpacing.xl,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Иллюстрация
+                      ClipRRect(
+                        borderRadius: AppRadius.mediumBorder,
+                        child: Image.asset(
+                          'lib/assets/images/family_setup.png',
+                          width: double.infinity,
                           height: illustrationHeight,
-                          decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: AppRadius.mediumBorder,
-                            border: Border.all(color: AppColors.divider),
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.image_outlined,
-                              size: 48,
-                              color: AppColors.border,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) => Container(
+                            height: illustrationHeight,
+                            decoration: BoxDecoration(
+                              color: AppColors.background,
+                              borderRadius: AppRadius.mediumBorder,
+                              border: Border.all(color: AppColors.divider),
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                Icons.image_outlined,
+                                size: 48,
+                                color: AppColors.border,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
 
-                    const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: AppSpacing.sm),
 
-                    // Заголовок и подзаголовок
-                    Text(
-                      'Добро пожаловать в FamilyCart!',
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.authTitle,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Покупки лучше делать вместе. Создайте новую семью или присоединитесь к существующей',
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.authSubtitle,
-                    ),
+                      // Заголовок и подзаголовок
+                      Text(
+                        context.l10n.familySetupTitle,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.authTitle,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        context.l10n.familySetupSubtitle,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.authSubtitle,
+                      ),
 
-                    const SizedBox(height: AppSpacing.md),
+                      const SizedBox(height: AppSpacing.md),
 
-                    // Переключатель Создать / Присоединиться
-                    AppSegmentedControl<FamilySetupMode>(
-                      selectedValue: _mode,
-                      items: const [
-                        AppSegmentItem(
-                          value: FamilySetupMode.create,
-                          label: 'Создать',
-                          icon: Icons.group_add_outlined,
+                      // Переключатель Создать / Присоединиться
+                      AppSegmentedControl<FamilySetupMode>(
+                        selectedValue: _mode,
+                        items: [
+                          AppSegmentItem(
+                            value: FamilySetupMode.create,
+                            label: context.l10n.createTab,
+                            icon: Icons.group_add_outlined,
+                          ),
+                          AppSegmentItem(
+                            value: FamilySetupMode.join,
+                            label: context.l10n.joinTab,
+                            icon: Icons.vpn_key_outlined,
+                          ),
+                        ],
+                        onChanged: (mode) {
+                          if (isLoading) return;
+                          setState(() {
+                            _mode = mode;
+                            _serverError = null;
+                          });
+                        },
+                      ),
+
+                      const SizedBox(height: AppSpacing.md),
+
+                      // Поле ввода в зависимости от режима
+                      if (isCreate) ...[
+                        Text(
+                          context.l10n.familyNameLabel,
+                          style: AppTextStyles.authFieldLabel,
                         ),
-                        AppSegmentItem(
-                          value: FamilySetupMode.join,
-                          label: 'Присоединиться',
-                          icon: Icons.vpn_key_outlined,
+                        const SizedBox(height: 6),
+                        TextFormField(
+                          controller: _familyNameController,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.done,
+                          style: AppTextStyles.authFieldText,
+                          decoration: _buildInputDecoration(
+                            hint: context.l10n.familyNameHint,
+                            prefixIcon: Icons.family_restroom_outlined,
+                          ),
+                          validator: (value) {
+                            final input = value?.trim() ?? '';
+                            if (input.isEmpty) {
+                              return context.l10n.enterFamilyNameError;
+                            }
+                            if (input.length < 2) {
+                              return context.l10n.familyNameMinLengthError;
+                            }
+                            return null;
+                          },
+                          onFieldSubmitted: (_) => _submit(),
+                        ),
+                      ] else ...[
+                        Text(
+                          context.l10n.inviteCodeLabel,
+                          style: AppTextStyles.authFieldLabel,
+                        ),
+                        const SizedBox(height: 6),
+                        TextFormField(
+                          controller: _inviteCodeController,
+                          textCapitalization: TextCapitalization.characters,
+                          textInputAction: TextInputAction.done,
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(6),
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[a-zA-Z0-9]'),
+                            ),
+                          ],
+                          style: AppTextStyles.authFieldText,
+                          decoration: _buildInputDecoration(
+                            hint: context.l10n.inviteCodeHint,
+                            prefixIcon: Icons.vpn_key_outlined,
+                          ),
+                          validator: (value) {
+                            final input = value?.trim() ?? '';
+                            if (input.isEmpty) {
+                              return context.l10n.enterInviteCodeError;
+                            }
+                            if (input.length != 6) {
+                              return context.l10n.inviteCodeLengthError;
+                            }
+                            return null;
+                          },
+                          onFieldSubmitted: (_) => _submit(),
                         ),
                       ],
-                      onChanged: (mode) {
-                        if (isLoading) return;
-                        setState(() {
-                          _mode = mode;
-                          _serverError = null;
-                        });
-                      },
-                    ),
 
-                    const SizedBox(height: AppSpacing.md),
-
-                    // Поле ввода в зависимости от режима
-                    if (isCreate) ...[
-                      Text(
-                        'НАЗВАНИЕ СЕМЬИ',
-                        style: AppTextStyles.authFieldLabel,
-                      ),
-                      const SizedBox(height: 6),
-                      TextFormField(
-                        controller: _familyNameController,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.done,
-                        style: AppTextStyles.authFieldText,
-                        decoration: _buildInputDecoration(
-                          hint: 'Например, Семья Ивановых',
-                          prefixIcon: Icons.family_restroom_outlined,
+                      // Ошибка сервера
+                      if (_serverError != null) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          _serverError!,
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.authError,
                         ),
-                        validator: (value) {
-                          final input = value?.trim() ?? '';
-                          if (input.isEmpty) {
-                            return 'Введите название семьи';
-                          }
-                          if (input.length < 2) {
-                            return 'Название должно содержать не менее 2 символов';
-                          }
-                          return null;
-                        },
-                        onFieldSubmitted: (_) => _submit(),
-                      ),
-                    ] else ...[
-                      Text(
-                        'INVITE CODE',
-                        style: AppTextStyles.authFieldLabel,
-                      ),
-                      const SizedBox(height: 6),
-                      TextFormField(
-                        controller: _inviteCodeController,
-                        textCapitalization: TextCapitalization.characters,
-                        textInputAction: TextInputAction.done,
-                        inputFormatters: [
-                          LengthLimitingTextInputFormatter(6),
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'[a-zA-Z0-9]'),
-                          ),
-                        ],
-                        style: AppTextStyles.authFieldText,
-                        decoration: _buildInputDecoration(
-                          hint: 'Например, K4T9LZ',
-                          prefixIcon: Icons.vpn_key_outlined,
+                      ],
+
+                      const SizedBox(height: AppSpacing.lg),
+
+                      // Кнопка CTA
+                      Container(
+                        constraints: const BoxConstraints(minHeight: 50),
+                        decoration: const BoxDecoration(
+                          borderRadius: AppRadius.mediumBorder,
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primaryShadow,
+                              offset: Offset(0, 4),
+                              blurRadius: 0,
+                            ),
+                          ],
                         ),
-                        validator: (value) {
-                          final input = value?.trim() ?? '';
-                          if (input.isEmpty) {
-                            return 'Введите код приглашения';
-                          }
-                          if (input.length != 6) {
-                            return 'Код должен содержать 6 символов';
-                          }
-                          return null;
-                        },
-                        onFieldSubmitted: (_) => _submit(),
-                      ),
-                    ],
-
-                    // Ошибка сервера
-                    if (_serverError != null) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        _serverError!,
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.authError,
-                      ),
-                    ],
-
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Кнопка CTA
-                    Container(
-                      constraints: const BoxConstraints(minHeight: 50),
-                      decoration: const BoxDecoration(
-                        borderRadius: AppRadius.mediumBorder,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primaryShadow,
-                            offset: Offset(0, 4),
-                            blurRadius: 0,
+                        child: ElevatedButton(
+                          onPressed: isLoading ? null : _submit,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryAccent,
+                            foregroundColor: Colors.white,
+                            shadowColor: Colors.transparent,
+                            elevation: 0,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: AppRadius.mediumBorder,
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
                           ),
-                        ],
-                      ),
-                      child: ElevatedButton(
-                        onPressed: isLoading ? null : _submit,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryAccent,
-                          foregroundColor: Colors.white,
-                          shadowColor: Colors.transparent,
-                          elevation: 0,
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: AppRadius.mediumBorder,
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        child: isLoading
-                            ? const SizedBox(
-                                height: 22,
-                                width: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    Colors.white,
+                          child: isLoading
+                              ? const SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
                                   ),
+                                )
+                              : Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      isCreate
+                                          ? context.l10n.createFamilyButton
+                                          : context.l10n.joinFamilyButton,
+                                      style: AppTextStyles.authButtonLabel,
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    const Icon(
+                                      Icons.arrow_forward,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                  ],
                                 ),
-                              )
-                            : Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    isCreate ? 'Создать семью' : 'Присоединиться',
-                                    style: AppTextStyles.authButtonLabel,
-                                  ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  const Icon(
-                                    Icons.arrow_forward,
-                                    color: Colors.white,
-                                    size: 18,
-                                  ),
-                                ],
-                              ),
+                        ),
                       ),
-                    ),
 
-                    const SizedBox(height: AppSpacing.md),
-                  ],
+                      const SizedBox(height: AppSpacing.md),
+                    ],
+                  ),
                 ),
               ),
             ),

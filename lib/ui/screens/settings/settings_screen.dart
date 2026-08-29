@@ -13,6 +13,7 @@ import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../models/family.dart';
 import '../../components/app_top_bar.dart';
+import '../../components/chips/app_segmented_control.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/states/loading_state.dart';
@@ -83,7 +84,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       }
     } catch (e) {
       if (mounted) {
-        showAppSnackBar(context, 'Не удалось загрузить изображение');
+        showAppSnackBar(context, context.l10n.uploadImageFailed);
       }
     }
   }
@@ -206,16 +207,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
 
     if (confirmed == true && context.mounted) {
-      showAppSnackBar(context, context.l10n.signingOut);
       await ref.read(authControllerProvider.notifier).signOut();
     }
   }
 
   Future<void> _copyInviteCode(BuildContext context, String code) async {
     await Clipboard.setData(ClipboardData(text: code));
-    if (context.mounted) {
-      showAppSnackBar(context, context.l10n.codeCopiedSuccess(code));
-    }
   }
 
   void _showInviteDialog(BuildContext context, String? inviteCode, String familyName) {
@@ -271,7 +268,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(context.l10n.closeButton),
+              child: Text(
+                context.l10n.closeButton,
+                style: AppTextStyles.bodyPrimary.copyWith(color: AppColors.textSecondary),
+              ),
             ),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
@@ -393,13 +393,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               familyId: familyId,
               memberId: memberId,
             );
-        if (context.mounted) {
-          showAppSnackBar(context, context.l10n.memberKickedSuccess);
-        }
       } catch (e) {
-        if (context.mounted) {
-          showAppSnackBar(context, 'Не удалось исключить участника');
-        }
+        // handled
       }
     }
   }
@@ -448,17 +443,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        title: context.l10n.tabProfile,
-        showBackButton: !widget.isTab,
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.screenPadding,
-            vertical: AppSpacing.md,
+      body: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        slivers: [
+          SliverAppBar(
+            title: Text(
+              context.l10n.tabProfile,
+              style: AppTextStyles.headlineSmall,
+            ),
+            centerTitle: true,
+            backgroundColor: AppColors.background,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            floating: true,
+            snap: true,
+            leading: !widget.isTab
+                ? IconButton(
+                    icon: const Icon(
+                      Icons.chevron_left,
+                      size: 32,
+                      color: AppColors.textPrimary,
+                    ),
+                    onPressed: () {
+                      if (Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+                  )
+                : null,
+            bottom: const PreferredSize(
+              preferredSize: Size.fromHeight(1.0),
+              child: Divider(
+                height: 1.0,
+                thickness: 1.0,
+                color: AppColors.divider,
+              ),
+            ),
           ),
-          children: [
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.screenPadding,
+              vertical: AppSpacing.md,
+            ),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
             // ─────────────────────────────────────────────────────────────────
             // ВЕРХНИЙ БЛОК ПРОФИЛЯ С АВАТАРОМ И БЕЙДЖАМИ
             // ─────────────────────────────────────────────────────────────────
@@ -673,6 +704,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   : ListView.separated(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
+                      padding: EdgeInsets.zero,
                       itemCount: membersList.length,
                       separatorBuilder: (_, _) => const Divider(
                         height: 1,
@@ -700,6 +732,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           name: isSelf ? '$memberName (${context.l10n.youLabel})' : memberName,
                           email: memberEmail,
                           avatarIcon: memberIcon,
+                          avatarFile: isSelf ? _customAvatarFile : null,
                           isOwner: isOwner,
                           canKick: canKick,
                           onTap: canKick
@@ -872,28 +905,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ],
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        SegmentedButton<String>(
-                          segments: [
-                            ButtonSegment<String>(
+                        AppSegmentedControl<String>(
+                          selectedValue: currentLocale == null
+                              ? 'system'
+                              : currentLocale.languageCode,
+                          items: [
+                            AppSegmentItem<String>(
                               value: 'system',
-                              label: Text(context.l10n.systemLanguage),
+                              label: context.l10n.systemLanguage,
                             ),
-                            ButtonSegment<String>(
+                            AppSegmentItem<String>(
                               value: 'ru',
-                              label: Text(context.l10n.russian),
+                              label: context.l10n.russian,
                             ),
-                            ButtonSegment<String>(
+                            AppSegmentItem<String>(
                               value: 'en',
-                              label: Text(context.l10n.english),
+                              label: context.l10n.english,
                             ),
                           ],
-                          selected: {
-                            currentLocale == null
-                                ? 'system'
-                                : currentLocale.languageCode,
-                          },
-                          onSelectionChanged: (selection) {
-                            final selected = selection.first;
+                          onChanged: (selected) {
                             if (selected == 'system') {
                               ref.read(localeProvider.notifier).setLocale(null);
                             } else {
@@ -1069,10 +1099,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
 
             const SizedBox(height: AppSpacing.xl),
-          ],
+          ]),
         ),
       ),
-    );
+    ],
+  ),
+);
   }
 
   List<Map<String, dynamic>> _buildSortedMembersList({
@@ -1133,6 +1165,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required String name,
     required String email,
     required IconData avatarIcon,
+    File? avatarFile,
     required bool isOwner,
     required bool canKick,
     VoidCallback? onTap,
@@ -1145,7 +1178,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              // Выбранный аватар члена семьи
+              // Выбранный аватар члена семьи (из галереи или пресетов)
               Container(
                 width: 44,
                 height: 44,
@@ -1155,10 +1188,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ? AppColors.primaryAccent.withValues(alpha: 0.15)
                       : AppColors.secondaryContainer.withValues(alpha: 0.6),
                 ),
-                child: Icon(
-                  avatarIcon,
-                  color: isOwner ? AppColors.primaryShadow : AppColors.secondary,
-                  size: 26,
+                child: ClipOval(
+                  child: avatarFile != null
+                      ? Image.file(
+                          avatarFile,
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                        )
+                      : Icon(
+                          avatarIcon,
+                          color: isOwner ? AppColors.primaryShadow : AppColors.secondary,
+                          size: 26,
+                        ),
                 ),
               ),
               const SizedBox(width: 12),

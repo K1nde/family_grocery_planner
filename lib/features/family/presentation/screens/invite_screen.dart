@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../../models/family.dart';
 import '../../../../ui/components/app_top_bar.dart';
 import '../../../../ui/components/buttons/app_button.dart';
 import '../../../../ui/components/feedback/app_snackbar.dart';
-import '../../../../models/family.dart';
 import '../../../../ui/theme/app_spacing.dart';
 
 class InviteScreen extends StatelessWidget {
@@ -16,7 +17,7 @@ class InviteScreen extends StatelessWidget {
   void _copyCode(BuildContext context) {
     final code = family.inviteCode;
     Clipboard.setData(ClipboardData(text: code));
-    showAppSnackBar(context, 'Invite code copied');
+    showAppSnackBar(context, context.l10n.codeCopiedSuccess(code));
   }
 
   @override
@@ -25,7 +26,7 @@ class InviteScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppTopBar(
-        title: 'Пригласить в семью',
+        title: context.l10n.inviteToFamilyTitle,
         onBack: () {
           if (context.canPop()) {
             context.pop();
@@ -41,13 +42,13 @@ class InviteScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Your family is ready!',
+                context.l10n.inviteFamilyDialogTitle,
                 style: theme.textTheme.titleLarge,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Invite your partner or family members to start planning together.',
+                context.l10n.inviteFamilyDialogMessage(family.name),
                 style: theme.textTheme.bodyMedium,
                 textAlign: TextAlign.center,
               ),
@@ -69,7 +70,7 @@ class InviteScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
-                      'Invite code:',
+                      '${context.l10n.inviteCode}:',
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: AppSpacing.xs),
@@ -86,32 +87,13 @@ class InviteScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xl),
               AppButton(
-                label: 'Copy Code',
+                label: context.l10n.copyCodeButton,
                 expand: true,
                 onPressed: () => _copyCode(context),
               ),
-              const SizedBox(height: AppSpacing.md),
-              AppButton(
-                variant: AppButtonVariant.secondary,
-                label: 'Share',
-                expand: true,
-                onPressed: () {
-                  // TODO: подключить share_plus
-                  showAppSnackBar(context, 'Share coming soon');
-                },
-              ),
               const SizedBox(height: AppSpacing.xxl),
               AppButton(
-                label: 'Continue to List',
-                expand: true,
-                onPressed: () {
-                  context.go('/shopping-list');
-                },
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              AppButton(
-                variant: AppButtonVariant.text,
-                label: 'Skip',
+                label: context.l10n.closeButton,
                 expand: true,
                 onPressed: () {
                   context.go('/shopping-list');

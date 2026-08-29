@@ -10,9 +10,11 @@ abstract class AppColors {
   static const Color onPrimaryContainer = Color(0xFF0B3C25);
   static const Color primaryDark = Color(0xFF388E3C);
   
-  // Custom CTA Brand Accent
+  // Custom CTA Brand Accent & Button Shadows
   static const Color primaryAccent = Color(0xFF5FD63C);
   static const Color primaryShadow = Color(0xFF439F01);
+  static const Color secondaryShadow = Color(0xFF2C557D);
+  static const Color errorShadow = Color(0xFF991B1B);
 
   // Secondary
   static const Color secondary = Color(0xFF3E6F9E);
@@ -29,7 +31,7 @@ abstract class AppColors {
   static const Color onBackground = Color(0xFF1B1C1B);
   static const Color onSurface = Color(0xFF1B1C1B);
   static const Color surfaceVariant = Color(0xFFF1F3F2);
-  static const Color onSurfaceVariant = Color(0xFF5A5D5B);
+  static const Color onSurfaceVariant = Color(0xFF374151);
   static const Color outline = Color(0xFFD7DAD8);
   static const Color outlineVariant = Color(0xFFE3E6E4);
 
@@ -54,8 +56,8 @@ abstract class AppColors {
 
   // Text
   static const Color textPrimary = Color(0xFF1A1A1A);
-  static const Color textSecondary = Color(0xFF6B7280);
-  static const Color textTertiary = Color(0xFF9CA3AF);
+  static const Color textSecondary = Color(0xFF4B5563);
+  static const Color textTertiary = Color(0xFF6B7280);
   static const Color textDark = Color(0xFF374151);
 
   // Borders & dividers

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/app_localizations_ext.dart';
 import '../../../models/shopping_item.dart';
 import '../../components/app_top_bar.dart';
 import '../../components/buttons/app_button.dart';
@@ -95,7 +96,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppTopBar(
-        title: _isEditing ? 'Редактировать товар' : 'Добавить товар',
+        title: _isEditing ? context.l10n.editItemTitle : context.l10n.addItemTitle,
       ),
       body: SafeArea(
         child: Padding(
@@ -106,11 +107,11 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
               children: [
                 AppTextField(
                   controller: _nameController,
-                  label: 'Item name',
-                  hint: 'e.g. Milk',
+                  label: context.l10n.itemNameLabel,
+                  hint: context.l10n.itemNameHint,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'Enter item name';
+                      return context.l10n.enterItemNameError;
                     }
                     return null;
                   },
@@ -127,16 +128,16 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                 const SizedBox(height: AppSpacing.md),
                 AppTextField(
                   controller: _quantityController,
-                  label: 'Quantity',
+                  label: context.l10n.quantityLabel,
                   hint: '1',
                   keyboardType: TextInputType.number,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'Enter quantity';
+                      return context.l10n.enterQuantityError;
                     }
                     final qty = int.tryParse(value.trim());
                     if (qty == null || qty < 1) {
-                      return 'Quantity must be at least 1';
+                      return context.l10n.quantityMinError;
                     }
                     return null;
                   },
@@ -144,20 +145,22 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                 const SizedBox(height: AppSpacing.md),
                 AppTextField(
                   controller: _priceController,
-                  label: 'Estimated price (optional)',
+                  label: context.l10n.priceOptionalLabel,
                   hint: '0.00',
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 AppTextField(
                   controller: _noteController,
-                  label: 'Note (optional)',
-                  hint: 'e.g. Organic, 1 gallon',
+                  label: context.l10n.noteOptionalLabel,
+                  hint: context.l10n.noteHint,
                   maxLines: 3,
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 AppButton(
-                  label: _isEditing ? 'Save changes' : 'Add item',
+                  label: _isEditing
+                      ? context.l10n.saveChangesButton
+                      : context.l10n.addToListButton,
                   expand: true,
                   onPressed: _save,
                 ),

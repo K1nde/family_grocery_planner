@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../ui/components/app_top_bar.dart';
+import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/family/presentation/providers/family_setup_providers.dart';
+import '../../components/app_top_bar.dart';
 import '../../theme/app_text_styles.dart';
 
 class JoinFamilyScreen extends ConsumerStatefulWidget {
@@ -31,21 +32,9 @@ class _JoinFamilyScreenState extends ConsumerState<JoinFamilyScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(joinFamilyProvider);
 
-    ref.listen<JoinFamilyState>(joinFamilyProvider, (previous, next) {
-      if (next.joinedFamily != null) {
-        // Переход к Shopping List
-        // context.go('/shopping-list');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Joined ${next.joinedFamily!.name}!'),
-          ),
-        );
-      }
-    });
-
     return Scaffold(
-      appBar: const AppTopBar(
-        title: 'Присоединиться к семье',
+      appBar: AppTopBar(
+        title: context.l10n.joinFamilyTitle,
       ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
@@ -53,22 +42,21 @@ class _JoinFamilyScreenState extends ConsumerState<JoinFamilyScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Enter invite code',
+              context.l10n.enterInviteCode,
               style: AppTextStyles.titleLarge,
             ),
             const SizedBox(height: 8),
             Text(
-              'Ask your family member for the 6-character invite code.',
+              context.l10n.inviteCodeHelper,
               style: AppTextStyles.bodySecondary,
             ),
             const SizedBox(height: 32),
             TextFormField(
               controller: _codeController,
-              decoration: const InputDecoration(
-                labelText: 'Invite Code',
+              decoration: InputDecoration(
+                labelText: context.l10n.inviteCode,
                 hintText: 'ABC123',
-                border: OutlineInputBorder(),
-                helperText: '6 characters',
+                border: const OutlineInputBorder(),
               ),
               textCapitalization: TextCapitalization.characters,
               inputFormatters: [
@@ -76,10 +64,10 @@ class _JoinFamilyScreenState extends ConsumerState<JoinFamilyScreen> {
               ],
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  return 'Enter invite code';
+                  return context.l10n.enterInviteCodeError;
                 }
                 if (value.length != 6) {
-                  return 'Code must be 6 characters';
+                  return context.l10n.inviteCodeLengthError;
                 }
                 return null;
               },
@@ -122,7 +110,7 @@ class _JoinFamilyScreenState extends ConsumerState<JoinFamilyScreen> {
                       ),
                     )
                   : Text(
-                      'Join Family',
+                      context.l10n.joinFamilyButton,
                       style: AppTextStyles.authButtonLabel,
                     ),
             ),

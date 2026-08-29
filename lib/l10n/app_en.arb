@@ -86,12 +86,17 @@
   "allPurchasedDone": "All planned items are purchased! 🎉",
   "emptyShoppingListTitle": "Shopping list is empty",
   "emptyShoppingListPrompt": "Tap the button below to add your first item.",
+  "noFilterResultsTitle": "No items for this filter",
+  "noFilterResultsPrompt": "Try selecting other stores or resetting the filter.",
   "addItemButton": "Add Item",
   "editItemTitle": "Edit Item",
   "addItemTitle": "Add Item",
   "allStores": "All Stores",
   "filter": "Filter",
   "filterStoresTooltip": "Filter stores",
+  "filterByStore": "Filter by store",
+  "applyFilter": "Apply",
+  "resetFilter": "Reset",
   "clearPurchased": "Clear",
   "clearPurchasedTooltip": "Clear purchased items",
   "toBuyAction": "To buy",
@@ -166,5 +171,75 @@
   "privacyPolicy": "Privacy Policy",
   "faqDescription": "Find answers to frequently asked questions about shared grocery lists and family features.",
   "privacyPolicyDescription": "Your personal data is securely protected. We do not share your information with third parties.",
-  "premiumFeatureComingSoon": "Premium subscription management will be available in the next update."
+  "premiumFeatureComingSoon": "Premium subscription management will be available in the next update.",
+  "yourFamily": "Your family",
+  "familySetupTitle": "Welcome to FamilyCart!",
+  "familySetupSubtitle": "Shopping is better together. Create a new family or join an existing one.",
+  "createTab": "Create",
+  "joinTab": "Join",
+  "familyNameLabel": "FAMILY NAME",
+  "familyNameHint": "e.g., The Smith Family",
+  "enterFamilyNameError": "Please enter a family name",
+  "familyNameMinLengthError": "Family name must be at least 2 characters",
+  "inviteCodeLabel": "INVITE CODE",
+  "inviteCodeHint": "e.g., K4T9LZ",
+  "enterInviteCodeError": "Please enter invite code",
+  "inviteCodeLengthError": "Code must be 6 characters",
+  "createFamilyButton": "Create family",
+  "joinFamilyButton": "Join",
+  "storeLabel": "Store",
+  "storeOther": "Other",
+  "itemNameLabel": "Item name",
+  "itemNameHint": "e.g. Milk",
+  "enterItemNameError": "Enter item name",
+  "quantityLabel": "Quantity",
+  "enterQuantityError": "Enter quantity",
+  "quantityMinError": "Quantity must be at least 1",
+  "priceOptionalLabel": "Estimated price (optional)",
+  "noteOptionalLabel": "Note (optional)",
+  "noteHint": "e.g. 2% fat, organic",
+  "saveChangesButton": "Save changes",
+  "addToListButton": "Add to list",
+  "updateStatusFailed": "Failed to update status",
+  "addItemFailed": "Failed to add item",
+  "updateItemFailed": "Failed to update item",
+  "clearPurchasedFailed": "Failed to clear items",
+  "uploadImageFailed": "Failed to upload image",
+  "kickMemberFailed": "Failed to remove member",
+  "joinFamilyTitle": "Join Family",
+  "createFamilyTitle": "Create Family",
+  "inviteToFamilyTitle": "Invite to Family",
+  "estimatedTotal": "Estimated total",
+  "itemsWithoutPriceCount": "{count, plural, one{1 item has no price and does not affect the total.} other{{count} items have no price and do not affect the total.}}",
+  "@itemsWithoutPriceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storeStatsBreakdown": "{pending} planned • {purchased} bought",
+  "@storeStatsBreakdown": {
+    "placeholders": {
+      "pending": {
+        "type": "int"
+      },
+      "purchased": {
+        "type": "int"
+      }
+    }
+  },
+  "statsLoadError": "Error loading statistics",
+  "retryButton": "Retry",
+  "somethingWentWrong": "Something went wrong",
+  "confirmLabel": "Confirm",
+  "clearPurchasedDialogTitle": "Clear purchased items?",
+  "clearPurchasedDialogMessage": "{count, plural, one{1 purchased item will be removed from the list.} other{{count} purchased items will be removed from the list.}}",
+  "@clearPurchasedDialogMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

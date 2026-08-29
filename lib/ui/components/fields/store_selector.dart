@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/app_localizations_ext.dart';
 import '../../theme/app_spacing.dart';
 
 enum StoreType {
@@ -17,6 +18,17 @@ extension StoreTypeX on StoreType {
         return 'Kroger';
       case StoreType.other:
         return 'Other';
+    }
+  }
+
+  String localizedLabel(BuildContext context) {
+    switch (this) {
+      case StoreType.walmart:
+        return 'Walmart';
+      case StoreType.kroger:
+        return 'Kroger';
+      case StoreType.other:
+        return context.l10n.storeOther;
     }
   }
 }
@@ -43,7 +55,7 @@ class StoreSelector extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Store',
+          context.l10n.storeLabel,
           style: theme.textTheme.labelLarge,
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -52,7 +64,7 @@ class StoreSelector extends StatelessWidget {
           runSpacing: AppSpacing.sm,
           children: StoreType.values.map((store) {
             return ChoiceChip(
-              label: Text(store.label),
+              label: Text(store.localizedLabel(context)),
               selected: selected == store,
               showCheckmark: false,
               onSelected: enabled && onChanged != null

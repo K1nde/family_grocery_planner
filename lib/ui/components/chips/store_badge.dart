@@ -50,7 +50,7 @@ class StoreBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
-          store.label,
+          store.localizedLabel(context),
           style: AppTextStyles.labelMedium.copyWith(
             fontWeight: FontWeight.w600,
             color: _foreground(),

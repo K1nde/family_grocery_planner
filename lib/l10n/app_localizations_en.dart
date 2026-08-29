@@ -218,6 +218,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap the button below to add your first item.';
 
   @override
+  String get noFilterResultsTitle => 'No items for this filter';
+
+  @override
+  String get noFilterResultsPrompt =>
+      'Try selecting other stores or resetting the filter.';
+
+  @override
   String get addItemButton => 'Add Item';
 
   @override
@@ -234,6 +241,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filterStoresTooltip => 'Filter stores';
+
+  @override
+  String get filterByStore => 'Filter by store';
+
+  @override
+  String get applyFilter => 'Apply';
+
+  @override
+  String get resetFilter => 'Reset';
 
   @override
   String get clearPurchased => 'Clear';
@@ -407,4 +423,159 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get premiumFeatureComingSoon =>
       'Premium subscription management will be available in the next update.';
+
+  @override
+  String get familySetupTitle => 'Welcome to FamilyCart!';
+
+  @override
+  String get familySetupSubtitle =>
+      'Shopping is better together. Create a new family or join an existing one.';
+
+  @override
+  String get createTab => 'Create';
+
+  @override
+  String get joinTab => 'Join';
+
+  @override
+  String get familyNameLabel => 'FAMILY NAME';
+
+  @override
+  String get familyNameHint => 'e.g., The Smith Family';
+
+  @override
+  String get enterFamilyNameError => 'Please enter a family name';
+
+  @override
+  String get familyNameMinLengthError =>
+      'Family name must be at least 2 characters';
+
+  @override
+  String get inviteCodeLabel => 'INVITE CODE';
+
+  @override
+  String get inviteCodeHint => 'e.g., K4T9LZ';
+
+  @override
+  String get enterInviteCodeError => 'Please enter invite code';
+
+  @override
+  String get inviteCodeLengthError => 'Code must be 6 characters';
+
+  @override
+  String get createFamilyButton => 'Create family';
+
+  @override
+  String get joinFamilyButton => 'Join';
+
+  @override
+  String get storeLabel => 'Store';
+
+  @override
+  String get storeOther => 'Other';
+
+  @override
+  String get itemNameLabel => 'Item name';
+
+  @override
+  String get itemNameHint => 'e.g. Milk';
+
+  @override
+  String get enterItemNameError => 'Enter item name';
+
+  @override
+  String get quantityLabel => 'Quantity';
+
+  @override
+  String get enterQuantityError => 'Enter quantity';
+
+  @override
+  String get quantityMinError => 'Quantity must be at least 1';
+
+  @override
+  String get priceOptionalLabel => 'Estimated price (optional)';
+
+  @override
+  String get noteOptionalLabel => 'Note (optional)';
+
+  @override
+  String get noteHint => 'e.g. 2% fat, organic';
+
+  @override
+  String get saveChangesButton => 'Save changes';
+
+  @override
+  String get addToListButton => 'Add to list';
+
+  @override
+  String get updateStatusFailed => 'Failed to update status';
+
+  @override
+  String get addItemFailed => 'Failed to add item';
+
+  @override
+  String get updateItemFailed => 'Failed to update item';
+
+  @override
+  String get clearPurchasedFailed => 'Failed to clear items';
+
+  @override
+  String get uploadImageFailed => 'Failed to upload image';
+
+  @override
+  String get kickMemberFailed => 'Failed to remove member';
+
+  @override
+  String get joinFamilyTitle => 'Join Family';
+
+  @override
+  String get createFamilyTitle => 'Create Family';
+
+  @override
+  String get inviteToFamilyTitle => 'Invite to Family';
+
+  @override
+  String get estimatedTotal => 'Estimated total';
+
+  @override
+  String itemsWithoutPriceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items have no price and do not affect the total.',
+      one: '1 item has no price and does not affect the total.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storeStatsBreakdown(int pending, int purchased) {
+    return '$pending planned • $purchased bought';
+  }
+
+  @override
+  String get statsLoadError => 'Error loading statistics';
+
+  @override
+  String get retryButton => 'Retry';
+
+  @override
+  String get somethingWentWrong => 'Something went wrong';
+
+  @override
+  String get confirmLabel => 'Confirm';
+
+  @override
+  String get clearPurchasedDialogTitle => 'Clear purchased items?';
+
+  @override
+  String clearPurchasedDialogMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count purchased items will be removed from the list.',
+      one: '1 purchased item will be removed from the list.',
+    );
+    return '$_temp0';
+  }
 }

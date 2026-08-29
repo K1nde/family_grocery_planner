@@ -219,6 +219,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Нажмите кнопку ниже, чтобы добавить первый товар.';
 
   @override
+  String get noFilterResultsTitle => 'Нет товаров по фильтру';
+
+  @override
+  String get noFilterResultsPrompt =>
+      'Попробуйте выбрать другие магазины в фильтре или сбросить его.';
+
+  @override
   String get addItemButton => 'Добавить товар';
 
   @override
@@ -235,6 +242,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get filterStoresTooltip => 'Фильтр магазинов';
+
+  @override
+  String get filterByStore => 'Фильтр по магазинам';
+
+  @override
+  String get applyFilter => 'Применить';
+
+  @override
+  String get resetFilter => 'Сбросить';
 
   @override
   String get clearPurchased => 'Очистить';
@@ -407,4 +423,161 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get premiumFeatureComingSoon =>
       'Раздел управления премиум-подпиской будет доступен в следующем обновлении.';
+
+  @override
+  String get familySetupTitle => 'Добро пожаловать в FamilyCart!';
+
+  @override
+  String get familySetupSubtitle =>
+      'Покупки лучше делать вместе. Создайте новую семью или присоединитесь к существующей';
+
+  @override
+  String get createTab => 'Создать';
+
+  @override
+  String get joinTab => 'Присоединиться';
+
+  @override
+  String get familyNameLabel => 'НАЗВАНИЕ СЕМЬИ';
+
+  @override
+  String get familyNameHint => 'Например, Семья Ивановых';
+
+  @override
+  String get enterFamilyNameError => 'Введите название семьи';
+
+  @override
+  String get familyNameMinLengthError =>
+      'Название должно содержать не менее 2 символов';
+
+  @override
+  String get inviteCodeLabel => 'INVITE CODE';
+
+  @override
+  String get inviteCodeHint => 'Например, K4T9LZ';
+
+  @override
+  String get enterInviteCodeError => 'Введите код приглашения';
+
+  @override
+  String get inviteCodeLengthError => 'Код должен содержать 6 символов';
+
+  @override
+  String get createFamilyButton => 'Создать семью';
+
+  @override
+  String get joinFamilyButton => 'Присоединиться';
+
+  @override
+  String get storeLabel => 'Магазин';
+
+  @override
+  String get storeOther => 'Другой';
+
+  @override
+  String get itemNameLabel => 'Название товара';
+
+  @override
+  String get itemNameHint => 'Например, Молоко';
+
+  @override
+  String get enterItemNameError => 'Введите название товара';
+
+  @override
+  String get quantityLabel => 'Количество';
+
+  @override
+  String get enterQuantityError => 'Введите количество';
+
+  @override
+  String get quantityMinError => 'Количество должно быть не менее 1';
+
+  @override
+  String get priceOptionalLabel => 'Примерная цена (необязательно)';
+
+  @override
+  String get noteOptionalLabel => 'Заметка (необязательно)';
+
+  @override
+  String get noteHint => 'Например, 2.5% жирности';
+
+  @override
+  String get saveChangesButton => 'Сохранить изменения';
+
+  @override
+  String get addToListButton => 'Добавить в список';
+
+  @override
+  String get updateStatusFailed => 'Не удалось обновить статус';
+
+  @override
+  String get addItemFailed => 'Не удалось добавить товар';
+
+  @override
+  String get updateItemFailed => 'Не удалось обновить товар';
+
+  @override
+  String get clearPurchasedFailed => 'Не удалось очистить товары';
+
+  @override
+  String get uploadImageFailed => 'Не удалось загрузить изображение';
+
+  @override
+  String get kickMemberFailed => 'Не удалось исключить участника';
+
+  @override
+  String get joinFamilyTitle => 'Присоединиться к семье';
+
+  @override
+  String get createFamilyTitle => 'Создать семью';
+
+  @override
+  String get inviteToFamilyTitle => 'Пригласить в семью';
+
+  @override
+  String get estimatedTotal => 'Примерный итог';
+
+  @override
+  String itemsWithoutPriceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count товаров без цены и не влияют на итог.',
+      few: '$count товара без цены и не влияют на итог.',
+      one: '1 товар без цены и не влияет на итог.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storeStatsBreakdown(int pending, int purchased) {
+    return '$pending запланировано • $purchased куплено';
+  }
+
+  @override
+  String get statsLoadError => 'Не удалось загрузить статистику';
+
+  @override
+  String get retryButton => 'Повторить';
+
+  @override
+  String get somethingWentWrong => 'Что-то пошло не так';
+
+  @override
+  String get confirmLabel => 'Подтвердить';
+
+  @override
+  String get clearPurchasedDialogTitle => 'Очистить купленные товары?';
+
+  @override
+  String clearPurchasedDialogMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count купленных товаров будут удалены из списка.',
+      few: '$count купленных товара будут удалены из списка.',
+      one: '1 купленный товар будет удален из списка.',
+    );
+    return '$_temp0';
+  }
 }

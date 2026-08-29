@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/app_localizations_ext.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -56,34 +57,28 @@ class ShoppingItemTile extends StatelessWidget {
         color: AppColors.background,
         borderRadius: AppRadius.mediumBorder,
         border: Border.all(
-          color: isPurchased ? AppColors.divider.withValues(alpha: 0.6) : AppColors.divider,
+          color: isPurchased ? AppColors.divider : AppColors.border,
         ),
-        boxShadow: isPurchased
-            ? const [
-                BoxShadow(
-                  color: AppColors.divider,
-                  offset: Offset(0, 1),
-                  blurRadius: 0,
-                ),
-              ]
-            : const [
-                BoxShadow(
-                  color: AppColors.divider,
-                  offset: Offset(0, 3),
-                  blurRadius: 0,
-                ),
-              ],
+        boxShadow: [
+          BoxShadow(
+            color: isPurchased ? AppColors.divider : AppColors.border,
+            offset: const Offset(0, 3),
+            blurRadius: 0,
+          ),
+        ],
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: AppRadius.mediumBorder,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: 12,
-            ),
+      child: ClipRRect(
+        borderRadius: AppRadius.mediumBorder,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: AppRadius.mediumBorder,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: 12,
+              ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -148,7 +143,7 @@ class ShoppingItemTile extends StatelessWidget {
                               : AppColors.textSecondary,
                         ),
                         const SizedBox(width: 4),
-                        Text('$quantity шт.', style: metaStyle),
+                        Text('$quantity ${context.l10n.qtySuffix}', style: metaStyle),
                       ],
                     ),
                     // Кто добавил
@@ -179,6 +174,7 @@ class ShoppingItemTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }

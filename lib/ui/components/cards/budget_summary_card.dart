@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/app_localizations_ext.dart';
 import '../../theme/app_spacing.dart';
 import '../chips/store_badge.dart';
 import '../fields/store_selector.dart';
@@ -30,7 +31,7 @@ class BudgetSummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Estimated total',
+            context.l10n.estimatedTotal,
             style: theme.textTheme.labelMedium,
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -58,9 +59,7 @@ class BudgetSummaryCard extends StatelessWidget {
           if (itemsWithoutPrice > 0) ...[
             const SizedBox(height: AppSpacing.md),
             Text(
-              itemsWithoutPrice == 1
-                  ? '1 item has no price and does not affect the total.'
-                  : '$itemsWithoutPrice items have no price and do not affect the total.',
+              context.l10n.itemsWithoutPriceCount(itemsWithoutPrice),
               style: theme.textTheme.bodySmall,
             ),
           ],

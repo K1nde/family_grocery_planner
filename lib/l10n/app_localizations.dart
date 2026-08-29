@@ -488,6 +488,18 @@ abstract class AppLocalizations {
   /// **'Tap the button below to add your first item.'**
   String get emptyShoppingListPrompt;
 
+  /// No description provided for @noFilterResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No items for this filter'**
+  String get noFilterResultsTitle;
+
+  /// No description provided for @noFilterResultsPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Try selecting other stores or resetting the filter.'**
+  String get noFilterResultsPrompt;
+
   /// No description provided for @addItemButton.
   ///
   /// In en, this message translates to:
@@ -523,6 +535,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Filter stores'**
   String get filterStoresTooltip;
+
+  /// No description provided for @filterByStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by store'**
+  String get filterByStore;
+
+  /// No description provided for @applyFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get applyFilter;
+
+  /// No description provided for @resetFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get resetFilter;
 
   /// No description provided for @clearPurchased.
   ///
@@ -847,6 +877,276 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Premium subscription management will be available in the next update.'**
   String get premiumFeatureComingSoon;
+
+  /// No description provided for @familySetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to FamilyCart!'**
+  String get familySetupTitle;
+
+  /// No description provided for @familySetupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping is better together. Create a new family or join an existing one.'**
+  String get familySetupSubtitle;
+
+  /// No description provided for @createTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get createTab;
+
+  /// No description provided for @joinTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Join'**
+  String get joinTab;
+
+  /// No description provided for @familyNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'FAMILY NAME'**
+  String get familyNameLabel;
+
+  /// No description provided for @familyNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., The Smith Family'**
+  String get familyNameHint;
+
+  /// No description provided for @enterFamilyNameError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a family name'**
+  String get enterFamilyNameError;
+
+  /// No description provided for @familyNameMinLengthError.
+  ///
+  /// In en, this message translates to:
+  /// **'Family name must be at least 2 characters'**
+  String get familyNameMinLengthError;
+
+  /// No description provided for @inviteCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'INVITE CODE'**
+  String get inviteCodeLabel;
+
+  /// No description provided for @inviteCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., K4T9LZ'**
+  String get inviteCodeHint;
+
+  /// No description provided for @enterInviteCodeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter invite code'**
+  String get enterInviteCodeError;
+
+  /// No description provided for @inviteCodeLengthError.
+  ///
+  /// In en, this message translates to:
+  /// **'Code must be 6 characters'**
+  String get inviteCodeLengthError;
+
+  /// No description provided for @createFamilyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Create family'**
+  String get createFamilyButton;
+
+  /// No description provided for @joinFamilyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Join'**
+  String get joinFamilyButton;
+
+  /// No description provided for @storeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get storeLabel;
+
+  /// No description provided for @storeOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get storeOther;
+
+  /// No description provided for @itemNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Item name'**
+  String get itemNameLabel;
+
+  /// No description provided for @itemNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Milk'**
+  String get itemNameHint;
+
+  /// No description provided for @enterItemNameError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter item name'**
+  String get enterItemNameError;
+
+  /// No description provided for @quantityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity'**
+  String get quantityLabel;
+
+  /// No description provided for @enterQuantityError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter quantity'**
+  String get enterQuantityError;
+
+  /// No description provided for @quantityMinError.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity must be at least 1'**
+  String get quantityMinError;
+
+  /// No description provided for @priceOptionalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated price (optional)'**
+  String get priceOptionalLabel;
+
+  /// No description provided for @noteOptionalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get noteOptionalLabel;
+
+  /// No description provided for @noteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 2% fat, organic'**
+  String get noteHint;
+
+  /// No description provided for @saveChangesButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get saveChangesButton;
+
+  /// No description provided for @addToListButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to list'**
+  String get addToListButton;
+
+  /// No description provided for @updateStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to update status'**
+  String get updateStatusFailed;
+
+  /// No description provided for @addItemFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to add item'**
+  String get addItemFailed;
+
+  /// No description provided for @updateItemFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to update item'**
+  String get updateItemFailed;
+
+  /// No description provided for @clearPurchasedFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to clear items'**
+  String get clearPurchasedFailed;
+
+  /// No description provided for @uploadImageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to upload image'**
+  String get uploadImageFailed;
+
+  /// No description provided for @kickMemberFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to remove member'**
+  String get kickMemberFailed;
+
+  /// No description provided for @joinFamilyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Join Family'**
+  String get joinFamilyTitle;
+
+  /// No description provided for @createFamilyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Family'**
+  String get createFamilyTitle;
+
+  /// No description provided for @inviteToFamilyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite to Family'**
+  String get inviteToFamilyTitle;
+
+  /// No description provided for @estimatedTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated total'**
+  String get estimatedTotal;
+
+  /// No description provided for @itemsWithoutPriceCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 item has no price and does not affect the total.} other{{count} items have no price and do not affect the total.}}'**
+  String itemsWithoutPriceCount(int count);
+
+  /// No description provided for @storeStatsBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'{pending} planned • {purchased} bought'**
+  String storeStatsBreakdown(int pending, int purchased);
+
+  /// No description provided for @statsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error loading statistics'**
+  String get statsLoadError;
+
+  /// No description provided for @retryButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retryButton;
+
+  /// No description provided for @somethingWentWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong'**
+  String get somethingWentWrong;
+
+  /// No description provided for @confirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get confirmLabel;
+
+  /// No description provided for @clearPurchasedDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear purchased items?'**
+  String get clearPurchasedDialogTitle;
+
+  /// No description provided for @clearPurchasedDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 purchased item will be removed from the list.} other{{count} purchased items will be removed from the list.}}'**
+  String clearPurchasedDialogMessage(int count);
 }
 
 class _AppLocalizationsDelegate
