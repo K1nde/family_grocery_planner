@@ -1,0 +1,23 @@
+workflows:
+  ios-unsigned-build:
+    name: Сборка iOS для AltStore
+    instance_type: mac_mini_m1
+    max_build_duration: 60
+    environment:
+      flutter: default
+    scripts:
+      - name: Загрузка зависимостей
+        script: flutter pub get
+      - name: Сборка iOS без подписи
+        script: |
+          # Собираем приложение без привязки к аккаунту Apple
+          flutter build ios --release --no-codesign
+          
+          # Упаковываем полученный .app в формат .ipa
+          mkdir -p build/ios/iphoneos/Payload
+          mv build/ios/iphoneos/Runner.app build/ios/iphoneos/Payload/
+          cd build/ios/iphoneos
+          # Называем файл, например, shopping_list.ipa
+          zip -r shopping_list.ipa Payload
+    artifacts:
+      - build/ios/iphoneos/*.ipa
