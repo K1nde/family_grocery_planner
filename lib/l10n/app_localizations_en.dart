@@ -377,6 +377,85 @@ class AppLocalizationsEn extends AppLocalizations {
   String get budgetAndExpenses => 'Budget & Expenses';
 
   @override
+  String get monthExpenses => 'Spent this month';
+
+  @override
+  String currentMonthExpenses(String month) {
+    return 'Expenses for $month';
+  }
+
+  @override
+  String get expenseDynamics => 'Expense Dynamics';
+
+  @override
+  String get last6Months => 'Last 6 months';
+
+  @override
+  String get purchaseCategories => 'Purchase Categories';
+
+  @override
+  String get categoriesSubtitle => 'For current month';
+
+  @override
+  String get purchaseHistory => 'Purchase History';
+
+  @override
+  String get allEntries => 'All entries';
+
+  @override
+  String get fullHistoryTitle => 'Purchase History';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get yesterday => 'Yesterday';
+
+  @override
+  String itemsCountShort(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '$count item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noPurchasesThisMonth => 'No purchases this month';
+
+  @override
+  String get noPurchaseHistory => 'Purchase history is empty';
+
+  @override
+  String get noPurchaseHistoryPrompt =>
+      'Purchased items will be recorded here with date and price.';
+
+  @override
+  String get categoryGroceries => 'Groceries';
+
+  @override
+  String get categoryBeverages => 'Beverages';
+
+  @override
+  String get categoryHousehold => 'Household';
+
+  @override
+  String get categoryOther => 'Other';
+
+  @override
+  String itemsPurchasedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '$count item',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get plannedSummary => 'Planned';
 
   @override
@@ -578,4 +657,56 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get inputModeManual => 'Manual';
+
+  @override
+  String get inputModeVoice => 'Voice';
+
+  @override
+  String get inputModeScan => 'Scanner';
+
+  @override
+  String get voiceInputTitle => 'Voice Input';
+
+  @override
+  String get voiceInputPrompt => 'Tap the microphone and speak your item';
+
+  @override
+  String get voiceInputExample =>
+      'e.g.: \'Milk 2 packs for \$3 at Walmart, 2% fat\'';
+
+  @override
+  String get voiceListening => 'Listening to you...';
+
+  @override
+  String get voiceTapToStop => 'Tap to stop recording';
+
+  @override
+  String get voiceParsedSuccess => 'Item parsed successfully!';
+
+  @override
+  String get voiceClear => 'Clear';
+
+  @override
+  String get scanBarcodePrompt => 'Point camera at product barcode';
+
+  @override
+  String get scanBarcodeSuccess => 'Product found in catalog!';
+
+  @override
+  String get scanManualPrompt => 'Or enter barcode manually:';
+
+  @override
+  String get scanManualAction => 'Find item';
+
+  @override
+  String get scanBarcodeNotFound => 'Barcode not found in catalog';
+
+  @override
+  String get scanBarcodeHint => 'Barcode (e.g. 4600123456789)';
+
+  @override
+  String get simulateScan => 'Sample barcode';
 }

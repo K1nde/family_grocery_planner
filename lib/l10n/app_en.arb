@@ -157,6 +157,47 @@
     }
   },
   "budgetAndExpenses": "Budget & Expenses",
+  "monthExpenses": "Spent this month",
+  "currentMonthExpenses": "Expenses for {month}",
+  "@currentMonthExpenses": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseDynamics": "Expense Dynamics",
+  "last6Months": "Last 6 months",
+  "purchaseCategories": "Purchase Categories",
+  "categoriesSubtitle": "For current month",
+  "purchaseHistory": "Purchase History",
+  "allEntries": "All entries",
+  "fullHistoryTitle": "Purchase History",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "itemsCountShort": "{count, plural, one{{count} item} other{{count} items}}",
+  "@itemsCountShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noPurchasesThisMonth": "No purchases this month",
+  "noPurchaseHistory": "Purchase history is empty",
+  "noPurchaseHistoryPrompt": "Purchased items will be recorded here with date and price.",
+  "categoryGroceries": "Groceries",
+  "categoryBeverages": "Beverages",
+  "categoryHousehold": "Household",
+  "categoryOther": "Other",
+  "itemsPurchasedCount": "{count, plural, one{{count} item} other{{count} items}}",
+  "@itemsPurchasedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "plannedSummary": "Planned",
   "purchasedSummary": "Purchased",
   "totalItems": "Total items",
@@ -241,5 +282,22 @@
         "type": "int"
       }
     }
-  }
+  },
+  "inputModeManual": "Manual",
+  "inputModeVoice": "Voice",
+  "inputModeScan": "Scanner",
+  "voiceInputTitle": "Voice Input",
+  "voiceInputPrompt": "Tap the microphone and speak your item",
+  "voiceInputExample": "e.g.: 'Milk 2 packs for $3 at Walmart, 2% fat'",
+  "voiceListening": "Listening to you...",
+  "voiceTapToStop": "Tap to stop recording",
+  "voiceParsedSuccess": "Item parsed successfully!",
+  "voiceClear": "Clear",
+  "scanBarcodePrompt": "Point camera at product barcode",
+  "scanBarcodeSuccess": "Product found in catalog!",
+  "scanManualPrompt": "Or enter barcode manually:",
+  "scanManualAction": "Find item",
+  "scanBarcodeNotFound": "Barcode not found in catalog",
+  "scanBarcodeHint": "Barcode (e.g. 4600123456789)",
+  "simulateScan": "Sample barcode"
 }

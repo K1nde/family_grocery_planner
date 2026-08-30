@@ -13,6 +13,7 @@ import '../../components/dialogs/clear_purchased_dialog.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/store_selector.dart';
+import '../../components/icons/rounded_bar_chart_icon.dart';
 import '../../components/states/empty_state.dart';
 import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
@@ -134,11 +135,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     final listId = ref.read(currentListIdProvider);
     if (listId == null) return;
 
-    final result = await Navigator.of(context).push<Map<String, Object?>>(
-      MaterialPageRoute(
-        builder: (_) => const ItemFormScreen(),
-      ),
-    );
+    final result = await ItemFormScreen.show(context);
 
     if (result == null) return;
 
@@ -180,11 +177,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   }
 
   Future<void> _editItem(ShoppingItem item) async {
-    final result = await Navigator.of(context).push<Map<String, Object?>>(
-      MaterialPageRoute(
-        builder: (_) => ItemFormScreen(item: item),
-      ),
-    );
+    final result = await ItemFormScreen.show(context, item: item);
 
     if (result == null) return;
 
@@ -250,243 +243,290 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   ) async {
     Set<StoreType> tempSelected = Set<StoreType>.from(_selectedStores);
 
-    final result = await showDialog<Set<StoreType>>(
+    final result = await showModalBottomSheet<Set<StoreType>>(
       context: context,
-      builder: (dialogCtx) {
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
         return StatefulBuilder(
-          builder: (ctx, setDialogState) {
+          builder: (ctx, setModalState) {
             final isAllSelected = tempSelected.length == StoreType.values.length;
 
-            return AlertDialog(
-              backgroundColor: AppColors.background,
-              surfaceTintColor: Colors.transparent,
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadius.largeBorder,
+            return Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.85,
               ),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-              titlePadding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-              actionsPadding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
-              title: Row(
+              decoration: const BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
+                  const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.all(6),
+                    width: 40,
+                    height: 4,
                     decoration: BoxDecoration(
-                      color: AppColors.primaryAccent.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const FunnelIcon(
-                      size: 16,
-                      strokeWidth: 1.6,
-                      color: AppColors.primaryShadow,
+                      color: AppColors.divider,
+                      borderRadius: BorderRadius.circular(999),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      context.l10n.filterByStore,
-                      style: AppTextStyles.titleMedium.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              content: SizedBox(
-                width: double.maxFinite,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Все магазины
-                    InkWell(
-                      borderRadius: AppRadius.mediumBorder,
-                      onTap: () {
-                        setDialogState(() {
-                          if (isAllSelected) {
-                            tempSelected.clear();
-                          } else {
-                            tempSelected = Set<StoreType>.from(StoreType.values);
-                          }
-                        });
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
-                        child: Row(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
                           children: [
-                            Expanded(
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryAccent.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const FunnelIcon(
+                                size: 16,
+                                strokeWidth: 1.6,
+                                color: AppColors.primaryShadow,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              context.l10n.filterByStore,
+                              style: AppTextStyles.titleMedium.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 20),
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1, color: AppColors.divider),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Все магазины
+                          InkWell(
+                            borderRadius: AppRadius.mediumBorder,
+                            onTap: () {
+                              setModalState(() {
+                                if (isAllSelected) {
+                                  tempSelected.clear();
+                                } else {
+                                  tempSelected = Set<StoreType>.from(StoreType.values);
+                                }
+                              });
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
                               child: Row(
                                 children: [
-                                  Text(
-                                    context.l10n.allStores,
-                                    style: AppTextStyles.bodyPrimary.copyWith(
-                                      fontWeight: FontWeight.w600,
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Text(
+                                          context.l10n.allStores,
+                                          style: AppTextStyles.bodyPrimary.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.divider.withValues(alpha: 0.5),
+                                            borderRadius: BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            '${allItems.length}',
+                                            style: AppTextStyles.labelSmall.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 11,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 1,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.divider.withValues(alpha: 0.5),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      '${allItems.length}',
-                                      style: AppTextStyles.labelSmall.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 11,
-                                        color: AppColors.textSecondary,
-                                      ),
+                                  Transform.scale(
+                                    scale: 0.85,
+                                    child: Switch.adaptive(
+                                      value: isAllSelected,
+                                      activeTrackColor: AppColors.primaryAccent,
+                                      activeThumbColor: Colors.white,
+                                      onChanged: (val) {
+                                        setModalState(() {
+                                          if (val) {
+                                            tempSelected =
+                                                Set<StoreType>.from(StoreType.values);
+                                          } else {
+                                            tempSelected.clear();
+                                          }
+                                        });
+                                      },
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            Transform.scale(
-                              scale: 0.85,
-                              child: Switch.adaptive(
-                                value: isAllSelected,
-                                activeTrackColor: AppColors.primaryAccent,
-                                activeThumbColor: Colors.white,
-                                onChanged: (val) {
-                                  setDialogState(() {
-                                    if (val) {
-                                      tempSelected =
-                                          Set<StoreType>.from(StoreType.values);
-                                    } else {
-                                      tempSelected.clear();
-                                    }
-                                  });
-                                },
+                          ),
+                          const Divider(color: AppColors.divider, height: 12),
+                          // Каждый отдельный магазин
+                          ...StoreType.values.map((store) {
+                            final isChecked = tempSelected.contains(store);
+                            final count = _countFor(allItems, store);
+
+                            return InkWell(
+                              borderRadius: AppRadius.mediumBorder,
+                              onTap: () {
+                                setModalState(() {
+                                  if (isChecked) {
+                                    tempSelected.remove(store);
+                                  } else {
+                                    tempSelected.add(store);
+                                  }
+                                });
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4,
+                                  horizontal: 8,
+                                ),
+                                child: Row(
+                                  children: [
+                                    StoreBadge(store: store),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.divider.withValues(alpha: 0.5),
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        '$count',
+                                        style: AppTextStyles.labelSmall.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Transform.scale(
+                                      scale: 0.85,
+                                      child: Switch.adaptive(
+                                        value: isChecked,
+                                        activeTrackColor: AppColors.primaryAccent,
+                                        activeThumbColor: Colors.white,
+                                        onChanged: (val) {
+                                          setModalState(() {
+                                            if (val) {
+                                              tempSelected.add(store);
+                                            } else {
+                                              tempSelected.remove(store);
+                                            }
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
+                            );
+                          }),
+                        ],
                       ),
                     ),
-                    const Divider(color: AppColors.divider, height: 8),
-                    // Каждый отдельный магазин
-                    ...StoreType.values.map((store) {
-                      final isChecked = tempSelected.contains(store);
-                      final count = _countFor(allItems, store);
-
-                      return InkWell(
-                        borderRadius: AppRadius.mediumBorder,
-                        onTap: () {
-                          setDialogState(() {
-                            if (isChecked) {
-                              tempSelected.remove(store);
-                            } else {
-                              tempSelected.add(store);
-                            }
-                          });
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 1,
-                            horizontal: 4,
-                          ),
-                          child: Row(
-                            children: [
-                              StoreBadge(store: store),
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 1,
-                                ),
+                  ),
+                  const Divider(height: 1, color: AppColors.divider),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SpringyButton(
+                              onTap: () {
+                                setModalState(() {
+                                  tempSelected = Set<StoreType>.from(StoreType.values);
+                                });
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: AppColors.divider.withValues(alpha: 0.5),
-                                  borderRadius: BorderRadius.circular(999),
+                                  color: AppColors.segmentBackground,
+                                  borderRadius: AppRadius.mediumBorder,
+                                  border: Border.all(color: AppColors.divider),
                                 ),
                                 child: Text(
-                                  '$count',
-                                  style: AppTextStyles.labelSmall.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 11,
+                                  context.l10n.resetFilter,
+                                  style: AppTextStyles.bodyPrimary.copyWith(
                                     color: AppColors.textSecondary,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
                                   ),
                                 ),
                               ),
-                              const Spacer(),
-                              Transform.scale(
-                                scale: 0.85,
-                                child: Switch.adaptive(
-                                  value: isChecked,
-                                  activeTrackColor: AppColors.primaryAccent,
-                                  activeThumbColor: Colors.white,
-                                  onChanged: (val) {
-                                    setDialogState(() {
-                                      if (val) {
-                                        tempSelected.add(store);
-                                      } else {
-                                        tempSelected.remove(store);
-                                      }
-                                    });
-                                  },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: SpringyButton(
+                              onTap: () {
+                                final finalSelection = tempSelected.isEmpty
+                                    ? Set<StoreType>.from(StoreType.values)
+                                    : tempSelected;
+                                Navigator.of(sheetCtx).pop(finalSelection);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryAccent,
+                                  borderRadius: AppRadius.mediumBorder,
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: AppColors.primaryShadow,
+                                      offset: Offset(0, 3),
+                                      blurRadius: 0,
+                                    ),
+                                  ],
+                                ),
+                                child: Text(
+                                  context.l10n.applyFilter,
+                                  style: AppTextStyles.bodyPrimary.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                  ),
                                 ),
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      );
-                    }),
-                  ],
-                ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              actions: [
-                SpringyButton(
-                  onTap: () {
-                    setDialogState(() {
-                      tempSelected = Set<StoreType>.from(StoreType.values);
-                    });
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    child: Text(
-                      context.l10n.resetFilter,
-                      style: AppTextStyles.bodyPrimary.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ),
-                SpringyButton(
-                  onTap: () {
-                    final finalSelection = tempSelected.isEmpty
-                        ? Set<StoreType>.from(StoreType.values)
-                        : tempSelected;
-                    Navigator.of(dialogCtx).pop(finalSelection);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryAccent,
-                      borderRadius: AppRadius.mediumBorder,
-                      boxShadow: const [
-                        BoxShadow(
-                          color: AppColors.primaryShadow,
-                          offset: Offset(0, 4),
-                          blurRadius: 0,
-                        ),
-                      ],
-                    ),
-                    child: Text(
-                      context.l10n.applyFilter,
-                      style: AppTextStyles.bodyPrimary.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             );
           },
         );
@@ -556,8 +596,12 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
               _buildNavBarItem(
                 index: 1,
                 label: context.l10n.tabStats,
-                icon: Icons.bar_chart_outlined,
-                activeIcon: Icons.bar_chart_rounded,
+                customIconBuilder: (context, color, isSelected) =>
+                    RoundedBarChartIcon(
+                  color: color,
+                  filled: isSelected,
+                  size: 24,
+                ),
               ),
               _buildNavBarItem(
                 index: 2,
@@ -575,12 +619,22 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   Widget _buildNavBarItem({
     required int index,
     required String label,
-    required IconData icon,
-    required IconData activeIcon,
+    IconData? icon,
+    IconData? activeIcon,
+    Widget Function(BuildContext context, Color color, bool isSelected)?
+        customIconBuilder,
     int badgeCount = 0,
   }) {
     final isSelected = _currentTabIndex == index;
     final color = isSelected ? AppColors.primaryShadow : AppColors.textTertiary;
+
+    final iconWidget = customIconBuilder != null
+        ? customIconBuilder(context, color, isSelected)
+        : Icon(
+            isSelected ? activeIcon : icon,
+            size: 24,
+            color: color,
+          );
 
     return Expanded(
       child: SpringyButton(
@@ -607,11 +661,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   scale: isSelected ? 1.08 : 1.0,
                   duration: const Duration(milliseconds: 200),
                   curve: Curves.easeOutBack,
-                  child: Icon(
-                    isSelected ? activeIcon : icon,
-                    size: 24,
-                    color: color,
-                  ),
+                  child: iconWidget,
                 ),
               ),
               const SizedBox(height: 4),
@@ -666,9 +716,6 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   }
 
   Widget _buildShoppingListContent(List<ShoppingItem> items) {
-    final family = ref.watch(currentFamilyProvider).value;
-    final familyName = family?.name ?? context.l10n.myFamily;
-
     final visibleItems = _getVisibleItems(items);
     final pendingItems = visibleItems.where((item) => !item.isDone).toList();
     final purchasedItems = visibleItems.where((item) => item.isDone).toList();
@@ -696,91 +743,55 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   scrolledUnderElevation: 0,
                   floating: true,
                   snap: true,
+                  actions: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 14),
+                      child: SpringyButton(
+                        scaleDown: 0.88,
+                        onTap: () => _showFilterDialog(context, items),
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: _isFiltered
+                                ? AppColors.primaryAccent.withValues(alpha: 0.12)
+                                : AppColors.background,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: _isFiltered
+                                  ? AppColors.primaryShadow
+                                  : AppColors.divider,
+                              width: 1.0,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: _isFiltered
+                                    ? AppColors.primaryShadow
+                                    : AppColors.divider,
+                                offset: const Offset(0, 2),
+                                blurRadius: 0,
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: FunnelIcon(
+                              size: 18,
+                              strokeWidth: 1.6,
+                              color: _isFiltered
+                                  ? AppColors.primaryShadow
+                                  : AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   bottom: const PreferredSize(
                     preferredSize: Size.fromHeight(1.0),
                     child: Divider(
                       height: 1.0,
                       thickness: 1.0,
                       color: AppColors.divider,
-                    ),
-                  ),
-                ),
-
-                // Название семьи и квадратная кнопка фильтра под шапкой
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.screenPadding,
-                      12,
-                      AppSpacing.screenPadding,
-                      8,
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.family_restroom_outlined,
-                          size: 22,
-                          color: AppColors.primaryShadow,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                context.l10n.yourFamily,
-                                style: AppTextStyles.labelSmall,
-                              ),
-                              Text(
-                                familyName,
-                                style: AppTextStyles.titleMedium.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Квадратная кнопка фильтра с закругленными углами и анимацией
-                        SpringyButton(
-                          scaleDown: 0.88,
-                          onTap: () => _showFilterDialog(context, items),
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: _isFiltered
-                                  ? AppColors.primaryAccent.withValues(alpha: 0.12)
-                                  : AppColors.background,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: _isFiltered
-                                    ? AppColors.primaryShadow
-                                    : AppColors.divider,
-                                width: 1.0,
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: AppColors.divider,
-                                  offset: Offset(0, 2),
-                                  blurRadius: 0,
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: FunnelIcon(
-                                size: 19,
-                                strokeWidth: 1.6,
-                                color: _isFiltered
-                                    ? AppColors.primaryShadow
-                                    : AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                 ),

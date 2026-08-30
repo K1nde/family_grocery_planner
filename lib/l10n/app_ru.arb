@@ -157,6 +157,47 @@
     }
   },
   "budgetAndExpenses": "Бюджет и расходы",
+  "monthExpenses": "Траты в этом месяце",
+  "currentMonthExpenses": "Траты за {month}",
+  "@currentMonthExpenses": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "expenseDynamics": "Динамика расходов",
+  "last6Months": "За последние 6 месяцев",
+  "purchaseCategories": "Категории покупок",
+  "categoriesSubtitle": "За текущий месяц",
+  "purchaseHistory": "История покупок",
+  "allEntries": "Все записи",
+  "fullHistoryTitle": "История покупок",
+  "today": "Сегодня",
+  "yesterday": "Вчера",
+  "itemsCountShort": "{count, plural, one{{count} товар} few{{count} товара} other{{count} товаров}}",
+  "@itemsCountShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noPurchasesThisMonth": "Нет покупок в этом месяце",
+  "noPurchaseHistory": "История покупок пуста",
+  "noPurchaseHistoryPrompt": "Купленные товары будут сохраняться здесь с датой и суммой.",
+  "categoryGroceries": "Продукты",
+  "categoryBeverages": "Напитки",
+  "categoryHousehold": "Бытовая химия",
+  "categoryOther": "Другое",
+  "itemsPurchasedCount": "{count, plural, one{{count} покупка} few{{count} покупки} other{{count} покупок}}",
+  "@itemsPurchasedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "plannedSummary": "Запланировано",
   "purchasedSummary": "Куплено",
   "totalItems": "Всего товаров",
@@ -241,5 +282,22 @@
         "type": "int"
       }
     }
-  }
+  },
+  "inputModeManual": "Ручной",
+  "inputModeVoice": "Голосом",
+  "inputModeScan": "Сканер",
+  "voiceInputTitle": "Голосовой ввод",
+  "voiceInputPrompt": "Нажмите на микрофон и произнесите товар",
+  "voiceInputExample": "Например: «Молоко 2 шт по 85 рублей в Волмарт, взять 3.2%»",
+  "voiceListening": "Слушаю вас...",
+  "voiceTapToStop": "Нажмите, чтобы остановить запись",
+  "voiceParsedSuccess": "Товар успешно распознан!",
+  "voiceClear": "Сбросить",
+  "scanBarcodePrompt": "Наведите камеру на штрихкод товара",
+  "scanBarcodeSuccess": "Товар найден в каталоге!",
+  "scanManualPrompt": "Или введите штрихкод вручную:",
+  "scanManualAction": "Найти товар",
+  "scanBarcodeNotFound": "Штрихкод не найден в каталоге",
+  "scanBarcodeHint": "Штрихкод (например, 4600123456789)",
+  "simulateScan": "Тестовый штрихкод"
 }

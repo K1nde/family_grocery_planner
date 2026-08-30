@@ -66,5 +66,11 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Камера используется для сканирования штрихкодов товаров.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Микрофон используется для голосового ввода товаров.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Распознавание речи используется для голосового добавления товаров в список.</string>
 </dict>
 </plist>

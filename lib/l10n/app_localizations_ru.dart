@@ -377,6 +377,87 @@ class AppLocalizationsRu extends AppLocalizations {
   String get budgetAndExpenses => 'Бюджет и расходы';
 
   @override
+  String get monthExpenses => 'Траты в этом месяце';
+
+  @override
+  String currentMonthExpenses(String month) {
+    return 'Траты за $month';
+  }
+
+  @override
+  String get expenseDynamics => 'Динамика расходов';
+
+  @override
+  String get last6Months => 'За последние 6 месяцев';
+
+  @override
+  String get purchaseCategories => 'Категории покупок';
+
+  @override
+  String get categoriesSubtitle => 'За текущий месяц';
+
+  @override
+  String get purchaseHistory => 'История покупок';
+
+  @override
+  String get allEntries => 'Все записи';
+
+  @override
+  String get fullHistoryTitle => 'История покупок';
+
+  @override
+  String get today => 'Сегодня';
+
+  @override
+  String get yesterday => 'Вчера';
+
+  @override
+  String itemsCountShort(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count товаров',
+      few: '$count товара',
+      one: '$count товар',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noPurchasesThisMonth => 'Нет покупок в этом месяце';
+
+  @override
+  String get noPurchaseHistory => 'История покупок пуста';
+
+  @override
+  String get noPurchaseHistoryPrompt =>
+      'Купленные товары будут сохраняться здесь с датой и суммой.';
+
+  @override
+  String get categoryGroceries => 'Продукты';
+
+  @override
+  String get categoryBeverages => 'Напитки';
+
+  @override
+  String get categoryHousehold => 'Бытовая химия';
+
+  @override
+  String get categoryOther => 'Другое';
+
+  @override
+  String itemsPurchasedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count покупок',
+      few: '$count покупки',
+      one: '$count покупка',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get plannedSummary => 'Запланировано';
 
   @override
@@ -580,4 +661,56 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get inputModeManual => 'Ручной';
+
+  @override
+  String get inputModeVoice => 'Голосом';
+
+  @override
+  String get inputModeScan => 'Сканер';
+
+  @override
+  String get voiceInputTitle => 'Голосовой ввод';
+
+  @override
+  String get voiceInputPrompt => 'Нажмите на микрофон и произнесите товар';
+
+  @override
+  String get voiceInputExample =>
+      'Например: «Молоко 2 шт по 85 рублей в Волмарт, взять 3.2%»';
+
+  @override
+  String get voiceListening => 'Слушаю вас...';
+
+  @override
+  String get voiceTapToStop => 'Нажмите, чтобы остановить запись';
+
+  @override
+  String get voiceParsedSuccess => 'Товар успешно распознан!';
+
+  @override
+  String get voiceClear => 'Сбросить';
+
+  @override
+  String get scanBarcodePrompt => 'Наведите камеру на штрихкод товара';
+
+  @override
+  String get scanBarcodeSuccess => 'Товар найден в каталоге!';
+
+  @override
+  String get scanManualPrompt => 'Или введите штрихкод вручную:';
+
+  @override
+  String get scanManualAction => 'Найти товар';
+
+  @override
+  String get scanBarcodeNotFound => 'Штрихкод не найден в каталоге';
+
+  @override
+  String get scanBarcodeHint => 'Штрихкод (например, 4600123456789)';
+
+  @override
+  String get simulateScan => 'Тестовый штрихкод';
 }

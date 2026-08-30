@@ -788,6 +788,126 @@ abstract class AppLocalizations {
   /// **'Budget & Expenses'**
   String get budgetAndExpenses;
 
+  /// No description provided for @monthExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent this month'**
+  String get monthExpenses;
+
+  /// No description provided for @currentMonthExpenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses for {month}'**
+  String currentMonthExpenses(String month);
+
+  /// No description provided for @expenseDynamics.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense Dynamics'**
+  String get expenseDynamics;
+
+  /// No description provided for @last6Months.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 6 months'**
+  String get last6Months;
+
+  /// No description provided for @purchaseCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase Categories'**
+  String get purchaseCategories;
+
+  /// No description provided for @categoriesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'For current month'**
+  String get categoriesSubtitle;
+
+  /// No description provided for @purchaseHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase History'**
+  String get purchaseHistory;
+
+  /// No description provided for @allEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'All entries'**
+  String get allEntries;
+
+  /// No description provided for @fullHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase History'**
+  String get fullHistoryTitle;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @yesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get yesterday;
+
+  /// No description provided for @itemsCountShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} item} other{{count} items}}'**
+  String itemsCountShort(int count);
+
+  /// No description provided for @noPurchasesThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'No purchases this month'**
+  String get noPurchasesThisMonth;
+
+  /// No description provided for @noPurchaseHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase history is empty'**
+  String get noPurchaseHistory;
+
+  /// No description provided for @noPurchaseHistoryPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchased items will be recorded here with date and price.'**
+  String get noPurchaseHistoryPrompt;
+
+  /// No description provided for @categoryGroceries.
+  ///
+  /// In en, this message translates to:
+  /// **'Groceries'**
+  String get categoryGroceries;
+
+  /// No description provided for @categoryBeverages.
+  ///
+  /// In en, this message translates to:
+  /// **'Beverages'**
+  String get categoryBeverages;
+
+  /// No description provided for @categoryHousehold.
+  ///
+  /// In en, this message translates to:
+  /// **'Household'**
+  String get categoryHousehold;
+
+  /// No description provided for @categoryOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get categoryOther;
+
+  /// No description provided for @itemsPurchasedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} item} other{{count} items}}'**
+  String itemsPurchasedCount(int count);
+
   /// No description provided for @plannedSummary.
   ///
   /// In en, this message translates to:
@@ -1147,6 +1267,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{1 purchased item will be removed from the list.} other{{count} purchased items will be removed from the list.}}'**
   String clearPurchasedDialogMessage(int count);
+
+  /// No description provided for @inputModeManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get inputModeManual;
+
+  /// No description provided for @inputModeVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get inputModeVoice;
+
+  /// No description provided for @inputModeScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanner'**
+  String get inputModeScan;
+
+  /// No description provided for @voiceInputTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Input'**
+  String get voiceInputTitle;
+
+  /// No description provided for @voiceInputPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the microphone and speak your item'**
+  String get voiceInputPrompt;
+
+  /// No description provided for @voiceInputExample.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g.: \'Milk 2 packs for \$3 at Walmart, 2% fat\''**
+  String get voiceInputExample;
+
+  /// No description provided for @voiceListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening to you...'**
+  String get voiceListening;
+
+  /// No description provided for @voiceTapToStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to stop recording'**
+  String get voiceTapToStop;
+
+  /// No description provided for @voiceParsedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Item parsed successfully!'**
+  String get voiceParsedSuccess;
+
+  /// No description provided for @voiceClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get voiceClear;
+
+  /// No description provided for @scanBarcodePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Point camera at product barcode'**
+  String get scanBarcodePrompt;
+
+  /// No description provided for @scanBarcodeSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Product found in catalog!'**
+  String get scanBarcodeSuccess;
+
+  /// No description provided for @scanManualPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Or enter barcode manually:'**
+  String get scanManualPrompt;
+
+  /// No description provided for @scanManualAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Find item'**
+  String get scanManualAction;
+
+  /// No description provided for @scanBarcodeNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Barcode not found in catalog'**
+  String get scanBarcodeNotFound;
+
+  /// No description provided for @scanBarcodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Barcode (e.g. 4600123456789)'**
+  String get scanBarcodeHint;
+
+  /// No description provided for @simulateScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample barcode'**
+  String get simulateScan;
 }
 
 class _AppLocalizationsDelegate

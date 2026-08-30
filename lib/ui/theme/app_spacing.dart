@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 abstract class AppSpacing {
   AppSpacing._();
 
@@ -9,4 +11,12 @@ abstract class AppSpacing {
   static const double xxl = 32;
 
   static const double screenPadding = 16;
+
+  /// Проверяет, является ли экран компактным (ширина <= 360dp, например Asus X008D 720p)
+  static bool isCompact(BuildContext context) =>
+      MediaQuery.sizeOf(context).width <= 360;
+
+  /// Возвращает адаптивный отступ экрана (12dp на компактных экранах, 16dp на стандартных)
+  static double getScreenPadding(BuildContext context) =>
+      isCompact(context) ? 12.0 : 16.0;
 }
