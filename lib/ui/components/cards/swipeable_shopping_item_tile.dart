@@ -201,6 +201,7 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
             child: ShoppingItemTile(
               name: item.name,
               store: _storeKeyToType(item.storeKey),
+              storeName: item.storeKey,
               quantity: item.quantity,
               estimatedPrice: item.estimatedPrice,
               note: item.note,

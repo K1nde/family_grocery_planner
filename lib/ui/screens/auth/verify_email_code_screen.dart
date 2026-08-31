@@ -98,7 +98,7 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
     }
 
     final controller = ref.read(authControllerProvider.notifier);
-    final error = controller.errorMessage;
+    final error = controller.getLocalizedErrorMessage(context.l10n);
     if (error != null) {
       setState(() => _inlineError = error);
     }
@@ -120,7 +120,9 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
       showAppSnackBar(context, context.l10n.codeSentSuccess);
       _startCountdown();
     } else {
-      final error = ref.read(authControllerProvider.notifier).errorMessage;
+      final error = ref
+          .read(authControllerProvider.notifier)
+          .getLocalizedErrorMessage(context.l10n);
       if (error != null) {
         setState(() => _inlineError = error);
       }

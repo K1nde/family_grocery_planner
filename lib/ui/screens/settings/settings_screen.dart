@@ -12,15 +12,18 @@ import '../../../core/localization/locale_provider.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
+import '../../../features/stores/providers/stores_provider.dart';
 import '../../../models/family.dart';
 import '../../components/app_top_bar.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
+import '../../components/fields/store_selector.dart';
 import '../../components/states/loading_state.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import 'custom_stores_sheet.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key, this.isTab = true});
@@ -330,8 +333,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           children: [
                             _buildNotificationOptionTile(
                               icon: Icons.add_shopping_cart_rounded,
-                              title: 'Добавление товара',
-                              subtitle: 'Оповещения о новых товарах в списке',
+                              title: context.l10n.notifyItemAdded,
+                              subtitle: context.l10n.notifyItemAddedSubtitle,
                               value: _notifyItemAdded,
                               onChanged: (val) {
                                 setSheetState(() {
@@ -348,8 +351,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 height: 1, color: AppColors.divider),
                             _buildNotificationOptionTile(
                               icon: Icons.remove_shopping_cart_rounded,
-                              title: 'Удаление товаров',
-                              subtitle: 'Когда товары удаляются из списка',
+                              title: context.l10n.notifyItemDeleted,
+                              subtitle: context.l10n.notifyItemDeletedSubtitle,
                               value: _notifyItemDeleted,
                               onChanged: (val) {
                                 setSheetState(() {
@@ -366,8 +369,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 height: 1, color: AppColors.divider),
                             _buildNotificationOptionTile(
                               icon: Icons.edit_note_rounded,
-                              title: 'Редактирование товара',
-                              subtitle: 'Изменения названия, цены или заметок',
+                              title: context.l10n.notifyItemEdited,
+                              subtitle: context.l10n.notifyItemEditedSubtitle,
                               value: _notifyItemEdited,
                               onChanged: (val) {
                                 setSheetState(() {
@@ -384,8 +387,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 height: 1, color: AppColors.divider),
                             _buildNotificationOptionTile(
                               icon: Icons.swap_horiz_rounded,
-                              title: 'Изменение статуса товара',
-                              subtitle: 'Отметки «Куплено» и «Нужно купить»',
+                              title: context.l10n.notifyItemStatusChanged,
+                              subtitle: context.l10n.notifyItemStatusChangedSubtitle,
                               value: _notifyItemStatusChanged,
                               onChanged: (val) {
                                 setSheetState(() {
@@ -402,8 +405,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 height: 1, color: AppColors.divider),
                             _buildNotificationOptionTile(
                               icon: Icons.group_add_outlined,
-                              title: 'Добавление пользователя в семью',
-                              subtitle: 'Когда новый участник присоединяется',
+                              title: context.l10n.notifyUserJoinedFamily,
+                              subtitle: context.l10n.notifyUserJoinedFamilySubtitle,
                               value: _notifyUserJoinedFamily,
                               onChanged: (val) {
                                 setSheetState(() {
@@ -1415,6 +1418,72 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                             ? context.l10n.russian
                                             : context.l10n.english),
                                     style: AppTextStyles.bodySecondary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right,
+                                color: AppColors.textTertiary),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const Divider(
+                      height: 1, thickness: 1, color: AppColors.divider),
+
+                  // 4. Настройка магазинов (открывает шторку CustomStoresSettingsSheet)
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => CustomStoresSettingsSheet.show(context),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryAccent
+                                    .withValues(alpha: 0.12),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.storefront_outlined,
+                                color: AppColors.primaryShadow,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    context.l10n.storesSettings,
+                                    style: AppTextStyles.titleMedium.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Consumer(
+                                    builder: (context, ref, _) {
+                                      final stores = ref.watch(allStoresProvider);
+                                      final storeNames = stores
+                                          .map((s) => s.storeType != null
+                                              ? s.storeType!.localizedLabel(context)
+                                              : s.name)
+                                          .take(4)
+                                          .join(', ');
+                                      return Text(
+                                        stores.length > 4 ? '$storeNames...' : storeNames,
+                                        style: AppTextStyles.bodySecondary,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      );
+                                    },
                                   ),
                                 ],
                               ),

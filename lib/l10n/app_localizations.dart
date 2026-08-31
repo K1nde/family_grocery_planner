@@ -683,7 +683,7 @@ abstract class AppLocalizations {
   /// No description provided for @chooseFromGallery.
   ///
   /// In en, this message translates to:
-  /// **'Choose from gallery'**
+  /// **'Choose from Gallery'**
   String get chooseFromGallery;
 
   /// No description provided for @orChooseAvatar.
@@ -1369,6 +1369,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sample barcode'**
   String get simulateScan;
+
+  /// No description provided for @storesSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Stores'**
+  String get storesSettings;
+
+  /// No description provided for @storesSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage your store list'**
+  String get storesSettingsSubtitle;
+
+  /// No description provided for @standardStores.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Stores'**
+  String get standardStores;
+
+  /// No description provided for @customStores.
+  ///
+  /// In en, this message translates to:
+  /// **'My Stores'**
+  String get customStores;
+
+  /// No description provided for @addCustomStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Add store'**
+  String get addCustomStore;
+
+  /// No description provided for @editCustomStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit store'**
+  String get editCustomStore;
+
+  /// No description provided for @deleteCustomStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete store'**
+  String get deleteCustomStore;
+
+  /// No description provided for @storeNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Store name'**
+  String get storeNameLabel;
+
+  /// No description provided for @storeNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Costco, Target, Trader Joe\'s'**
+  String get storeNameHint;
+
+  /// No description provided for @storeAlreadyExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This store is already in the list'**
+  String get storeAlreadyExists;
+
+  /// No description provided for @deleteStoreConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete \'{name}\'?'**
+  String deleteStoreConfirm(String name);
+
+  /// No description provided for @noCustomStoresYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No custom stores added yet'**
+  String get noCustomStoresYet;
+
+  /// No description provided for @addCustomStorePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Add stores you frequently visit to select them in item cards.'**
+  String get addCustomStorePrompt;
+
+  /// No description provided for @storeNameEmptyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter store name'**
+  String get storeNameEmptyError;
+
+  /// No description provided for @storeIconLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon or Logo'**
+  String get storeIconLabel;
+
+  /// No description provided for @chooseBuiltinIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Icon'**
+  String get chooseBuiltinIcon;
+
+  /// No description provided for @removeStorePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove photo'**
+  String get removeStorePhoto;
+
+  /// No description provided for @storePhotoAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo selected'**
+  String get storePhotoAdded;
+
+  /// No description provided for @notifyItemAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Item added'**
+  String get notifyItemAdded;
+
+  /// No description provided for @notifyItemAddedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts when new items are added to the list'**
+  String get notifyItemAddedSubtitle;
+
+  /// No description provided for @notifyItemDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Items removed'**
+  String get notifyItemDeleted;
+
+  /// No description provided for @notifyItemDeletedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When items are removed from the list'**
+  String get notifyItemDeletedSubtitle;
+
+  /// No description provided for @notifyItemEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Item edited'**
+  String get notifyItemEdited;
+
+  /// No description provided for @notifyItemEditedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes to item name, price or notes'**
+  String get notifyItemEditedSubtitle;
+
+  /// No description provided for @notifyItemStatusChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Item status changed'**
+  String get notifyItemStatusChanged;
+
+  /// No description provided for @notifyItemStatusChangedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as «Purchased» or «To Buy»'**
+  String get notifyItemStatusChangedSubtitle;
+
+  /// No description provided for @notifyUserJoinedFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'Member joined family'**
+  String get notifyUserJoinedFamily;
+
+  /// No description provided for @notifyUserJoinedFamilySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When a new member joins the family'**
+  String get notifyUserJoinedFamilySubtitle;
+
+  /// No description provided for @walmartDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Major retail chain'**
+  String get walmartDescription;
+
+  /// No description provided for @krogerDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'US supermarket chain'**
+  String get krogerDescription;
+
+  /// No description provided for @otherStoreDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Market or any other store'**
+  String get otherStoreDescription;
+
+  /// No description provided for @customStoreDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom store'**
+  String get customStoreDescription;
+
+  /// No description provided for @defaultStoreBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get defaultStoreBadge;
+
+  /// No description provided for @storeDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Store «{name}» deleted'**
+  String storeDeleted(String name);
+
+  /// No description provided for @storeUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Store «{name}» updated'**
+  String storeUpdated(String name);
+
+  /// No description provided for @storeAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Store «{name}» added'**
+  String storeAdded(String name);
+
+  /// No description provided for @itemsAddedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count, plural, one{{count} item} other{{count} items}}'**
+  String itemsAddedCount(int count);
+
+  /// No description provided for @itemPhotoModalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Item photo'**
+  String get itemPhotoModalTitle;
+
+  /// No description provided for @takePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get takePhoto;
+
+  /// No description provided for @removePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove photo'**
+  String get removePhoto;
+
+  /// No description provided for @defaultItemNameBarcode.
+  ///
+  /// In en, this message translates to:
+  /// **'Item #{code}'**
+  String defaultItemNameBarcode(String code);
+
+  /// No description provided for @confirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get confirmButton;
+
+  /// No description provided for @invalidEmailError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address'**
+  String get invalidEmailError;
+
+  /// No description provided for @emailAlreadyInUseError.
+  ///
+  /// In en, this message translates to:
+  /// **'This email is already registered'**
+  String get emailAlreadyInUseError;
+
+  /// No description provided for @weakPasswordError.
+  ///
+  /// In en, this message translates to:
+  /// **'Password must be at least 6 characters'**
+  String get weakPasswordError;
+
+  /// No description provided for @wrongPasswordError.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect email or password'**
+  String get wrongPasswordError;
+
+  /// No description provided for @userNotFoundError.
+  ///
+  /// In en, this message translates to:
+  /// **'No account found with this email'**
+  String get userNotFoundError;
+
+  /// No description provided for @authFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication failed. Please try again.'**
+  String get authFailed;
 }
 
 class _AppLocalizationsDelegate

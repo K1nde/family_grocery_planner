@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -10,6 +11,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/items/services/barcode_catalog_service.dart';
 import '../../../features/items/services/voice_item_parser.dart';
+import '../../../features/stores/providers/stores_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/chips/app_segmented_control.dart';
@@ -38,27 +40,21 @@ class DecimalTextInputFormatter extends TextInputFormatter {
       return newValue.copyWith(text: '');
     }
 
-    if (newText == '.') {
-      return const TextEditingValue(
-        text: '0.',
-        selection: TextSelection.collapsed(offset: 2),
-      );
+    if (newText.contains('.')) {
+      final parts = newText.split('.');
+      if (parts.length > 2) {
+        return oldValue;
+      }
+      if (parts[1].length > decimalRange) {
+        return oldValue;
+      }
     }
 
-    final regExp = RegExp('^\\d{0,6}(\\.\\d{0,$decimalRange})?\$');
-
-    if (regExp.hasMatch(newText)) {
-      return TextEditingValue(
-        text: newText,
-        selection: TextSelection.collapsed(
-          offset: newValue.selection.baseOffset > newText.length
-              ? newText.length
-              : newValue.selection.baseOffset,
-        ),
-      );
+    if (double.tryParse(newText) == null) {
+      return oldValue;
     }
 
-    return oldValue;
+    return newValue.copyWith(text: newText);
   }
 }
 
@@ -74,7 +70,7 @@ enum ItemInputMode {
 /// 1. Ручной (Manual) — стандартный ввод полей в стиле форм авторизации.
 /// 2. Голосом (Voice) — диктовка через микрофон и интеллектуальный парсинг.
 /// 3. Сканер (Scan) — сканирование штрихкода через камеру устройства.
-class ItemFormScreen extends StatefulWidget {
+class ItemFormScreen extends ConsumerStatefulWidget {
   const ItemFormScreen({super.key, this.item});
 
   /// Существующий товар для редактирования (null для создания нового).
@@ -95,10 +91,10 @@ class ItemFormScreen extends StatefulWidget {
   }
 
   @override
-  State<ItemFormScreen> createState() => _ItemFormScreenState();
+  ConsumerState<ItemFormScreen> createState() => _ItemFormScreenState();
 }
 
-class _ItemFormScreenState extends State<ItemFormScreen>
+class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
     with TickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
@@ -109,6 +105,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
   late final TextEditingController _barcodeController;
 
   late StoreType _selectedStore;
+  late String _selectedStoreName;
   String? _selectedImageUrl;
   ItemInputMode _currentMode = ItemInputMode.manual;
 
@@ -128,6 +125,11 @@ class _ItemFormScreenState extends State<ItemFormScreen>
   BarcodeProductInfo? _lastScannedProduct;
   String? _scanErrorMessage;
   bool _isScanningLookup = false;
+  Timer? _nameDebounceTimer;
+  bool _userCustomPhoto = false;
+  bool _userClearedPhoto = false;
+  bool _isAutoFetchedImage = false;
+  String? _autoFetchedForName;
 
   bool get _isEditing => widget.item != null;
 
@@ -138,9 +140,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
     final item = widget.item;
 
     _nameController = TextEditingController(text: item?.name ?? '');
-    _nameController.addListener(() {
-      if (mounted) setState(() {});
-    });
+    _nameController.addListener(_onNameChanged);
     _quantityController = TextEditingController(
       text: (item?.quantity ?? 1).toString(),
     );
@@ -153,8 +153,13 @@ class _ItemFormScreenState extends State<ItemFormScreen>
     _voiceTextController = TextEditingController();
     _barcodeController = TextEditingController();
 
-    _selectedStore = _storeKeyToType(item?.storeKey ?? 'walmart');
+    final initialKey = item?.storeKey ?? 'walmart';
+    _selectedStore = _storeKeyToType(initialKey);
+    _selectedStoreName = item?.storeKey ?? 'Walmart';
     _selectedImageUrl = item?.imageUrl;
+    if (_selectedImageUrl != null && _selectedImageUrl!.isNotEmpty) {
+      _userCustomPhoto = true;
+    }
 
     _scannerAnimController = AnimationController(
       vsync: this,
@@ -167,6 +172,80 @@ class _ItemFormScreenState extends State<ItemFormScreen>
         curve: Curves.easeInOut,
       ),
     );
+  }
+
+  void _onNameChanged() {
+    if (mounted) setState(() {});
+    if (_userCustomPhoto || _userClearedPhoto) return;
+
+    _nameDebounceTimer?.cancel();
+    final name = _nameController.text.trim();
+
+    // Если поле названия стёрто или стало короче 2 символов
+    if (name.length < 2) {
+      if (_isAutoFetchedImage) {
+        setState(() {
+          _selectedImageUrl = null;
+          _isAutoFetchedImage = false;
+          _autoFetchedForName = null;
+        });
+      }
+      return;
+    }
+
+    // Если название изменилось (например, стёрли и ввели новое) — запускаем поиск под новое название
+    final isDifferentName = _autoFetchedForName == null ||
+        _autoFetchedForName!.toLowerCase() != name.toLowerCase();
+
+    if (isDifferentName ||
+        _selectedImageUrl == null ||
+        _selectedImageUrl!.isEmpty) {
+      _nameDebounceTimer = Timer(const Duration(milliseconds: 400), () {
+        _lookupProductImageByName(name);
+      });
+    }
+  }
+
+  Future<void> _lookupProductImageByName(String name) async {
+    if (!mounted) return;
+    if (_userCustomPhoto || _userClearedPhoto) return;
+
+    final trimmedName = name.trim();
+    if (trimmedName.length < 2) return;
+
+    // Игнорируем плейсхолдеры и числовые штрихкоды, чтобы они не затирали картинку случайным товаром
+    final lower = trimmedName.toLowerCase();
+    if (lower.startsWith('kroger product #') ||
+        lower.startsWith('товар #') ||
+        lower.startsWith('product #') ||
+        RegExp(r'^\d+$').hasMatch(trimmedName)) {
+      return;
+    }
+
+    final info = await _barcodeService.searchByName(
+      trimmedName,
+      preferredStore: _selectedStore,
+    );
+    if (!mounted) return;
+    if (_userCustomPhoto || _userClearedPhoto) return;
+
+    final currentName = _nameController.text.trim();
+    if (currentName.length < 2) return;
+
+    if (info != null && info.imageUrl != null && info.imageUrl!.isNotEmpty) {
+      setState(() {
+        _selectedImageUrl = info.imageUrl;
+        _isAutoFetchedImage = true;
+        _autoFetchedForName = currentName;
+      });
+    } else if (_isAutoFetchedImage) {
+      // Если под новое название фото не нашлось, а ранее стояло авто-фото от старого названия — сбрасываем
+      setState(() {
+        _selectedImageUrl = null;
+        _isAutoFetchedImage = false;
+        _autoFetchedForName = null;
+      });
+    }
   }
 
   StoreType _storeKeyToType(String key) {
@@ -183,6 +262,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
 
   @override
   void dispose() {
+    _nameDebounceTimer?.cancel();
     _listeningSimulationTimer?.cancel();
     _scannerAnimController.dispose();
     _cameraController?.dispose();
@@ -205,6 +285,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
           _lastParsedVoiceData = items.first;
         });
         _applyParsedVoiceData(items.first);
+        _lookupImagesForMultipleVoiceItems(items);
       } else if (items.isNotEmpty) {
         setState(() {
           _parsedVoiceItems = [];
@@ -220,6 +301,31 @@ class _ItemFormScreenState extends State<ItemFormScreen>
     }
   }
 
+  Future<void> _lookupImagesForMultipleVoiceItems(
+      List<ParsedItemData> items) async {
+    for (int i = 0; i < items.length; i++) {
+      final item = items[i];
+      if (item.name.isNotEmpty && item.imageUrl == null) {
+        final info = await _barcodeService.searchByName(
+          item.name,
+          preferredStore: item.store,
+        );
+        if (!mounted) return;
+        if (info != null &&
+            info.imageUrl != null &&
+            info.imageUrl!.isNotEmpty) {
+          setState(() {
+            if (i < _parsedVoiceItems.length) {
+              _parsedVoiceItems[i] = _parsedVoiceItems[i].copyWith(
+                imageUrl: info.imageUrl,
+              );
+            }
+          });
+        }
+      }
+    }
+  }
+
   void _applyParsedVoiceData(ParsedItemData parsed) {
     setState(() {
       _lastParsedVoiceData = parsed;
@@ -231,10 +337,18 @@ class _ItemFormScreenState extends State<ItemFormScreen>
         _priceController.text = parsed.estimatedPrice!.toStringAsFixed(2);
       }
       _selectedStore = parsed.store;
+      _selectedStoreName = parsed.store.label;
       if (parsed.note != null && parsed.note!.isNotEmpty) {
         _noteController.text = parsed.note!;
       }
     });
+
+    if (parsed.name.isNotEmpty &&
+        (_selectedImageUrl == null || _selectedImageUrl!.isEmpty)) {
+      if (!_userCustomPhoto && !_userClearedPhoto) {
+        _lookupProductImageByName(parsed.name);
+      }
+    }
   }
 
   Future<void> _toggleVoiceListening() async {
@@ -286,18 +400,21 @@ class _ItemFormScreenState extends State<ItemFormScreen>
           _lastParsedVoiceData = null;
         });
         await _speechToText.listen(
-          listenOptions: SpeechListenOptions(localeId: localeCode),
+          listenOptions: SpeechListenOptions(
+            listenMode: ListenMode.dictation,
+            partialResults: true,
+            cancelOnError: false,
+            autoPunctuation: true,
+            localeId: localeCode,
+            pauseFor: const Duration(seconds: 5),
+            listenFor: const Duration(minutes: 2),
+          ),
           onResult: (result) {
             if (!mounted) return;
             setState(() {
               _voiceTextController.text = result.recognizedWords;
             });
             _handleVoiceInput(result.recognizedWords);
-            if (result.finalResult) {
-              setState(() {
-                _isListening = false;
-              });
-            }
           },
         );
       } else {
@@ -368,21 +485,31 @@ class _ItemFormScreenState extends State<ItemFormScreen>
     setState(() {
       _isScanningLookup = false;
       if (info != null) {
+        _nameDebounceTimer?.cancel();
         _lastScannedProduct = info;
         _scanErrorMessage = null;
-        _nameController.text = info.name;
         _selectedStore = info.suggestedStore;
+        _selectedStoreName = info.suggestedStore.label;
+        _autoFetchedForName = info.name;
         if (info.imageUrl != null && info.imageUrl!.isNotEmpty) {
           _selectedImageUrl = info.imageUrl;
+          _isAutoFetchedImage = true;
+          _userCustomPhoto = false;
+          _userClearedPhoto = false;
         }
+        _nameController.text = info.name;
+        _nameDebounceTimer?.cancel();
         if (info.estimatedPrice != null) {
           _priceController.text = info.estimatedPrice!.toStringAsFixed(2);
+        }
+        if (info.quantity != null && info.quantity!.isNotEmpty) {
+          _noteController.text = info.quantity!;
         }
       } else {
         _lastScannedProduct = null;
         _scanErrorMessage = context.l10n.scanBarcodeNotFound;
         if (_nameController.text.trim().isEmpty) {
-          _nameController.text = 'Товар #$cleanCode';
+          _nameController.text = context.l10n.defaultItemNameBarcode(cleanCode);
         }
       }
     });
@@ -420,6 +547,8 @@ class _ItemFormScreenState extends State<ItemFormScreen>
       if (picked != null) {
         setState(() {
           _selectedImageUrl = picked.path;
+          _userCustomPhoto = true;
+          _userClearedPhoto = false;
         });
       }
     } catch (e) {
@@ -461,7 +590,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                   children: [
                     const SizedBox(width: 28),
                     Text(
-                      'Фотография товара',
+                      context.l10n.itemPhotoModalTitle,
                       style: AppTextStyles.titleMedium.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -489,7 +618,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                     ),
                   ),
                   title: Text(
-                    'Сделать снимок',
+                    context.l10n.takePhoto,
                     style: AppTextStyles.bodyPrimary.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -515,7 +644,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                     ),
                   ),
                   title: Text(
-                    'Выбрать из галереи',
+                    context.l10n.chooseFromGallery,
                     style: AppTextStyles.bodyPrimary.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -542,7 +671,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                       ),
                     ),
                     title: Text(
-                      'Удалить фото',
+                      context.l10n.removePhoto,
                       style: AppTextStyles.bodyPrimary.copyWith(
                         fontWeight: FontWeight.w600,
                         color: AppColors.error,
@@ -552,6 +681,10 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                       Navigator.of(ctx).pop();
                       setState(() {
                         _selectedImageUrl = null;
+                        _userCustomPhoto = false;
+                        _userClearedPhoto = true;
+                        _isAutoFetchedImage = false;
+                        _autoFetchedForName = null;
                       });
                     },
                   ),
@@ -568,9 +701,27 @@ class _ItemFormScreenState extends State<ItemFormScreen>
     final img = _selectedImageUrl?.trim();
     if (img != null && img.isNotEmpty) {
       if (img.startsWith('http://') || img.startsWith('https://')) {
+        final secureUrl =
+            img.startsWith('http://') ? 'https://${img.substring(7)}' : img;
         return Image.network(
-          img,
+          secureUrl,
           fit: BoxFit.cover,
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return Container(
+              color: AppColors.primaryAccent.withValues(alpha: 0.08),
+              child: const Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.primaryAccent,
+                  ),
+                ),
+              ),
+            );
+          },
           errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
         );
       }
@@ -596,13 +747,18 @@ class _ItemFormScreenState extends State<ItemFormScreen>
         name.contains('cheese') ||
         name.contains('масло') ||
         name.contains('butter') ||
-        name.contains('йогурт')) {
+        name.contains('йогурт') ||
+        name.contains('творог') ||
+        name.contains('сметан')) {
       icon = Icons.local_drink_outlined;
     } else if (name.contains('хлеб') ||
         name.contains('bread') ||
         name.contains('выпеч') ||
         name.contains('булк') ||
-        name.contains('батон')) {
+        name.contains('батон') ||
+        name.contains('выпечк') ||
+        name.contains('круассан') ||
+        name.contains('печень')) {
       icon = Icons.bakery_dining_outlined;
     } else if (name.contains('яблок') ||
         name.contains('фрукт') ||
@@ -613,7 +769,9 @@ class _ItemFormScreenState extends State<ItemFormScreen>
         name.contains('томат') ||
         name.contains('помидор') ||
         name.contains('огурец') ||
-        name.contains('картоф')) {
+        name.contains('картоф') ||
+        name.contains('ябло') ||
+        name.contains('огур')) {
       icon = Icons.eco_outlined;
     } else if (name.contains('мясо') ||
         name.contains('meat') ||
@@ -640,7 +798,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
       child: Center(
         child: Icon(
           icon,
-          size: 24,
+          size: 36,
           color: AppColors.primaryShadow,
         ),
       ),
@@ -675,8 +833,74 @@ class _ItemFormScreenState extends State<ItemFormScreen>
       ),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
-        vertical: 11,
+        vertical: 10,
       ),
+    );
+  }
+
+  Widget _buildTagSelectorPlaceholder() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Тег',
+          style: AppTextStyles.authFieldLabel,
+        ),
+        const SizedBox(height: 4),
+        InkWell(
+          borderRadius: AppRadius.mediumBorder,
+          onTap: () {
+            showAppSnackBar(
+              context,
+              'Выбор тегов скоро появится',
+            );
+          },
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: AppRadius.mediumBorder,
+              border: Border.all(color: AppColors.divider),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryAccent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Center(
+                    child: Icon(
+                      Icons.local_offer_outlined,
+                      size: 14,
+                      color: AppColors.primaryShadow,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Без тега',
+                    style: AppTextStyles.authFieldText.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const Icon(
+                  Icons.add_rounded,
+                  color: AppColors.textTertiary,
+                  size: 18,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -690,7 +914,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
           'store': item.store,
           'price': item.estimatedPrice,
           'note': item.note,
-          'imageUrl': null,
+          'imageUrl': item.imageUrl,
         }).toList(),
       };
       Navigator.of(context).pop(result);
@@ -723,6 +947,9 @@ class _ItemFormScreenState extends State<ItemFormScreen>
       'name': name,
       'quantity': quantity,
       'store': _selectedStore,
+      'storeKey': _selectedStoreName.isNotEmpty
+          ? _selectedStoreName
+          : _selectedStore.name,
       'price': price,
       'note': note.isEmpty ? null : note,
       'imageUrl': _selectedImageUrl,
@@ -873,9 +1100,9 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                       const SizedBox(height: AppSpacing.md),
                     ],
 
-                    // Компактный верхний блок: Фотография + Название товара
+                    // Верхний блок: Крупная фотография + Многострочное название товара
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Квадратный аватар/фотография товара с бейджем камеры
                         GestureDetector(
@@ -884,34 +1111,41 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                             clipBehavior: Clip.none,
                             children: [
                               Container(
-                                width: 48,
-                                height: 48,
+                                width: 82,
+                                height: 82,
                                 decoration: BoxDecoration(
                                   color: AppColors.surfaceVariant,
-                                  borderRadius: AppRadius.mediumBorder,
+                                  borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                     color: AppColors.divider,
                                     width: 1.5,
                                   ),
                                 ),
                                 child: ClipRRect(
-                                  borderRadius: AppRadius.mediumBorder,
+                                  borderRadius: BorderRadius.circular(12),
                                   child: _buildImagePreview(),
                                 ),
                               ),
                               Positioned(
-                                right: -3,
-                                bottom: -3,
+                                right: -4,
+                                bottom: -4,
                                 child: Container(
-                                  padding: const EdgeInsets.all(3),
+                                  padding: const EdgeInsets.all(4),
                                   decoration: BoxDecoration(
                                     color: AppColors.primaryAccent,
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.white, width: 1.5),
+                                    border: Border.all(color: Colors.white, width: 2),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppColors.primaryShadow.withValues(alpha: 0.25),
+                                        blurRadius: 4,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
                                   child: const Icon(
                                     Icons.camera_alt_rounded,
-                                    size: 10,
+                                    size: 13,
                                     color: Colors.white,
                                   ),
                                 ),
@@ -921,7 +1155,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                         ),
                         const SizedBox(width: 12),
 
-                        // Поле: Название товара (статичный лейбл сверху, стиль формы авторизации)
+                        // Поле: Название товара (отображается полностью на 2-3 строки без прокрутки)
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -935,6 +1169,9 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                                 controller: _nameController,
                                 style: AppTextStyles.authFieldText,
                                 maxLength: 60,
+                                minLines: 2,
+                                maxLines: 3,
+                                keyboardType: TextInputType.multiline,
                                 buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
                                 inputFormatters: [
                                   LengthLimitingTextInputFormatter(60),
@@ -956,14 +1193,34 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                     ),
                     const SizedBox(height: AppSpacing.sm),
 
-                    // Поле: Выбор магазина (в стиле полей авторизации)
-                    StoreSelector(
-                      selected: _selectedStore,
-                      onChanged: (store) {
-                        setState(() {
-                          _selectedStore = store;
-                        });
-                      },
+                    // Ряд: Выбор магазина + Плейсхолдер добавления тегов
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: StoreSelector(
+                            selected: _selectedStore,
+                            selectedStoreName: _selectedStoreName,
+                            availableStores: ref.watch(customStoresProvider),
+                            onChanged: (store) {
+                              setState(() {
+                                _selectedStore = store;
+                                _selectedStoreName = store.label;
+                              });
+                            },
+                            onStoreNameChanged: (name) {
+                              setState(() {
+                                _selectedStoreName = name;
+                                _selectedStore = _storeKeyToType(name);
+                              });
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: _buildTagSelectorPlaceholder(),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
 
@@ -1106,7 +1363,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                         ),
                         const SizedBox(width: AppSpacing.md),
 
-                        // Цена с удобным вводом центов
+                        // Цена с идентичным количеством шрифтом (bold 15sp)
                         Expanded(
                           flex: 5,
                           child: Column(
@@ -1119,7 +1376,9 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                               const SizedBox(height: 4),
                               TextFormField(
                                 controller: _priceController,
-                                style: AppTextStyles.authFieldText,
+                                style: AppTextStyles.authFieldText.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                                 maxLength: 9,
                                 buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
                                 keyboardType: const TextInputType.numberWithOptions(
@@ -1869,10 +2128,30 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
                       child: Image.network(
-                        _lastScannedProduct!.imageUrl!,
+                        _lastScannedProduct!.imageUrl!.startsWith('http://')
+                            ? 'https://${_lastScannedProduct!.imageUrl!.substring(7)}'
+                            : _lastScannedProduct!.imageUrl!,
                         width: 46,
                         height: 46,
                         fit: BoxFit.cover,
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          return Container(
+                            width: 46,
+                            height: 46,
+                            color: AppColors.segmentBackground,
+                            child: const Center(
+                              child: SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.5,
+                                  color: AppColors.primaryAccent,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                         errorBuilder: (_, _, _) => Container(
                           width: 46,
                           height: 46,

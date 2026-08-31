@@ -10,6 +10,7 @@ class Family {
   /// В MVP один список на семью, поэтому shoppingListId == id.
   /// Поле оставлено для будущей поддержки нескольких списков.
   final String shoppingListId;
+  final List<String> customStores;
 
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -20,6 +21,7 @@ class Family {
     required this.ownerId,
     required this.inviteCode,
     this.memberIds = const [],
+    this.customStores = const [],
     String? shoppingListId,
     this.createdAt,
     this.updatedAt,
@@ -30,6 +32,7 @@ class Family {
     String? name,
     String? ownerId,
     List<String>? memberIds,
+    List<String>? customStores,
     String? inviteCode,
     String? shoppingListId,
     DateTime? createdAt,
@@ -40,6 +43,7 @@ class Family {
       name: name ?? this.name,
       ownerId: ownerId ?? this.ownerId,
       memberIds: memberIds ?? this.memberIds,
+      customStores: customStores ?? this.customStores,
       inviteCode: inviteCode ?? this.inviteCode,
       shoppingListId: shoppingListId ?? this.shoppingListId,
       createdAt: createdAt ?? this.createdAt,
@@ -53,6 +57,7 @@ class Family {
       name: data['name'] as String? ?? 'My Family',
       ownerId: data['ownerId'] as String? ?? '',
       memberIds: List<String>.from(data['memberIds'] as List? ?? []),
+      customStores: List<String>.from(data['customStores'] as List? ?? []),
       inviteCode: data['inviteCode'] as String? ?? '',
       shoppingListId: data['shoppingListId'] as String? ?? id,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
@@ -65,6 +70,7 @@ class Family {
       'name': name,
       'ownerId': ownerId,
       'memberIds': memberIds,
+      'customStores': customStores,
       'inviteCode': inviteCode,
       'shoppingListId': shoppingListId,
       'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : null,

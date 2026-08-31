@@ -13,6 +13,7 @@ class ParsedItemData {
     this.estimatedPrice,
     this.store = StoreType.walmart,
     this.note,
+    this.imageUrl,
     this.rawTranscript = '',
     this.confidence = 1.0,
     this.isAiParsed = false,
@@ -24,6 +25,7 @@ class ParsedItemData {
   final double? estimatedPrice;
   final StoreType store;
   final String? note;
+  final String? imageUrl;
   final String rawTranscript;
   final double confidence;
   final bool isAiParsed;
@@ -35,6 +37,7 @@ class ParsedItemData {
     double? estimatedPrice,
     StoreType? store,
     String? note,
+    String? imageUrl,
     String? rawTranscript,
     double? confidence,
     bool? isAiParsed,
@@ -46,6 +49,7 @@ class ParsedItemData {
       estimatedPrice: estimatedPrice ?? this.estimatedPrice,
       store: store ?? this.store,
       note: note ?? this.note,
+      imageUrl: imageUrl ?? this.imageUrl,
       rawTranscript: rawTranscript ?? this.rawTranscript,
       confidence: confidence ?? this.confidence,
       isAiParsed: isAiParsed ?? this.isAiParsed,
@@ -60,6 +64,7 @@ class ParsedItemData {
       'estimatedPrice': estimatedPrice,
       'store': store.name,
       'note': note,
+      'imageUrl': imageUrl,
       'rawTranscript': rawTranscript,
       'confidence': confidence,
       'isAiParsed': isAiParsed,
@@ -83,6 +88,7 @@ class ParsedItemData {
           (map['price'] as num?)?.toDouble(),
       store: storeType,
       note: map['note'] as String?,
+      imageUrl: map['imageUrl'] as String?,
       rawTranscript: map['rawTranscript'] as String? ?? '',
       confidence: (map['confidence'] as num?)?.toDouble() ?? 1.0,
       isAiParsed: map['isAiParsed'] as bool? ?? false,
@@ -479,7 +485,7 @@ class VoiceItemParser {
     // 4. Определение количества и единиц измерения (Quantity & Units)
     // Шаблон единиц без \b, которые ломают кириллицу
     final unitRegexPattern =
-        r'(?:шт(?:ук[аи]?|уки|ек)?|пач(?:ка|ки|ек|ок)?|упаков(?:ка|ки|ок)?|бутыл(?:ка|ки|ок)?|бан(?:ка|ки|ок|очек)?|короб(?:ка|ки|ок)?|кг|килограмм(?:а|ов)?|гр|грамм(?:а|ов)?|литр(?:а|ов)?|л|packs?|items?|bottles?|cans?|boxes?|kg|lbs?|oz|pcs)';
+        r'(?:шт(?:ук[аи]?|уки|ек)?|пач(?:ка|ки|ек|ок|ку)?|упаков(?:ка|ки|ок|ку)?|бутыл(?:ка|ки|ок|ку)?|бан(?:ка|ки|ок|очек|ку)?|короб(?:ка|ки|ок|ку)?|булк(?:а|и|у|ек)?|бухан(?:ка|ки|ку|ок)?|пакет(?:а|ов|ик|ика)?|кг|килограмм(?:а|ов)?|гр|грамм(?:а|ов)?|литр(?:а|ов)?|л|packs?|items?|bottles?|cans?|boxes?|kg|lbs?|oz|pcs)';
 
     // А. Цифровые числительные: "2 шт", "3 пачки", "5 кг", "10"
     final qtyDigitRegex = RegExp(
@@ -593,11 +599,12 @@ class VoiceItemParser {
   }
 
   /// Парсит список из нескольких товаров, надиктованных в одной фразе
-  /// (например: "купи 2 молока и хлеб в крогер", "сыр, масло, яйца и сок").
+  /// (например: "молоко две пачки 30 рублей хлеб одна булка масло растительное",
+  /// "купи 2 молока и хлеб в крогер", "сыр, масло, яйца и сок").
   static List<ParsedItemData> parseMultiple(String transcript) {
     if (transcript.trim().isEmpty) return [];
 
-    // Определяем общий магазин для фразы (если задан в конце или начале)
+    // 1. Определяем общий магазин для фразы (если задан в конце или начале)
     StoreType defaultStore = StoreType.walmart;
     final lower = transcript.toLowerCase();
     if (lower.contains('крогер') ||
@@ -621,16 +628,25 @@ class VoiceItemParser {
       defaultStore = StoreType.other;
     }
 
-    // Разделяем по переводам строк, точкам с запятой, запятым и союзам "и", "а также", "плюс", "еще", "and"
-    final segments = transcript.split(
+    // 2. Первичное разделение по явным пунктуационным и союзным разделителям
+    final primarySegments = transcript.split(
       RegExp(
         r'(?:\r?\n|;|\s+(?:и|а\s+также|еще\s+и|еще|плюс|and|also|plus)\s+|,\s*)',
         caseSensitive: false,
       ),
     );
 
+    // 3. Вторичное интеллектуальное разделение сплошной диктовки без пунктуации
+    final List<String> refinedSegments = [];
+    for (final seg in primarySegments) {
+      final trimmed = seg.trim();
+      if (trimmed.isEmpty) continue;
+      final subSegments = _splitContinuousSegments(trimmed);
+      refinedSegments.addAll(subSegments);
+    }
+
     final List<ParsedItemData> items = [];
-    for (final seg in segments) {
+    for (final seg in refinedSegments) {
       final trimmed = seg.trim();
       if (trimmed.isNotEmpty) {
         // Очищаем сегмент от остаточных вводных союзов
@@ -653,6 +669,68 @@ class VoiceItemParser {
     }
 
     return items.isEmpty ? [parseLocal(transcript)] : items;
+  }
+
+  /// Интеллектуальное разделение сплошной диктовки без знаков препинания на отдельные товары.
+  static List<String> _splitContinuousSegments(String text) {
+    final words = text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.length <= 1) return [text];
+
+    final List<String> segments = [];
+    List<String> currentChunk = [];
+    bool currentHasProduct = false;
+    bool currentHasQtyOrPrice = false;
+
+    for (int i = 0; i < words.length; i++) {
+      final rawW = words[i];
+      final w = _cleanWord(rawW);
+
+      final isUnit = _isUnitWord(w);
+      final isProduct = _isGroceryProductHeadword(w) && !isUnit;
+      final isQty = _isQuantityOrNumberWord(w);
+      final isPrice = _isCurrencyOrPriceWord(w) || _isPriceIntroducer(w);
+      final isAdj = _isAdjectiveOrModifier(w);
+
+      // Проверяем следующее слово (lookahead)
+      final nextWord = i + 1 < words.length ? _cleanWord(words[i + 1]) : '';
+      final nextIsUnit = nextWord.isNotEmpty && _isUnitWord(nextWord);
+      final nextIsProduct = nextWord.isNotEmpty && _isGroceryProductHeadword(nextWord) && !nextIsUnit;
+
+      // Проверяем, нужно ли начать новый сегмент
+      bool shouldSplit = false;
+
+      if (currentChunk.isNotEmpty) {
+        // Условие 1: В текущем чанке уже есть товар, и встретился новый товар (не прилагательное)
+        if (currentHasProduct && isProduct) {
+          shouldSplit = true;
+        }
+        // Условие 2: В текущем чанке уже есть товар, и встретилось количество перед новым товаром
+        else if (currentHasProduct && isQty && nextIsProduct) {
+          shouldSplit = true;
+        }
+        // Условие 3: В текущем чанке уже есть товар и количество/цена, и встретилось прилагательное перед новым товаром
+        else if (currentHasProduct && currentHasQtyOrPrice && isAdj && nextIsProduct) {
+          shouldSplit = true;
+        }
+      }
+
+      if (shouldSplit) {
+        segments.add(currentChunk.join(' '));
+        currentChunk = [rawW];
+        currentHasProduct = isProduct;
+        currentHasQtyOrPrice = isQty || isUnit || isPrice;
+      } else {
+        currentChunk.add(rawW);
+        if (isProduct) currentHasProduct = true;
+        if (isQty || isUnit || isPrice) currentHasQtyOrPrice = true;
+      }
+    }
+
+    if (currentChunk.isNotEmpty) {
+      segments.add(currentChunk.join(' '));
+    }
+
+    return segments.isEmpty ? [text] : segments;
   }
 
   static bool _segmentContainsExplicitStore(String text) {
@@ -762,8 +840,253 @@ Respond ONLY with a JSON object following this strict schema:
   }
 
   // ---------------------------------------------------------------------------
-  // Вспомогательные методы
+  // Вспомогательные методы и словари
   // ---------------------------------------------------------------------------
+
+  static final Set<String> _groceryProductHeadwords = {
+    // Молочные продукты
+    'молоко', 'молока', 'молоку', 'молоком',
+    'кефир', 'кефира', 'кефиру', 'кефиром',
+    'ряженка', 'ряженки', 'ряженку',
+    'сметана', 'сметаны', 'сметану', 'сметаной',
+    'творог', 'творога', 'творогу', 'творогом',
+    'сыр', 'сыра', 'сыру', 'сыром', 'сыры',
+    'брынза', 'брынзы', 'брынзу',
+    'масло', 'масла', 'маслу', 'маслом',
+    'сливки', 'сливок', 'сливкам',
+    'йогурт', 'йогурта', 'йогурту', 'йогурты',
+    'сырок', 'сырка', 'сырки',
+    'сгущенка', 'сгущенки', 'сгущенку',
+    'маргарин', 'маргарина',
+
+    // Хлеб и выпечка
+    'хлеб', 'хлеба', 'хлебу', 'хлебом',
+    'батон', 'батона', 'батону', 'батоном',
+    'булка', 'булки', 'булку', 'булок',
+    'булочка', 'булочки', 'булочек',
+    'багет', 'багета', 'багеты',
+    'лаваш', 'лаваша', 'лаваши',
+    'лепешка', 'лепешки', 'лепешку',
+    'круассан', 'круассана', 'круассаны',
+    'сухари', 'сухарей', 'сушки',
+
+    // Мясо, птица, рыба, колбасы
+    'мясо', 'мяса', 'мясу', 'мясом',
+    'говядина', 'говядины', 'говядину',
+    'свинина', 'свинины', 'свинину',
+    'курица', 'курицы', 'курицу', 'курицей', 'цыпленок',
+    'индейка', 'индейки', 'индейку',
+    'фарш', 'фарша', 'фаршу', 'фаршем',
+    'филе',
+    'грудка', 'грудки', 'грудку',
+    'окорочка', 'окорочок', 'бедра', 'крылья', 'крылышки',
+    'рыба', 'рыбы', 'рыбу', 'рыбой',
+    'лосось', 'лосося', 'форель', 'форели',
+    'минтай', 'минтая', 'треска', 'трески', 'сельдь', 'селедка',
+    'креветки', 'креветок', 'кальмары',
+    'сосиски', 'сосисок', 'сардельки', 'сарделек',
+    'колбаса', 'колбасы', 'колбасу', 'колбасой',
+    'ветчина', 'ветчины', 'ветчину',
+    'бекон', 'бекона',
+
+    // Овощи и зелень
+    'картошка', 'картошки', 'картошку',
+    'картофель', 'картофеля', 'картофелю',
+    'морковь', 'моркови', 'морковка', 'морковки', 'морковку',
+    'лук', 'лука', 'луку', 'лучок',
+    'чеснок', 'чеснока', 'чесноку',
+    'капуста', 'капусты', 'капусту',
+    'брокколи',
+    'помидоры', 'помидоров', 'помидор',
+    'томаты', 'томатов', 'томат',
+    'огурцы', 'огурцов', 'огурец', 'огурца',
+    'перец', 'перца', 'перцы',
+    'кабачки', 'кабачков', 'кабачок',
+    'баклажаны', 'баклажанов', 'баклажан',
+    'свекла', 'свеклы', 'свеклу',
+    'зелень', 'зелени',
+    'укроп', 'укропа', 'петрушка', 'петрушки', 'петрушку',
+    'салат', 'салата', 'шпинат', 'шпината', 'руккола',
+    'грибы', 'грибов', 'шампиньоны', 'шампиньонов',
+
+    // Фрукты и ягоды
+    'яблоки', 'яблок', 'яблоко', 'яблока',
+    'груши', 'груш', 'груша', 'грушу',
+    'бананы', 'бананов', 'банан', 'банана',
+    'апельсины', 'апельсинов', 'апельсин', 'апельсина',
+    'мандарины', 'мандаринов', 'мандарин',
+    'лимоны', 'лимонов', 'лимон',
+    'виноград', 'винограда',
+    'ягоды', 'ягод', 'клубника', 'клубники', 'клубнику',
+    'малина', 'малины', 'малину',
+    'черника', 'черники', 'черешня', 'черешни', 'вишня', 'вишни',
+    'арбуз', 'арбуза', 'дыня', 'дыни', 'дыню',
+    'авокадо', 'персики', 'персиков', 'персик',
+    'абрикосы', 'абрикосов', 'манго', 'ананас', 'ананаса',
+
+    // Бакалея и крупы
+    'яйца', 'яиц', 'яйцо',
+    'сахар', 'сахара', 'сахару', 'песок',
+    'соль', 'соли',
+    'мука', 'муки', 'муку',
+    'макароны', 'макарон', 'спагетти', 'вермишель',
+    'рис', 'риса', 'рису',
+    'гречка', 'гречки', 'гречку', 'греча', 'гречи',
+    'овсянка', 'овсянки', 'овсянку', 'хлопья', 'геркулес',
+    'пшено', 'пшена', 'манка', 'манки',
+    'горох', 'гороха', 'фасоль', 'фасоли', 'чечевица',
+    'уксус', 'соус', 'соуса', 'кетчуп', 'кетчупа', 'майонез', 'майонеза',
+    'паста', 'пасты', 'специи', 'приправа', 'приправы',
+
+    // Напитки
+    'вода', 'воды', 'воду', 'водой', 'минералка', 'минералки',
+    'сок', 'сока', 'соку', 'соком', 'соки',
+    'морс', 'морса', 'компот', 'компота',
+    'газировка', 'газировки', 'кола', 'колы',
+    'чай', 'чая', 'чаю', 'чаем',
+    'кофе',
+    'какао',
+
+    // Сладости и снеки
+    'печенье', 'печенья', 'пряники', 'пряников', 'вафли', 'вафель',
+    'шоколад', 'шоколада', 'шоколадка', 'шоколадки',
+    'конфеты', 'конфет', 'конфета', 'конфету',
+    'торт', 'торта', 'пирожное', 'пирожные',
+    'мармелад', 'мармелада', 'зефир', 'зефира',
+    'чипсы', 'чипсов', 'сухарики', 'сухариков',
+    'орехи', 'орехов', 'семечки', 'семечек',
+
+    // Бытовые товары
+    'мыло', 'мыла', 'шампунь', 'шампуня', 'гель', 'геля',
+    'порошок', 'порошка', 'губки', 'губок',
+    'салфетки', 'салфеток', 'бумага', 'бумаги', 'бумагу',
+    'пакеты', 'пакетов',
+
+    // English grocery headwords
+    'milk', 'bread', 'butter', 'cheese', 'eggs', 'egg',
+    'yogurt', 'cream', 'sugar', 'salt', 'flour', 'rice', 'pasta', 'spaghetti',
+    'meat', 'beef', 'pork', 'chicken', 'turkey', 'fish', 'salmon', 'tuna',
+    'sausages', 'bacon', 'ham',
+    'apples', 'apple', 'bananas', 'banana', 'oranges', 'orange',
+    'tomatoes', 'tomato', 'cucumbers', 'cucumber', 'potatoes', 'potato',
+    'onions', 'onion', 'garlic', 'carrots', 'carrot', 'cabbage',
+    'coffee', 'tea', 'water', 'juice', 'soda', 'coke',
+    'cookies', 'cookie', 'chocolate', 'candy', 'candies', 'chips',
+    'oil', 'sauce', 'ketchup', 'mayo', 'soap', 'shampoo', 'napkins',
+  };
+
+  static bool _isGroceryProductHeadword(String word) {
+    final w = _cleanWord(word);
+    if (w.isEmpty) return false;
+    if (_groceryProductHeadwords.contains(w)) return true;
+    if (_lemmatizationDictionary.containsKey(w)) return true;
+    return false;
+  }
+
+  static bool _isAdjectiveOrModifier(String word) {
+    final w = _cleanWord(word);
+    if (w.isEmpty) return false;
+    if (w == 'растительное' ||
+        w == 'растительного' ||
+        w == 'растительный' ||
+        w == 'сливочное' ||
+        w == 'сливочного' ||
+        w == 'подсолнечное' ||
+        w == 'подсолнечного' ||
+        w == 'оливковое' ||
+        w == 'оливкового' ||
+        w == 'бородинский' ||
+        w == 'бородинского' ||
+        w == 'докторская' ||
+        w == 'докторской' ||
+        w == 'докторскую' ||
+        w == 'российский' ||
+        w == 'свежее' ||
+        w == 'свежий' ||
+        w == 'свежая' ||
+        w == 'белый' ||
+        w == 'белого' ||
+        w == 'черный' ||
+        w == 'черного' ||
+        w == 'красный' ||
+        w == 'красного' ||
+        w == 'зеленый' ||
+        w == 'зеленого' ||
+        w == 'обезжиренное' ||
+        w == 'обезжиренный' ||
+        w == 'органическое' ||
+        w == 'органический' ||
+        w == 'fresh' ||
+        w == 'organic' ||
+        w == 'white' ||
+        w == 'black' ||
+        w == 'red' ||
+        w == 'green') {
+      return true;
+    }
+
+    if (w.endsWith('ное') ||
+        w.endsWith('ного') ||
+        w.endsWith('ному') ||
+        w.endsWith('ным') ||
+        w.endsWith('ная') ||
+        w.endsWith('ной') ||
+        w.endsWith('ную') ||
+        w.endsWith('ный') ||
+        w.endsWith('ные') ||
+        w.endsWith('ных') ||
+        w.endsWith('ским') ||
+        w.endsWith('ское') ||
+        w.endsWith('ского') ||
+        w.endsWith('ская') ||
+        w.endsWith('ской') ||
+        w.endsWith('скую') ||
+        w.endsWith('ский') ||
+        w.endsWith('ские') ||
+        w.endsWith('ских')) {
+      return true;
+    }
+
+    return false;
+  }
+
+  static bool _isQuantityOrNumberWord(String word) {
+    final w = _cleanWord(word);
+    if (w.isEmpty) return false;
+    if (RegExp(r'^\d+$').hasMatch(w)) return true;
+    return _resolveWordNumber(w) != null;
+  }
+
+  static bool _isCurrencyOrPriceWord(String word) {
+    final w = _cleanWord(word);
+    if (w.isEmpty) return false;
+    return w.startsWith('руб') ||
+        w == 'р' ||
+        w == '₽' ||
+        w.startsWith('коп') ||
+        w == 'к' ||
+        w.startsWith('доллар') ||
+        w == 'usd' ||
+        w == '\$' ||
+        w == 'bucks' ||
+        w == 'buck' ||
+        w == 'dollar' ||
+        w == 'dollars';
+  }
+
+  static bool _isPriceIntroducer(String word) {
+    final w = _cleanWord(word);
+    if (w.isEmpty) return false;
+    return w == 'по' ||
+        w == 'за' ||
+        w == 'цена' ||
+        w == 'стоимость' ||
+        w == 'стоит' ||
+        w == 'стоят' ||
+        w == 'for' ||
+        w == 'price' ||
+        w == 'at';
+  }
 
   static String _cleanWord(String word) {
     return word.toLowerCase().replaceAll(
@@ -797,6 +1120,9 @@ Respond ONLY with a JSON object following this strict schema:
         w.startsWith('бутыл') ||
         w.startsWith('бан') ||
         w.startsWith('короб') ||
+        w.startsWith('булк') ||
+        w.startsWith('бухан') ||
+        w.startsWith('пакет') ||
         w.startsWith('кг') ||
         w.startsWith('кило') ||
         w.startsWith('гр') ||
@@ -816,7 +1142,11 @@ Respond ONLY with a JSON object following this strict schema:
 
   static String _normalizeUnit(String rawUnit) {
     final u = rawUnit.toLowerCase();
-    if (u.startsWith('шт') || u.startsWith('item') || u.startsWith('pcs')) {
+    if (u.startsWith('шт') ||
+        u.startsWith('item') ||
+        u.startsWith('pcs') ||
+        u.startsWith('булк') ||
+        u.startsWith('бухан')) {
       return 'шт';
     }
     if (u.startsWith('пач') || u.startsWith('упак') || u.startsWith('pack')) {
@@ -845,13 +1175,19 @@ Respond ONLY with a JSON object following this strict schema:
 
   static String _applyLemmatization(String text) {
     final words = text.split(RegExp(r'\s+'));
-    final normalizedWords = words.map((w) {
+    if (words.isEmpty) return text;
+
+    final normalizedWords = <String>[];
+    for (int i = 0; i < words.length; i++) {
+      final w = words[i];
       final cleanW = _cleanWord(w);
       if (_lemmatizationDictionary.containsKey(cleanW)) {
-        return _lemmatizationDictionary[cleanW]!;
+        final lemmatized = _lemmatizationDictionary[cleanW]!;
+        normalizedWords.add(i == 0 ? lemmatized : lemmatized.toLowerCase());
+      } else {
+        normalizedWords.add(w);
       }
-      return w;
-    }).toList();
+    }
 
     final result = normalizedWords.join(' ').trim();
     if (result.isEmpty) return text;

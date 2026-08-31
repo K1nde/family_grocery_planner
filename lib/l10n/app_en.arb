@@ -299,5 +299,96 @@
   "scanManualAction": "Find item",
   "scanBarcodeNotFound": "Barcode not found in catalog",
   "scanBarcodeHint": "Barcode (e.g. 4600123456789)",
-  "simulateScan": "Sample barcode"
+  "simulateScan": "Sample barcode",
+  "storesSettings": "Stores",
+  "storesSettingsSubtitle": "Manage your store list",
+  "standardStores": "Default Stores",
+  "customStores": "My Stores",
+  "addCustomStore": "Add store",
+  "editCustomStore": "Edit store",
+  "deleteCustomStore": "Delete store",
+  "storeNameLabel": "Store name",
+  "storeNameHint": "e.g. Costco, Target, Trader Joe's",
+  "storeAlreadyExists": "This store is already in the list",
+  "deleteStoreConfirm": "Are you sure you want to delete '{name}'?",
+  "@deleteStoreConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noCustomStoresYet": "No custom stores added yet",
+  "addCustomStorePrompt": "Add stores you frequently visit to select them in item cards.",
+  "storeNameEmptyError": "Enter store name",
+  "storeIconLabel": "Icon or Logo",
+  "chooseFromGallery": "Choose from Gallery",
+  "chooseBuiltinIcon": "Choose Icon",
+  "removeStorePhoto": "Remove photo",
+  "storePhotoAdded": "Photo selected",
+  "notifyItemAdded": "Item added",
+  "notifyItemAddedSubtitle": "Alerts when new items are added to the list",
+  "notifyItemDeleted": "Items removed",
+  "notifyItemDeletedSubtitle": "When items are removed from the list",
+  "notifyItemEdited": "Item edited",
+  "notifyItemEditedSubtitle": "Changes to item name, price or notes",
+  "notifyItemStatusChanged": "Item status changed",
+  "notifyItemStatusChangedSubtitle": "Marked as «Purchased» or «To Buy»",
+  "notifyUserJoinedFamily": "Member joined family",
+  "notifyUserJoinedFamilySubtitle": "When a new member joins the family",
+  "walmartDescription": "Major retail chain",
+  "krogerDescription": "US supermarket chain",
+  "otherStoreDescription": "Market or any other store",
+  "customStoreDescription": "Custom store",
+  "defaultStoreBadge": "Default",
+  "storeDeleted": "Store «{name}» deleted",
+  "@storeDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeUpdated": "Store «{name}» updated",
+  "@storeUpdated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeAdded": "Store «{name}» added",
+  "@storeAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "itemsAddedCount": "Added {count, plural, one{{count} item} other{{count} items}}",
+  "@itemsAddedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemPhotoModalTitle": "Item photo",
+  "takePhoto": "Take photo",
+  "removePhoto": "Remove photo",
+  "defaultItemNameBarcode": "Item #{code}",
+  "@defaultItemNameBarcode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmButton": "Confirm",
+  "invalidEmailError": "Enter a valid email address",
+  "emailAlreadyInUseError": "This email is already registered",
+  "weakPasswordError": "Password must be at least 6 characters",
+  "wrongPasswordError": "Incorrect email or password",
+  "userNotFoundError": "No account found with this email",
+  "authFailed": "Authentication failed. Please try again."
 }

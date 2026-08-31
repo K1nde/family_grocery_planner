@@ -318,7 +318,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get changeProfilePhoto => 'Change profile photo';
 
   @override
-  String get chooseFromGallery => 'Choose from gallery';
+  String get chooseFromGallery => 'Choose from Gallery';
 
   @override
   String get orChooseAvatar => 'Or choose an avatar:';
@@ -709,4 +709,171 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get simulateScan => 'Sample barcode';
+
+  @override
+  String get storesSettings => 'Stores';
+
+  @override
+  String get storesSettingsSubtitle => 'Manage your store list';
+
+  @override
+  String get standardStores => 'Default Stores';
+
+  @override
+  String get customStores => 'My Stores';
+
+  @override
+  String get addCustomStore => 'Add store';
+
+  @override
+  String get editCustomStore => 'Edit store';
+
+  @override
+  String get deleteCustomStore => 'Delete store';
+
+  @override
+  String get storeNameLabel => 'Store name';
+
+  @override
+  String get storeNameHint => 'e.g. Costco, Target, Trader Joe\'s';
+
+  @override
+  String get storeAlreadyExists => 'This store is already in the list';
+
+  @override
+  String deleteStoreConfirm(String name) {
+    return 'Are you sure you want to delete \'$name\'?';
+  }
+
+  @override
+  String get noCustomStoresYet => 'No custom stores added yet';
+
+  @override
+  String get addCustomStorePrompt =>
+      'Add stores you frequently visit to select them in item cards.';
+
+  @override
+  String get storeNameEmptyError => 'Enter store name';
+
+  @override
+  String get storeIconLabel => 'Icon or Logo';
+
+  @override
+  String get chooseBuiltinIcon => 'Choose Icon';
+
+  @override
+  String get removeStorePhoto => 'Remove photo';
+
+  @override
+  String get storePhotoAdded => 'Photo selected';
+
+  @override
+  String get notifyItemAdded => 'Item added';
+
+  @override
+  String get notifyItemAddedSubtitle =>
+      'Alerts when new items are added to the list';
+
+  @override
+  String get notifyItemDeleted => 'Items removed';
+
+  @override
+  String get notifyItemDeletedSubtitle =>
+      'When items are removed from the list';
+
+  @override
+  String get notifyItemEdited => 'Item edited';
+
+  @override
+  String get notifyItemEditedSubtitle => 'Changes to item name, price or notes';
+
+  @override
+  String get notifyItemStatusChanged => 'Item status changed';
+
+  @override
+  String get notifyItemStatusChangedSubtitle =>
+      'Marked as «Purchased» or «To Buy»';
+
+  @override
+  String get notifyUserJoinedFamily => 'Member joined family';
+
+  @override
+  String get notifyUserJoinedFamilySubtitle =>
+      'When a new member joins the family';
+
+  @override
+  String get walmartDescription => 'Major retail chain';
+
+  @override
+  String get krogerDescription => 'US supermarket chain';
+
+  @override
+  String get otherStoreDescription => 'Market or any other store';
+
+  @override
+  String get customStoreDescription => 'Custom store';
+
+  @override
+  String get defaultStoreBadge => 'Default';
+
+  @override
+  String storeDeleted(String name) {
+    return 'Store «$name» deleted';
+  }
+
+  @override
+  String storeUpdated(String name) {
+    return 'Store «$name» updated';
+  }
+
+  @override
+  String storeAdded(String name) {
+    return 'Store «$name» added';
+  }
+
+  @override
+  String itemsAddedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '$count item',
+    );
+    return 'Added $_temp0';
+  }
+
+  @override
+  String get itemPhotoModalTitle => 'Item photo';
+
+  @override
+  String get takePhoto => 'Take photo';
+
+  @override
+  String get removePhoto => 'Remove photo';
+
+  @override
+  String defaultItemNameBarcode(String code) {
+    return 'Item #$code';
+  }
+
+  @override
+  String get confirmButton => 'Confirm';
+
+  @override
+  String get invalidEmailError => 'Enter a valid email address';
+
+  @override
+  String get emailAlreadyInUseError => 'This email is already registered';
+
+  @override
+  String get weakPasswordError => 'Password must be at least 6 characters';
+
+  @override
+  String get wrongPasswordError => 'Incorrect email or password';
+
+  @override
+  String get userNotFoundError => 'No account found with this email';
+
+  @override
+  String get authFailed => 'Authentication failed. Please try again.';
 }

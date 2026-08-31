@@ -1,5 +1,5 @@
-// lib/core/errors/auth_exception.dart
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../l10n/app_localizations.dart';
 
 /// Коды ошибок авторизации для типизированной обработки в UI.
 enum AuthErrorCode {
@@ -75,6 +75,33 @@ class AuthException implements Exception {
           e.message ?? 'Authentication failed. Please try again.',
           e,
         );
+    }
+  }
+}
+
+extension AuthErrorCodeExt on AuthErrorCode {
+  String localizedMessage(AppLocalizations l10n) {
+    switch (this) {
+      case AuthErrorCode.invalidEmail:
+        return l10n.invalidEmailError;
+      case AuthErrorCode.emailAlreadyInUse:
+        return l10n.emailAlreadyInUseError;
+      case AuthErrorCode.weakPassword:
+        return l10n.weakPasswordError;
+      case AuthErrorCode.wrongPassword:
+        return l10n.wrongPasswordError;
+      case AuthErrorCode.userNotFound:
+        return l10n.userNotFoundError;
+      case AuthErrorCode.networkError:
+        return l10n.noInternetError;
+      case AuthErrorCode.invalidVerificationCode:
+        return l10n.invalidCodeError;
+      case AuthErrorCode.expiredVerificationCode:
+        return l10n.codeExpiredError;
+      case AuthErrorCode.tooManyAttempts:
+        return l10n.tooManyAttemptsError;
+      case AuthErrorCode.unknown:
+        return l10n.authFailed;
     }
   }
 }

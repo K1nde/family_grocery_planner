@@ -7,6 +7,8 @@ import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/data/family_activity_repository.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../features/items/providers/items_providers.dart';
+import '../../../features/stores/models/app_store.dart';
+import '../../../features/stores/providers/stores_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/cards/swipeable_shopping_item_tile.dart';
@@ -37,9 +39,11 @@ class ShoppingListScreen extends ConsumerStatefulWidget {
 class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   int _currentTabIndex = 0;
   late final PageController _pageController;
-  Set<StoreType> _selectedStores = {...StoreType.values};
+  Set<String>? _selectedStoreKeys;
 
-  bool get _isFiltered => _selectedStores.length < StoreType.values.length;
+  bool _isFiltered(List<AppStore> allStores) =>
+      _selectedStoreKeys != null &&
+      _selectedStoreKeys!.length < allStores.length;
 
   @override
   void initState() {
@@ -67,16 +71,30 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   // Маппинг между UI и моделью
   // ---------------------------------------------------------------------------
 
-  StoreType _storeKeyToType(String key) {
-    switch (key) {
-      case 'kroger':
-        return StoreType.kroger;
-      case 'other':
-        return StoreType.other;
-      case 'walmart':
-      default:
-        return StoreType.walmart;
-    }
+  List<ShoppingItem> _getVisibleItems(
+    List<ShoppingItem> items,
+    List<AppStore> allStores,
+  ) {
+    final filtered = !_isFiltered(allStores)
+        ? List.of(items)
+        : items.where((item) {
+            final key = item.storeKey.trim().toLowerCase();
+            if (_selectedStoreKeys!.contains(key)) return true;
+            if ((key == 'other' || key == 'другой') &&
+                _selectedStoreKeys!.contains('other')) {
+              return true;
+            }
+            return false;
+          }).toList();
+
+    filtered.sort((a, b) {
+      if (a.isDone != b.isDone) {
+        return a.isDone ? 1 : -1;
+      }
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+
+    return filtered;
   }
 
   String _storeTypeToKey(StoreType type) {
@@ -90,27 +108,16 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     }
   }
 
-  List<ShoppingItem> _getVisibleItems(List<ShoppingItem> items) {
-    final filtered = !_isFiltered
-        ? List.of(items)
-        : items
-            .where((item) =>
-                _selectedStores.contains(_storeKeyToType(item.storeKey)))
-            .toList();
-
-    filtered.sort((a, b) {
-      if (a.isDone != b.isDone) {
-        return a.isDone ? 1 : -1;
+  int _countForStore(List<ShoppingItem> items, AppStore store) {
+    final targetId = store.id.toLowerCase();
+    return items.where((item) {
+      final itemKey = item.storeKey.trim().toLowerCase();
+      if (itemKey == targetId) return true;
+      if (targetId == 'other' && (itemKey == 'other' || itemKey == 'другой')) {
+        return true;
       }
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-
-    return filtered;
-  }
-
-  int _countFor(List<ShoppingItem> items, StoreType? store) {
-    if (store == null) return items.length;
-    return items.where((item) => _storeKeyToType(item.storeKey) == store).length;
+      return false;
+    }).length;
   }
 
   // ---------------------------------------------------------------------------
@@ -196,7 +203,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
             estimatedPrice: price,
             currency: 'USD',
             note: note,
-            imageUrl: null,
+            imageUrl: itemMap['imageUrl'] as String?,
             isDone: false,
             addedBy: authorName,
             authorAvatarIndex: userProfile?.avatarIndex ?? 0,
@@ -223,7 +230,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         if (mounted) {
           showAppSnackBar(
             context,
-            'Добавлено товаров: ${newItems.length}',
+            context.l10n.itemsAddedCount(newItems.length),
           );
         }
       } catch (e) {
@@ -242,7 +249,8 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       brand: null,
       size: null,
       quantity: result['quantity'] as int,
-      storeKey: _storeTypeToKey(result['store'] as StoreType),
+      storeKey: (result['storeKey'] as String?) ??
+          _storeTypeToKey(result['store'] as StoreType),
       estimatedPrice: result['price'] as double?,
       currency: 'USD',
       note: result['note'] as String?,
@@ -287,7 +295,8 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       brand: item.brand,
       size: item.size,
       quantity: result['quantity'] as int,
-      storeKey: _storeTypeToKey(result['store'] as StoreType),
+      storeKey: (result['storeKey'] as String?) ??
+          _storeTypeToKey(result['store'] as StoreType),
       estimatedPrice: result['price'] as double?,
       currency: item.currency,
       note: result['note'] as String?,
@@ -329,17 +338,20 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   Future<void> _showFilterDialog(
     BuildContext context,
     List<ShoppingItem> allItems,
+    List<AppStore> allStores,
   ) async {
-    Set<StoreType> tempSelected = Set<StoreType>.from(_selectedStores);
+    Set<String> tempSelected = _selectedStoreKeys != null
+        ? Set<String>.from(_selectedStoreKeys!)
+        : allStores.map((s) => s.id.toLowerCase()).toSet();
 
-    final result = await showModalBottomSheet<Set<StoreType>>(
+    final result = await showModalBottomSheet<Set<String>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
-            final isAllSelected = tempSelected.length == StoreType.values.length;
+            final isAllSelected = tempSelected.length == allStores.length;
 
             return Container(
               constraints: BoxConstraints(
@@ -411,7 +423,8 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                                 if (isAllSelected) {
                                   tempSelected.clear();
                                 } else {
-                                  tempSelected = Set<StoreType>.from(StoreType.values);
+                                  tempSelected =
+                                      allStores.map((s) => s.id.toLowerCase()).toSet();
                                 }
                               });
                             },
@@ -458,8 +471,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                                       onChanged: (val) {
                                         setModalState(() {
                                           if (val) {
-                                            tempSelected =
-                                                Set<StoreType>.from(StoreType.values);
+                                            tempSelected = allStores
+                                                .map((s) => s.id.toLowerCase())
+                                                .toSet();
                                           } else {
                                             tempSelected.clear();
                                           }
@@ -472,19 +486,20 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                             ),
                           ),
                           const Divider(color: AppColors.divider, height: 12),
-                          // Каждый отдельный магазин
-                          ...StoreType.values.map((store) {
-                            final isChecked = tempSelected.contains(store);
-                            final count = _countFor(allItems, store);
+                          // Каждый отдельный магазин (стандартный или кастомный)
+                          ...allStores.map((store) {
+                            final storeKey = store.id.toLowerCase();
+                            final isChecked = tempSelected.contains(storeKey);
+                            final count = _countForStore(allItems, store);
 
                             return InkWell(
                               borderRadius: AppRadius.mediumBorder,
                               onTap: () {
                                 setModalState(() {
                                   if (isChecked) {
-                                    tempSelected.remove(store);
+                                    tempSelected.remove(storeKey);
                                   } else {
-                                    tempSelected.add(store);
+                                    tempSelected.add(storeKey);
                                   }
                                 });
                               },
@@ -495,7 +510,17 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                                 ),
                                 child: Row(
                                   children: [
-                                    StoreBadge(store: store),
+                                    StoreSelector.buildStoreLogoForName(
+                                      store.name,
+                                      size: 24,
+                                      iconName: store.iconName,
+                                      customImagePath: store.customImagePath,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    StoreBadge(
+                                      store: store.storeType ?? StoreType.other,
+                                      storeName: store.name,
+                                    ),
                                     const SizedBox(width: 8),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
@@ -524,9 +549,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                                         onChanged: (val) {
                                           setModalState(() {
                                             if (val) {
-                                              tempSelected.add(store);
+                                              tempSelected.add(storeKey);
                                             } else {
-                                              tempSelected.remove(store);
+                                              tempSelected.remove(storeKey);
                                             }
                                           });
                                         },
@@ -552,7 +577,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                             child: SpringyButton(
                               onTap: () {
                                 setModalState(() {
-                                  tempSelected = Set<StoreType>.from(StoreType.values);
+                                  tempSelected = allStores
+                                      .map((s) => s.id.toLowerCase())
+                                      .toSet();
                                 });
                               },
                               child: Container(
@@ -578,7 +605,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                             child: SpringyButton(
                               onTap: () {
                                 final finalSelection = tempSelected.isEmpty
-                                    ? Set<StoreType>.from(StoreType.values)
+                                    ? allStores
+                                        .map((s) => s.id.toLowerCase())
+                                        .toSet()
                                     : tempSelected;
                                 Navigator.of(sheetCtx).pop(finalSelection);
                               },
@@ -620,9 +649,11 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
 
     if (result != null && mounted) {
       setState(() {
-        _selectedStores = result.isEmpty
-            ? Set<StoreType>.from(StoreType.values)
-            : result;
+        if (result.length == allStores.length) {
+          _selectedStoreKeys = null;
+        } else {
+          _selectedStoreKeys = result;
+        }
       });
     }
   }
@@ -774,6 +805,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
 
   Widget _buildShoppingListTab() {
     final listId = ref.watch(currentListIdProvider);
+    final allStores = ref.watch(allStoresProvider);
 
     if (listId == null) {
       return const Scaffold(
@@ -796,12 +828,16 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           onRetry: () => ref.invalidate(itemsStreamProvider(listId)),
         ),
       ),
-      data: (items) => _buildShoppingListContent(items),
+      data: (items) => _buildShoppingListContent(items, allStores),
     );
   }
 
-  Widget _buildShoppingListContent(List<ShoppingItem> items) {
-    final visibleItems = _getVisibleItems(items);
+  Widget _buildShoppingListContent(
+    List<ShoppingItem> items,
+    List<AppStore> allStores,
+  ) {
+    final isFiltered = _isFiltered(allStores);
+    final visibleItems = _getVisibleItems(items, allStores);
     final pendingItems = visibleItems.where((item) => !item.isDone).toList();
     final purchasedItems = visibleItems.where((item) => item.isDone).toList();
 
@@ -850,7 +886,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                       padding: const EdgeInsets.only(right: 14),
                       child: SpringyButton(
                         scaleDown: 0.88,
-                        onTap: () => _showFilterDialog(context, items),
+                        onTap: () => _showFilterDialog(context, items, allStores),
                         child: Container(
                           width: 38,
                           height: 38,
@@ -858,14 +894,14 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                             color: AppColors.background,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: _isFiltered
+                              color: isFiltered
                                   ? AppColors.primaryShadow
                                   : AppColors.divider,
-                              width: _isFiltered ? 1.5 : 1.0,
+                              width: isFiltered ? 1.5 : 1.0,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: _isFiltered
+                                color: isFiltered
                                     ? AppColors.primaryShadow
                                     : AppColors.divider,
                                 offset: const Offset(0, 2),
@@ -876,8 +912,8 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                           child: Center(
                             child: FunnelIcon(
                               size: 18,
-                              strokeWidth: _isFiltered ? 2.0 : 1.6,
-                              color: _isFiltered
+                              strokeWidth: isFiltered ? 2.0 : 1.6,
+                              color: isFiltered
                                   ? AppColors.primaryShadow
                                   : AppColors.textPrimary,
                             ),
@@ -900,7 +936,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                 if (visibleItems.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
-                    child: _isFiltered
+                    child: isFiltered
                         ? EmptyState(
                             icon: Icons.filter_alt_off_outlined,
                             title: context.l10n.noFilterResultsTitle,

@@ -299,5 +299,96 @@
   "scanManualAction": "Найти товар",
   "scanBarcodeNotFound": "Штрихкод не найден в каталоге",
   "scanBarcodeHint": "Штрихкод (например, 4600123456789)",
-  "simulateScan": "Тестовый штрихкод"
+  "simulateScan": "Тестовый штрихкод",
+  "storesSettings": "Магазины",
+  "storesSettingsSubtitle": "Настройка списка магазинов",
+  "standardStores": "Стандартные сети",
+  "customStores": "Мои магазины",
+  "addCustomStore": "Добавить магазин",
+  "editCustomStore": "Редактировать магазин",
+  "deleteCustomStore": "Удалить магазин",
+  "storeNameLabel": "Название магазина",
+  "storeNameHint": "Например, ВкусВилл, Costco, Ашан",
+  "storeAlreadyExists": "Такой магазин уже есть в списке",
+  "deleteStoreConfirm": "Вы уверены, что хотите удалить магазин «{name}»?",
+  "@deleteStoreConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noCustomStoresYet": "Вы пока не добавили свои магазины",
+  "addCustomStorePrompt": "Добавьте магазины, которые вы посещаете, чтобы быстро выбирать их в карточке товара.",
+  "storeNameEmptyError": "Введите название магазина",
+  "storeIconLabel": "Иконка или логотип",
+  "chooseFromGallery": "Выбрать из галереи",
+  "chooseBuiltinIcon": "Выбрать иконку",
+  "removeStorePhoto": "Удалить фото",
+  "storePhotoAdded": "Фото выбрано",
+  "notifyItemAdded": "Добавление товара",
+  "notifyItemAddedSubtitle": "Оповещения о новых товарах в списке",
+  "notifyItemDeleted": "Удаление товаров",
+  "notifyItemDeletedSubtitle": "Когда товары удаляются из списка",
+  "notifyItemEdited": "Редактирование товара",
+  "notifyItemEditedSubtitle": "Изменения названия, цены или заметок",
+  "notifyItemStatusChanged": "Изменение статуса товара",
+  "notifyItemStatusChangedSubtitle": "Отметки «Куплено» и «Нужно купить»",
+  "notifyUserJoinedFamily": "Добавление пользователя в семью",
+  "notifyUserJoinedFamilySubtitle": "Когда новый участник присоединяется",
+  "walmartDescription": "Крупнейшая торговая сеть",
+  "krogerDescription": "Сеть супермаркетов США",
+  "otherStoreDescription": "Рынок или любой другой магазин",
+  "customStoreDescription": "Пользовательский магазин",
+  "defaultStoreBadge": "Базовый",
+  "storeDeleted": "Магазин «{name}» удален",
+  "@storeDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeUpdated": "Магазин «{name}» обновлен",
+  "@storeUpdated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "storeAdded": "Магазин «{name}» добавлен",
+  "@storeAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "itemsAddedCount": "Добавлено товаров: {count}",
+  "@itemsAddedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "itemPhotoModalTitle": "Фотография товара",
+  "takePhoto": "Сделать снимок",
+  "removePhoto": "Удалить фото",
+  "defaultItemNameBarcode": "Товар #{code}",
+  "@defaultItemNameBarcode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmButton": "Подтвердить",
+  "invalidEmailError": "Введите корректный адрес эл. почты",
+  "emailAlreadyInUseError": "Этот email уже зарегистрирован",
+  "weakPasswordError": "Пароль должен содержать минимум 6 символов",
+  "wrongPasswordError": "Неверный email или пароль",
+  "userNotFoundError": "Аккаунт с таким email не найден",
+  "authFailed": "Ошибка авторизации. Попробуйте еще раз."
 }

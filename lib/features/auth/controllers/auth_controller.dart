@@ -111,7 +111,24 @@ class AuthController extends Notifier<AsyncValue<void>> {
 
   Future<void> signOut() => ref.read(authServiceProvider).signOut();
 
-  /// Текст inline-ошибки для UI (если она есть).
+  /// Код ошибки для локализации в UI.
+  AuthErrorCode? get errorCode {
+    final error = state.error;
+    if (error is AuthException) return error.code;
+    return null;
+  }
+
+  /// Текст inline-ошибки для UI с поддержкой локализации.
+  String? getLocalizedErrorMessage(dynamic l10n) {
+    final code = errorCode;
+    if (code != null) return code.localizedMessage(l10n);
+    final error = state.error;
+    if (error is AuthException) return error.userMessage;
+    if (error != null) return error.toString();
+    return null;
+  }
+
+  /// Текст inline-ошибки для UI (fallback).
   String? get errorMessage {
     final error = state.error;
     if (error is AuthException) return error.userMessage;

@@ -133,6 +133,42 @@ void main() {
       expect(items2[3].name.contains('Сок'), isTrue);
     });
 
+    test('парсит сплошную диктовку списка без союзов и знаков препинания', () {
+      const phrase = 'молоко две пачки 30 рублей хлеб одна булка масло растительное';
+      final items = VoiceItemParser.parseMultiple(phrase);
+
+      expect(items.length, 3);
+      expect(items[0].name, 'Молоко');
+      expect(items[0].quantity, 2);
+      expect(items[0].unit, 'пач');
+      expect(items[0].estimatedPrice, 30.0);
+
+      expect(items[1].name, 'Хлеб');
+      expect(items[1].quantity, 1);
+      expect(items[1].unit, 'шт');
+
+      expect(items[2].name, 'Масло растительное');
+      expect(items[2].quantity, 1);
+    });
+
+    test('парсит перечисление нескольких товаров с количествами без союзов', () {
+      const phrase = '2 молока 3 хлеба 1 масло в крогер';
+      final items = VoiceItemParser.parseMultiple(phrase);
+
+      expect(items.length, 3);
+      expect(items[0].name, 'Молоко');
+      expect(items[0].quantity, 2);
+      expect(items[0].store, StoreType.kroger);
+
+      expect(items[1].name, 'Хлеб');
+      expect(items[1].quantity, 3);
+      expect(items[1].store, StoreType.kroger);
+
+      expect(items[2].name, 'Масло');
+      expect(items[2].quantity, 1);
+      expect(items[2].store, StoreType.kroger);
+    });
+
     test('парсит сложные фразы с единицами измерения и склонениями', () {
       const phrase1 = 'три бутылки кефира по 75 рублей в крогере';
       final res1 = VoiceItemParser.parse(phrase1);

@@ -1,1 +1,28 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"family-grocery-planner-d6c67","appId":"1:58227914220:android:ab29a29a3fa5f23e89bcc9","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"family-grocery-planner-d6c67","configurations":{"android":"1:58227914220:android:ab29a29a3fa5f23e89bcc9","ios":"1:58227914220:ios:cf0513222787ced689bcc9","macos":"1:58227914220:ios:cf0513222787ced689bcc9","web":"1:58227914220:web:ddae35a8d0cf819889bcc9","windows":"1:58227914220:web:5039e8922e34244d89bcc9"}}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "family-grocery-planner-d6c67",
+          "appId": "1:58227914220:android:ab29a29a3fa5f23e89bcc9",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "family-grocery-planner-d6c67",
+          "configurations": {
+            "android": "1:58227914220:android:ab29a29a3fa5f23e89bcc9",
+            "ios": "1:58227914220:ios:cf0513222787ced689bcc9",
+            "macos": "1:58227914220:ios:cf0513222787ced689bcc9",
+            "web": "1:58227914220:web:ddae35a8d0cf819889bcc9",
+            "windows": "1:58227914220:web:5039e8922e34244d89bcc9"
+          }
+        }
+      }
+    }
+  }
+}

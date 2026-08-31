@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../chips/store_badge.dart';
 import '../fields/store_selector.dart';
@@ -19,6 +18,7 @@ class ShoppingItemTile extends StatelessWidget {
     super.key,
     required this.name,
     required this.store,
+    this.storeName,
     required this.quantity,
     required this.status,
     this.estimatedPrice,
@@ -32,6 +32,7 @@ class ShoppingItemTile extends StatelessWidget {
 
   final String name;
   final StoreType store;
+  final String? storeName;
   final int quantity;
   final double? estimatedPrice;
   final String? note;
@@ -49,29 +50,52 @@ class ShoppingItemTile extends StatelessWidget {
   Widget _buildImageBlock(BuildContext context, bool isPurchased) {
     final img = imageUrl?.trim();
     if (img != null && img.isNotEmpty) {
-      if (img.startsWith('http://') || img.startsWith('https://')) {
-        return Image.network(
-          img,
-          fit: BoxFit.cover,
-          cacheWidth: 200,
-          cacheHeight: 200,
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return _buildPlaceholder(isPurchased);
-          },
-          errorBuilder: (context, error, stackTrace) =>
-              _buildPlaceholder(isPurchased),
+      final secureUrl =
+          img.startsWith('http://') ? 'https://${img.substring(7)}' : img;
+      if (secureUrl.startsWith('https://')) {
+        return Container(
+          color: isPurchased
+              ? const Color(0xFFF3F4F6)
+              : const Color(0xFFF8FAFC),
+          padding: const EdgeInsets.all(6),
+          child: Center(
+            child: Image.network(
+              secureUrl,
+              fit: BoxFit.contain,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return const Center(
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.primaryAccent,
+                    ),
+                  ),
+                );
+              },
+              errorBuilder: (context, error, stackTrace) =>
+                  _buildPlaceholder(isPurchased),
+            ),
+          ),
         );
       }
       final file = File(img);
       if (file.existsSync()) {
-        return Image.file(
-          file,
-          fit: BoxFit.cover,
-          cacheWidth: 200,
-          cacheHeight: 200,
-          errorBuilder: (context, error, stackTrace) =>
-              _buildPlaceholder(isPurchased),
+        return Container(
+          color: isPurchased
+              ? const Color(0xFFF3F4F6)
+              : const Color(0xFFF8FAFC),
+          padding: const EdgeInsets.all(6),
+          child: Center(
+            child: Image.file(
+              file,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) =>
+                  _buildPlaceholder(isPurchased),
+            ),
+          ),
         );
       }
     }
@@ -197,6 +221,10 @@ class ShoppingItemTile extends StatelessWidget {
     );
 
     return Container(
+      constraints: const BoxConstraints(
+        minHeight: 74,
+        maxHeight: 96,
+      ),
       decoration: BoxDecoration(
         color: isPurchased
             ? const Color(0xFFF9FAFB)
@@ -222,9 +250,9 @@ class ShoppingItemTile extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Левый блок с изображением товара
+              // Левый блок с изображением товара (фиксированная ширина, не раздувает высоту карточки)
               SizedBox(
-                width: 80,
+                width: 76,
                 child: _buildImageBlock(context, isPurchased),
               ),
 
@@ -244,13 +272,11 @@ class ShoppingItemTile extends StatelessWidget {
                   child: InkWell(
                     onTap: onTap,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: 10,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisSize: MainAxisSize.max,
                         children: [
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,10 +291,13 @@ class ShoppingItemTile extends StatelessWidget {
                                         ? FontWeight.w600
                                         : FontWeight.w700,
                                     color: titleColor,
+                                    fontSize: 14,
+                                    height: 1.2,
                                   ),
                                 ),
                               ),
-                              if (price != null)
+                              if (price != null) ...[
+                                const SizedBox(width: 6),
                                 Text(
                                   _formatUsd(lineTotal ?? price),
                                   maxLines: 1,
@@ -276,8 +305,10 @@ class ShoppingItemTile extends StatelessWidget {
                                   style: AppTextStyles.titleSmall.copyWith(
                                     fontWeight: FontWeight.w700,
                                     color: priceColor,
+                                    fontSize: 13,
                                   ),
                                 ),
+                              ],
                             ],
                           ),
                           if (note != null && note!.isNotEmpty) ...[
@@ -288,21 +319,23 @@ class ShoppingItemTile extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.bodySecondary.copyWith(
                                 color: noteColor,
+                                fontSize: 12,
                               ),
                             ),
                           ],
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 4),
 
                           // Нижний ряд с компактными фиксированными слотами (Магазин, Количество, Автор)
                           Row(
                             children: [
                               // Слот 1: Магазин (компактная фиксированная ширина)
                               SizedBox(
-                                width: 62,
+                                width: 68,
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: StoreBadge(
                                     store: store,
+                                    storeName: storeName,
                                     muted: isPurchased,
                                   ),
                                 ),

@@ -131,6 +131,14 @@ class FamilyRepository {
     await batch.commit();
   }
 
+  /// Обновляет список пользовательских магазинов семьи
+  Future<void> updateCustomStores(String familyId, List<String> customStores) async {
+    await _col.doc(familyId).update({
+      'customStores': customStores,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   /// Генерирует 6-символьный invite code.
   String _generateInviteCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

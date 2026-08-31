@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/app_localizations_ext.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
@@ -10,10 +11,13 @@ Future<bool?> showAppConfirmDialog(
   BuildContext context, {
   required String title,
   required String message,
-  String confirmLabel = 'Confirm',
-  String cancelLabel = 'Cancel',
+  String? confirmLabel,
+  String? cancelLabel,
   bool isDestructive = false,
 }) {
+  final effectiveConfirm = confirmLabel ?? context.l10n.confirmButton;
+  final effectiveCancel = cancelLabel ?? context.l10n.cancel;
+
   return showDialog<bool?>(
     context: context,
     builder: (context) {
@@ -36,7 +40,7 @@ Future<bool?> showAppConfirmDialog(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Text(
-                cancelLabel,
+                effectiveCancel,
                 style: AppTextStyles.bodyPrimary.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -61,7 +65,7 @@ Future<bool?> showAppConfirmDialog(
                 ],
               ),
               child: Text(
-                confirmLabel,
+                effectiveConfirm,
                 style: AppTextStyles.bodyPrimary.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,

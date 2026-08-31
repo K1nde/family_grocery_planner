@@ -713,4 +713,163 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get simulateScan => 'Тестовый штрихкод';
+
+  @override
+  String get storesSettings => 'Магазины';
+
+  @override
+  String get storesSettingsSubtitle => 'Настройка списка магазинов';
+
+  @override
+  String get standardStores => 'Стандартные сети';
+
+  @override
+  String get customStores => 'Мои магазины';
+
+  @override
+  String get addCustomStore => 'Добавить магазин';
+
+  @override
+  String get editCustomStore => 'Редактировать магазин';
+
+  @override
+  String get deleteCustomStore => 'Удалить магазин';
+
+  @override
+  String get storeNameLabel => 'Название магазина';
+
+  @override
+  String get storeNameHint => 'Например, ВкусВилл, Costco, Ашан';
+
+  @override
+  String get storeAlreadyExists => 'Такой магазин уже есть в списке';
+
+  @override
+  String deleteStoreConfirm(String name) {
+    return 'Вы уверены, что хотите удалить магазин «$name»?';
+  }
+
+  @override
+  String get noCustomStoresYet => 'Вы пока не добавили свои магазины';
+
+  @override
+  String get addCustomStorePrompt =>
+      'Добавьте магазины, которые вы посещаете, чтобы быстро выбирать их в карточке товара.';
+
+  @override
+  String get storeNameEmptyError => 'Введите название магазина';
+
+  @override
+  String get storeIconLabel => 'Иконка или логотип';
+
+  @override
+  String get chooseBuiltinIcon => 'Выбрать иконку';
+
+  @override
+  String get removeStorePhoto => 'Удалить фото';
+
+  @override
+  String get storePhotoAdded => 'Фото выбрано';
+
+  @override
+  String get notifyItemAdded => 'Добавление товара';
+
+  @override
+  String get notifyItemAddedSubtitle => 'Оповещения о новых товарах в списке';
+
+  @override
+  String get notifyItemDeleted => 'Удаление товаров';
+
+  @override
+  String get notifyItemDeletedSubtitle => 'Когда товары удаляются из списка';
+
+  @override
+  String get notifyItemEdited => 'Редактирование товара';
+
+  @override
+  String get notifyItemEditedSubtitle => 'Изменения названия, цены или заметок';
+
+  @override
+  String get notifyItemStatusChanged => 'Изменение статуса товара';
+
+  @override
+  String get notifyItemStatusChangedSubtitle =>
+      'Отметки «Куплено» и «Нужно купить»';
+
+  @override
+  String get notifyUserJoinedFamily => 'Добавление пользователя в семью';
+
+  @override
+  String get notifyUserJoinedFamilySubtitle =>
+      'Когда новый участник присоединяется';
+
+  @override
+  String get walmartDescription => 'Крупнейшая торговая сеть';
+
+  @override
+  String get krogerDescription => 'Сеть супермаркетов США';
+
+  @override
+  String get otherStoreDescription => 'Рынок или любой другой магазин';
+
+  @override
+  String get customStoreDescription => 'Пользовательский магазин';
+
+  @override
+  String get defaultStoreBadge => 'Базовый';
+
+  @override
+  String storeDeleted(String name) {
+    return 'Магазин «$name» удален';
+  }
+
+  @override
+  String storeUpdated(String name) {
+    return 'Магазин «$name» обновлен';
+  }
+
+  @override
+  String storeAdded(String name) {
+    return 'Магазин «$name» добавлен';
+  }
+
+  @override
+  String itemsAddedCount(int count) {
+    return 'Добавлено товаров: $count';
+  }
+
+  @override
+  String get itemPhotoModalTitle => 'Фотография товара';
+
+  @override
+  String get takePhoto => 'Сделать снимок';
+
+  @override
+  String get removePhoto => 'Удалить фото';
+
+  @override
+  String defaultItemNameBarcode(String code) {
+    return 'Товар #$code';
+  }
+
+  @override
+  String get confirmButton => 'Подтвердить';
+
+  @override
+  String get invalidEmailError => 'Введите корректный адрес эл. почты';
+
+  @override
+  String get emailAlreadyInUseError => 'Этот email уже зарегистрирован';
+
+  @override
+  String get weakPasswordError => 'Пароль должен содержать минимум 6 символов';
+
+  @override
+  String get wrongPasswordError => 'Неверный email или пароль';
+
+  @override
+  String get userNotFoundError => 'Аккаунт с таким email не найден';
+
+  @override
+  String get authFailed => 'Ошибка авторизации. Попробуйте еще раз.';
 }

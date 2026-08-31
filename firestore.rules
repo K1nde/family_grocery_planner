@@ -8,8 +8,9 @@ service cloud.firestore {
     
     function isFamilyMember(familyId) {
       return isSignedIn() && (
-        request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberIds ||
-        get(/databases/$(database)/documents/families/$(familyId)).data.ownerId == request.auth.uid
+        (request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberIds) ||
+        (get(/databases/$(database)/documents/families/$(familyId)).data.ownerId == request.auth.uid) ||
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.familyId == familyId)
       );
     }
 
@@ -105,6 +106,20 @@ service cloud.firestore {
       // ПОДКОЛЛЕКЦИЯ: transactions (Финансовые транзакции семьи)
       // ─────────────────────────────────────────────────────────
       match /transactions/{transactionId} {
+        allow read, write: if isFamilyMember(familyId);
+      }
+
+      // ─────────────────────────────────────────────────────────
+      // ПОДКОЛЛЕКЦИЯ: activities (Лента событий семьи)
+      // ─────────────────────────────────────────────────────────
+      match /activities/{activityId} {
+        allow read, write: if isFamilyMember(familyId);
+      }
+
+      // ─────────────────────────────────────────────────────────
+      // ПОДКОЛЛЕКЦИЯ: barcode_cache (Семейная база штрихкодов)
+      // ─────────────────────────────────────────────────────────
+      match /barcode_cache/{barcode} {
         allow read, write: if isFamilyMember(familyId);
       }
     }

@@ -6,29 +6,25 @@ service cloud.firestore {
       return request.auth != null;
     }
     
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function isFamilyMember(familyId) {
+      return isSignedIn() && (
+        (request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberIds) ||
+        (get(/databases/$(database)/documents/families/$(familyId)).data.ownerId == request.auth.uid) ||
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.familyId == familyId)
+      );
     }
 
     // =========================================================
     // КОЛЛЕКЦИЯ: email_verifications (Коды подтверждения почты)
     // =========================================================
     match /email_verifications/{email} {
-      // Разрешено чтение конкретного документа (get) для проверки кода,
-      // но запрещен листинг (list) всей коллекции для безопасности.
       allow get: if true;
       allow list: if false;
-
-      // Создание нового кода верификации (валидация формата: 6 цифр, attempts: 0)
       allow create: if request.resource.data.email == email &&
                        request.resource.data.code is string &&
                        request.resource.data.code.size() == 6 &&
                        request.resource.data.attempts == 0;
-
-      // Обновление счетчика попыток или времени истечения
       allow update: if request.resource.data.email == resource.data.email;
-
-      // Удаление документа после успешной проверки кода
       allow delete: if true;
     }
 
@@ -36,53 +32,54 @@ service cloud.firestore {
     // КОЛЛЕКЦИЯ: mail (Очередь отправки писем)
     // =========================================================
     match /mail/{mailId} {
-      // Разрешено добавление писем в очередь на отправку
       allow create: if true;
       allow read, update, delete: if false;
     }
     
     // =========================================================
-    // КОЛЛЕКЦИЯ: users
+    // КОЛЛЕКЦИЯ: users (Профили пользователей)
     // =========================================================
     match /users/{userId} {
-      allow read, write: if isSignedIn() && request.auth.uid == userId;
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isSignedIn() && (
+        request.auth.uid == userId ||
+        (
+          resource.data.familyId != null &&
+          get(/databases/$(database)/documents/families/$(resource.data.familyId)).data.ownerId == request.auth.uid
+        )
+      );
+      allow delete: if isSignedIn() && request.auth.uid == userId;
     }
     
     // =========================================================
-    // КОЛЛЕКЦИЯ: families
+    // КОЛЛЕКЦИЯ: families (Семьи и подколлекции)
     // =========================================================
     match /families/{familyId} {
-      // Читать может любой авторизованный пользователь
-      // (нужно для invite flow — пользователь ещё не в семье,
-      // но должен иметь возможность прочитать её по invite code)
       allow read: if isSignedIn();
-      
-      // Создавать может любой авторизованный пользователь
       allow create: if isSignedIn();
-      
-      // Обновлять можно, если:
-      // - пользователь уже состоит в семье (owner/member), ИЛИ
-      // - пользователь добавляет себя в memberIds (join by invite code)
       allow update: if isSignedIn() && (
         request.auth.uid in resource.data.memberIds ||
-        request.auth.uid in request.resource.data.memberIds
+        request.auth.uid in request.resource.data.memberIds ||
+        resource.data.ownerId == request.auth.uid
       );
-      
-      // Удалять может только участник семьи
-      allow delete: if isSignedIn() && request.auth.uid in resource.data.memberIds;
-    }
-    
-    // =========================================================
-    // КОЛЛЕКЦИЯ: items
-    // =========================================================
-    match /items/{itemId} {
-      allow read: if isSignedIn();
-      
-      allow create: if isSignedIn() && 
-                       request.resource.data.familyId == getUserData().familyId;
-      
-      allow update, delete: if isSignedIn() && 
-                               resource.data.familyId == getUserData().familyId;
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      match /items/{itemId} {
+        allow read, write: if isFamilyMember(familyId);
+      }
+
+      match /transactions/{transactionId} {
+        allow read, write: if isFamilyMember(familyId);
+      }
+
+      match /activities/{activityId} {
+        allow read, write: if isFamilyMember(familyId);
+      }
+
+      match /barcode_cache/{barcode} {
+        allow read, write: if isFamilyMember(familyId);
+      }
     }
   }
 }

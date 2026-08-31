@@ -99,16 +99,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       return;
     }
 
-    final message = controller.errorMessage;
+    final message = controller.getLocalizedErrorMessage(context.l10n);
     debugPrint('👉 [AuthScreen] Auth failed with message: $message');
     if (message == null) return;
 
-    if (message == 'No internet connection. Try again.') {
-      showAppSnackBar(context, context.l10n.noInternetError);
-    } else {
-      showAppSnackBar(context, message);
-      setState(() => _serverError = message);
-    }
+    showAppSnackBar(context, message);
+    setState(() => _serverError = message);
   }
 
   void _toggleMode() {
