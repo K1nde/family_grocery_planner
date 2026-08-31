@@ -137,6 +137,8 @@ class ItemsRepository {
       note: data['note'] as String?,
       isDone: data['isDone'] as bool? ?? false,
       addedBy: data['addedBy'] as String? ?? '',
+      authorAvatarIndex: (data['authorAvatarIndex'] as num?)?.toInt(),
+      imageUrl: data['imageUrl'] as String?,
       updatedAt: _toDateTime(data['updatedAt']) ?? DateTime.now(),
     );
   }
@@ -155,6 +157,8 @@ class ItemsRepository {
       'note': item.note,
       'isDone': item.isDone,
       'addedBy': item.addedBy,
+      'authorAvatarIndex': item.authorAvatarIndex,
+      'imageUrl': item.imageUrl,
       if (isNew) 'createdAt': FieldValue.serverTimestamp(),
     };
   }

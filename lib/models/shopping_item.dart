@@ -16,6 +16,8 @@ class ShoppingItem {
     this.note,
     this.isDone = false,
     required this.addedBy,
+    this.authorAvatarIndex,
+    this.imageUrl,
     required this.updatedAt,
   });
 
@@ -25,82 +27,51 @@ class ShoppingItem {
   final String listId;
 
   /// Семья, к которой относится товар.
-  ///
-  /// Поле удобно хранить денормализованно,
-  /// чтобы упрощать security rules и запросы.
   final String familyId;
 
   /// Название товара.
-  ///
-  /// Пример:
-  /// "Milk"
   final String name;
 
   /// Бренд.
-  ///
-  /// Пример:
-  /// "Horizon"
   final String? brand;
 
   /// Размер/объем/вес.
-  ///
-  /// Пример:
-  /// "1 gal"
-  /// "2 lb bag"
   final String? size;
 
   /// Количество.
-  ///
-  /// Минимальное значение в UI должно быть 1.
   final int quantity;
 
   /// Ключ магазина.
-  ///
-  /// Хранится как строка из [StoreKey]:
-  /// - "walmart"
-  /// - "kroger"
-  /// - "other"
   final String storeKey;
 
   /// Примерная цена.
-  ///
-  /// Для MVP используем double.
-  /// Если позже захочется более строгой точности,
-  /// лучше перевести в estimatedPriceCents: int.
   final double? estimatedPrice;
 
   /// Валюта.
-  ///
-  /// В MVP рынок US, поэтому дефолт USD.
   final String currency;
 
   /// Заметка.
-  ///
-  /// Пример:
-  /// "2% milk"
   final String? note;
 
   /// Флаг покупки.
-  ///
-  /// false -> Planned
-  /// true  -> Purchased
   final bool isDone;
 
-  /// UID пользователя, который добавил товар.
+  /// Имя/UID пользователя, который добавил товар.
   final String addedBy;
 
+  /// Индекс иконки-аватара пользователя из профиля.
+  final int? authorAvatarIndex;
+
+  /// Ссылка на изображение или локальный путь к файлу.
+  final String? imageUrl;
+
   /// Дата последнего обновления.
-  ///
-  /// В репозитории при записи лучше использовать
-  /// FieldValue.serverTimestamp() вместо локального времени.
   final DateTime updatedAt;
 
   /// Удобный getter для UI.
   StoreKey get store => StoreKey.fromValue(storeKey);
 
   /// Примерная сумма по строке товара.
-  ///
-  /// Если цена не указана, возвращает 0.
   double get estimatedTotal {
     final price = estimatedPrice;
     if (price == null) return 0;
@@ -122,6 +93,8 @@ class ShoppingItem {
       note: map['note'] as String?,
       isDone: map['isDone'] as bool? ?? false,
       addedBy: map['addedBy'] as String? ?? '',
+      authorAvatarIndex: (map['authorAvatarIndex'] as num?)?.toInt(),
+      imageUrl: map['imageUrl'] as String?,
       updatedAt: parseFirestoreDate(map['updatedAt']),
     );
   }
@@ -141,6 +114,8 @@ class ShoppingItem {
       'note': note,
       'isDone': isDone,
       'addedBy': addedBy,
+      'authorAvatarIndex': authorAvatarIndex,
+      if (imageUrl != null) 'imageUrl': imageUrl,
       'updatedAt': toFirestoreDate(updatedAt),
     };
   }
@@ -163,6 +138,10 @@ class ShoppingItem {
     bool clearNote = false,
     bool? isDone,
     String? addedBy,
+    int? authorAvatarIndex,
+    bool clearAuthorAvatarIndex = false,
+    String? imageUrl,
+    bool clearImageUrl = false,
     DateTime? updatedAt,
   }) {
     return ShoppingItem(
@@ -170,17 +149,21 @@ class ShoppingItem {
       listId: listId ?? this.listId,
       familyId: familyId ?? this.familyId,
       name: name ?? this.name,
-      brand: clearBrand ? null : brand ?? this.brand,
-      size: clearSize ? null : size ?? this.size,
+      brand: clearBrand ? null : (brand ?? this.brand),
+      size: clearSize ? null : (size ?? this.size),
       quantity: quantity ?? this.quantity,
       storeKey: storeKey ?? this.storeKey,
       estimatedPrice: clearEstimatedPrice
           ? null
-          : estimatedPrice ?? this.estimatedPrice,
+          : (estimatedPrice ?? this.estimatedPrice),
       currency: currency ?? this.currency,
-      note: clearNote ? null : note ?? this.note,
+      note: clearNote ? null : (note ?? this.note),
       isDone: isDone ?? this.isDone,
       addedBy: addedBy ?? this.addedBy,
+      authorAvatarIndex: clearAuthorAvatarIndex
+          ? null
+          : (authorAvatarIndex ?? this.authorAvatarIndex),
+      imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }

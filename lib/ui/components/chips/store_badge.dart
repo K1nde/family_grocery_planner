@@ -42,8 +42,8 @@ class StoreBadge extends StatelessWidget {
       opacity: muted ? 0.65 : 1,
       child: Container(
         padding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 4,
+          horizontal: 6,
+          vertical: 2.5,
         ),
         decoration: BoxDecoration(
           color: _background(),

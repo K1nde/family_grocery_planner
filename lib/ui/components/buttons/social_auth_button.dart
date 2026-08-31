@@ -12,11 +12,18 @@ class SocialAuthButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.minHeight = 42,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: AppSpacing.sm,
+    ),
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final double minHeight;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +33,7 @@ class SocialAuthButton extends StatelessWidget {
       child: SpringyButton(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: BoxConstraints(minHeight: minHeight),
           decoration: BoxDecoration(
             color: AppColors.background,
             borderRadius: AppRadius.mediumBorder,
@@ -34,22 +41,26 @@ class SocialAuthButton extends StatelessWidget {
             boxShadow: const [
               BoxShadow(
                 color: AppColors.divider,
-                offset: Offset(0, 4),
+                offset: Offset(0, 3),
                 blurRadius: 0,
               ),
             ],
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
+            padding: padding,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 20, color: AppColors.textDark),
-                const SizedBox(width: AppSpacing.sm),
-                Text(label, style: AppTextStyles.authSocialButton),
+                Icon(icon, size: 18, color: AppColors.textDark),
+                const SizedBox(width: AppSpacing.xs + 2),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: AppTextStyles.authSocialButton,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
           ),
@@ -57,4 +68,4 @@ class SocialAuthButton extends StatelessWidget {
       ),
     );
   }
-}
+}

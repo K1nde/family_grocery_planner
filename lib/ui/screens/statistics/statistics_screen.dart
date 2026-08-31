@@ -106,8 +106,8 @@ class StatisticsScreen extends ConsumerWidget {
                 surfaceTintColor: Colors.transparent,
                 elevation: 0,
                 scrolledUnderElevation: 0,
-                floating: true,
-                snap: true,
+                floating: false,
+                snap: false,
                 bottom: const PreferredSize(
                   preferredSize: Size.fromHeight(1.0),
                   child: Divider(
@@ -210,7 +210,6 @@ class _MonthExpensesCard extends StatelessWidget {
                   capitalizedMonth,
                   style: AppTextStyles.labelSmall.copyWith(
                     fontWeight: FontWeight.w600,
-                    fontSize: 11,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -227,9 +226,8 @@ class _MonthExpensesCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     formatCurrencySmart(totalSpent),
-                    style: AppTextStyles.headlineMedium.copyWith(
+                    style: AppTextStyles.headlineLarge.copyWith(
                       fontWeight: FontWeight.w800,
-                      fontSize: 28,
                       color: AppColors.textPrimary,
                     ),
                   ),
@@ -258,7 +256,6 @@ class _MonthExpensesCard extends StatelessWidget {
                       context.l10n.itemsPurchasedCount(purchasedCount),
                       style: AppTextStyles.labelSmall.copyWith(
                         fontWeight: FontWeight.w700,
-                        fontSize: 11,
                         color: AppColors.primaryShadow,
                       ),
                     ),
@@ -352,7 +349,6 @@ class _ExpenseDynamicsCardState extends State<_ExpenseDynamicsCard> {
                 context.l10n.last6Months,
                 style: AppTextStyles.labelSmall.copyWith(
                   color: AppColors.textSecondary,
-                  fontSize: 11,
                 ),
               ),
             ],
@@ -406,7 +402,6 @@ class _ExpenseDynamicsCardState extends State<_ExpenseDynamicsCard> {
                       child: Text(
                         p.label,
                         style: AppTextStyles.labelSmall.copyWith(
-                          fontSize: 11,
                           fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                           color: isSelected
                               ? AppColors.primaryShadow
@@ -477,7 +472,7 @@ class _SmoothLineChartPainter extends CustomPainter {
         text: valStr,
         style: AppTextStyles.labelSmall.copyWith(
           color: AppColors.textTertiary,
-          fontSize: 10,
+          fontSize: AppFontSizes.badge,
           fontWeight: FontWeight.w600,
         ),
       );
@@ -578,7 +573,7 @@ class _SmoothLineChartPainter extends CustomPainter {
           style: AppTextStyles.labelSmall.copyWith(
             color: Colors.white,
             fontWeight: FontWeight.w700,
-            fontSize: 10,
+            fontSize: AppFontSizes.badge,
           ),
         );
         final textPainter = TextPainter(
@@ -717,7 +712,6 @@ class _PurchaseCategoriesCard extends StatelessWidget {
                 context.l10n.categoriesSubtitle,
                 style: AppTextStyles.labelSmall.copyWith(
                   color: AppColors.textSecondary,
-                  fontSize: 11,
                 ),
               ),
             ],
@@ -1182,7 +1176,6 @@ class _InteractiveDayRowState extends State<_InteractiveDayRow> {
                           text: ' (${context.l10n.itemsCountShort(widget.items.length)})',
                           style: AppTextStyles.labelSmall.copyWith(
                             color: AppColors.textTertiary,
-                            fontSize: 11,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -1251,7 +1244,6 @@ class _InteractiveDayRowState extends State<_InteractiveDayRow> {
                               '${item.quantity} шт.  ',
                               style: AppTextStyles.labelSmall.copyWith(
                                 color: AppColors.textTertiary,
-                                fontSize: 11,
                               ),
                             ),
                           const SizedBox(width: 4),

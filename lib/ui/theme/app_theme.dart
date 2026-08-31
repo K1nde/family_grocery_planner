@@ -35,10 +35,10 @@ abstract class AppTheme {
 
     final textTheme = TextTheme(
       // Заголовки (через AppFonts.header)
-      displayLarge: AppFonts.header(fontSize: 57, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
-      displayMedium: AppFonts.header(fontSize: 45, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
-      displaySmall: AppFonts.header(fontSize: 36, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
-      headlineLarge: AppFonts.header(fontSize: 32, fontWeight: FontWeight.w700, color: colorScheme.onSurface),
+      displayLarge: AppFonts.header(fontSize: 45, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
+      displayMedium: AppFonts.header(fontSize: 36, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
+      displaySmall: AppFonts.header(fontSize: 28, fontWeight: FontWeight.w400, color: colorScheme.onSurface),
+      headlineLarge: AppFonts.header(fontSize: 25, fontWeight: FontWeight.w700, color: colorScheme.onSurface),
       headlineMedium: AppFonts.header(fontSize: AppFontSizes.display, fontWeight: FontWeight.w700, color: colorScheme.onSurface),
       headlineSmall: AppFonts.header(fontSize: AppFontSizes.authTitle, fontWeight: FontWeight.w600, color: colorScheme.onSurface),
       titleLarge: AppFonts.header(fontSize: AppFontSizes.headline, fontWeight: FontWeight.w600, color: colorScheme.onSurface),

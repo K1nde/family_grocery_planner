@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../core/localization/locale_provider.dart';
@@ -13,7 +14,6 @@ import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../models/family.dart';
 import '../../components/app_top_bar.dart';
-import '../../components/chips/app_segmented_control.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/states/loading_state.dart';
@@ -35,7 +35,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   File? _customAvatarFile;
   int _selectedPresetAvatar = 0;
   bool _isAvatarLoadedFromProfile = false;
-  bool _notificationsEnabled = true;
+
+  bool _notifyItemAdded = true;
+  bool _notifyItemDeleted = true;
+  bool _notifyItemEdited = true;
+  bool _notifyItemStatusChanged = true;
+  bool _notifyUserJoinedFamily = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotificationPreferences();
+  }
+
+  Future<void> _loadNotificationPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(() {
+          _notifyItemAdded = prefs.getBool('pref_notify_item_added') ?? true;
+          _notifyItemDeleted = prefs.getBool('pref_notify_item_deleted') ?? true;
+          _notifyItemEdited = prefs.getBool('pref_notify_item_edited') ?? true;
+          _notifyItemStatusChanged =
+              prefs.getBool('pref_notify_item_status_changed') ?? true;
+          _notifyUserJoinedFamily =
+              prefs.getBool('pref_notify_user_joined_family') ?? true;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveNotificationPref(String key, bool value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(key, value);
+    } catch (_) {}
+  }
 
   static const List<IconData> _presetAvatars = [
     Icons.face_rounded,
@@ -78,9 +113,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         setState(() {
           _customAvatarFile = File(picked.path);
         });
-        if (mounted) {
-          Navigator.of(context).pop();
-        }
       }
     } catch (e) {
       if (mounted) {
@@ -97,102 +129,563 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.screenPadding),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  context.l10n.changeProfilePhoto,
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryAccent.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.photo_library_outlined,
-                      color: AppColors.primaryShadow,
-                    ),
-                  ),
-                  title: Text(
-                    context.l10n.chooseFromGallery,
-                    style: AppTextStyles.bodyPrimary.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  trailing: const Icon(Icons.chevron_right, color: AppColors.textTertiary),
-                  onTap: _pickImageFromGallery,
-                ),
-                const Divider(color: AppColors.divider),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  context.l10n.orChooseAvatar,
-                  style: AppTextStyles.labelSmall.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                SizedBox(
-                  height: 64,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _presetAvatars.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 10),
-                    itemBuilder: (context, index) {
-                      final isSelected =
-                          _customAvatarFile == null && _selectedPresetAvatar == index;
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _customAvatarFile = null;
-                            _selectedPresetAvatar = index;
-                          });
-                          _saveAvatarToDatabase(index);
-                          Navigator.of(ctx).pop();
-                        },
-                        child: Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: isSelected
-                                ? AppColors.primaryAccent.withValues(alpha: 0.2)
-                                : AppColors.surfaceVariant,
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.primaryShadow
-                                  : AppColors.divider,
-                              width: isSelected ? 2 : 1,
-                            ),
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.screenPadding),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const SizedBox(width: 28),
+                        Text(
+                          context.l10n.changeProfilePhoto,
+                          style: AppTextStyles.titleMedium.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
-                          child: Icon(
-                            _presetAvatars[index],
-                            color: isSelected
-                                ? AppColors.primaryShadow
-                                : AppColors.textSecondary,
-                            size: 28,
-                          ),
+                          textAlign: TextAlign.center,
                         ),
-                      );
-                    },
-                  ),
+                        IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          icon: const Icon(Icons.close_rounded, size: 22),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    ListTile(
+                      leading: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryAccent.withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.photo_library_outlined,
+                          color: AppColors.primaryShadow,
+                        ),
+                      ),
+                      title: Text(
+                        context.l10n.chooseFromGallery,
+                        style: AppTextStyles.bodyPrimary.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right,
+                          color: AppColors.textTertiary),
+                      onTap: () async {
+                        await _pickImageFromGallery();
+                        setSheetState(() {});
+                      },
+                    ),
+                    const Divider(color: AppColors.divider),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      context.l10n.orChooseAvatar,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    SizedBox(
+                      height: 64,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _presetAvatars.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 10),
+                        itemBuilder: (context, index) {
+                          final isSelected = _customAvatarFile == null &&
+                              _selectedPresetAvatar == index;
+                          return GestureDetector(
+                            onTap: () {
+                              setSheetState(() {
+                                _customAvatarFile = null;
+                                _selectedPresetAvatar = index;
+                              });
+                              setState(() {
+                                _customAvatarFile = null;
+                                _selectedPresetAvatar = index;
+                              });
+                              _saveAvatarToDatabase(index);
+                            },
+                            child: Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: isSelected
+                                    ? AppColors.primaryAccent
+                                        .withValues(alpha: 0.2)
+                                    : AppColors.surfaceVariant,
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.primaryShadow
+                                      : AppColors.divider,
+                                  width: isSelected ? 2.5 : 1,
+                                ),
+                              ),
+                              child: Icon(
+                                _presetAvatars[index],
+                                color: isSelected
+                                    ? AppColors.primaryShadow
+                                    : AppColors.textSecondary,
+                                size: 28,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.md),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
+    );
+  }
+
+  void _showNotificationSettingsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.85,
+              ),
+              decoration: const BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.divider,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryAccent
+                                      .withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.notifications_outlined,
+                                  size: 20,
+                                  color: AppColors.primaryShadow,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                context.l10n.notifications,
+                                style: AppTextStyles.titleMedium.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 20),
+                            onPressed: () => Navigator.of(sheetCtx).pop(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildNotificationOptionTile(
+                              icon: Icons.add_shopping_cart_rounded,
+                              title: 'Добавление товара',
+                              subtitle: 'Оповещения о новых товарах в списке',
+                              value: _notifyItemAdded,
+                              onChanged: (val) {
+                                setSheetState(() {
+                                  _notifyItemAdded = val;
+                                });
+                                setState(() {
+                                  _notifyItemAdded = val;
+                                });
+                                _saveNotificationPref(
+                                    'pref_notify_item_added', val);
+                              },
+                            ),
+                            const Divider(
+                                height: 1, color: AppColors.divider),
+                            _buildNotificationOptionTile(
+                              icon: Icons.remove_shopping_cart_rounded,
+                              title: 'Удаление товаров',
+                              subtitle: 'Когда товары удаляются из списка',
+                              value: _notifyItemDeleted,
+                              onChanged: (val) {
+                                setSheetState(() {
+                                  _notifyItemDeleted = val;
+                                });
+                                setState(() {
+                                  _notifyItemDeleted = val;
+                                });
+                                _saveNotificationPref(
+                                    'pref_notify_item_deleted', val);
+                              },
+                            ),
+                            const Divider(
+                                height: 1, color: AppColors.divider),
+                            _buildNotificationOptionTile(
+                              icon: Icons.edit_note_rounded,
+                              title: 'Редактирование товара',
+                              subtitle: 'Изменения названия, цены или заметок',
+                              value: _notifyItemEdited,
+                              onChanged: (val) {
+                                setSheetState(() {
+                                  _notifyItemEdited = val;
+                                });
+                                setState(() {
+                                  _notifyItemEdited = val;
+                                });
+                                _saveNotificationPref(
+                                    'pref_notify_item_edited', val);
+                              },
+                            ),
+                            const Divider(
+                                height: 1, color: AppColors.divider),
+                            _buildNotificationOptionTile(
+                              icon: Icons.swap_horiz_rounded,
+                              title: 'Изменение статуса товара',
+                              subtitle: 'Отметки «Куплено» и «Нужно купить»',
+                              value: _notifyItemStatusChanged,
+                              onChanged: (val) {
+                                setSheetState(() {
+                                  _notifyItemStatusChanged = val;
+                                });
+                                setState(() {
+                                  _notifyItemStatusChanged = val;
+                                });
+                                _saveNotificationPref(
+                                    'pref_notify_item_status_changed', val);
+                              },
+                            ),
+                            const Divider(
+                                height: 1, color: AppColors.divider),
+                            _buildNotificationOptionTile(
+                              icon: Icons.group_add_outlined,
+                              title: 'Добавление пользователя в семью',
+                              subtitle: 'Когда новый участник присоединяется',
+                              value: _notifyUserJoinedFamily,
+                              onChanged: (val) {
+                                setSheetState(() {
+                                  _notifyUserJoinedFamily = val;
+                                });
+                                setState(() {
+                                  _notifyUserJoinedFamily = val;
+                                });
+                                _saveNotificationPref(
+                                    'pref_notify_user_joined_family', val);
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildNotificationOptionTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return InkWell(
+      borderRadius: AppRadius.mediumBorder,
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: value
+                    ? AppColors.primaryAccent.withValues(alpha: 0.15)
+                    : AppColors.divider.withValues(alpha: 0.3),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                size: 20,
+                color: value
+                    ? AppColors.primaryShadow
+                    : AppColors.textTertiary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTextStyles.bodyPrimary.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppTextStyles.bodySecondary.copyWith(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Transform.scale(
+              scale: 0.85,
+              child: Switch.adaptive(
+                value: value,
+                activeTrackColor: AppColors.primaryAccent,
+                activeThumbColor: Colors.white,
+                onChanged: onChanged,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showLanguagePickerSheet(Locale? currentLocale) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final currentCode = currentLocale?.languageCode;
+
+            return Container(
+              decoration: const BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.divider,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryAccent
+                                      .withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.language_outlined,
+                                  size: 20,
+                                  color: AppColors.primaryShadow,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                context.l10n.language,
+                                style: AppTextStyles.titleMedium.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 20),
+                            onPressed: () => Navigator.of(sheetCtx).pop(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1, color: AppColors.divider),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildLanguageOptionTile(
+                            icon: Icons.smartphone_rounded,
+                            title: context.l10n.systemLanguage,
+                            isSelected: currentLocale == null,
+                            onChanged: (val) {
+                              if (val) {
+                                ref
+                                    .read(localeProvider.notifier)
+                                    .setLocale(null);
+                                setSheetState(() {});
+                              }
+                            },
+                          ),
+                          const Divider(
+                              height: 1, color: AppColors.divider),
+                          _buildLanguageOptionTile(
+                            icon: Icons.translate_rounded,
+                            title: context.l10n.russian,
+                            isSelected: currentCode == 'ru',
+                            onChanged: (val) {
+                              if (val) {
+                                ref
+                                    .read(localeProvider.notifier)
+                                    .setLocale(const Locale('ru'));
+                                setSheetState(() {});
+                              }
+                            },
+                          ),
+                          const Divider(
+                              height: 1, color: AppColors.divider),
+                          _buildLanguageOptionTile(
+                            icon: Icons.g_translate_rounded,
+                            title: context.l10n.english,
+                            isSelected: currentCode == 'en',
+                            onChanged: (val) {
+                              if (val) {
+                                ref
+                                    .read(localeProvider.notifier)
+                                    .setLocale(const Locale('en'));
+                                setSheetState(() {});
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildLanguageOptionTile({
+    required IconData icon,
+    required String title,
+    required bool isSelected,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return InkWell(
+      borderRadius: AppRadius.mediumBorder,
+      onTap: () => onChanged(true),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? AppColors.primaryAccent.withValues(alpha: 0.15)
+                    : AppColors.divider.withValues(alpha: 0.3),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                size: 20,
+                color: isSelected
+                    ? AppColors.primaryShadow
+                    : AppColors.textTertiary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: AppTextStyles.bodyPrimary.copyWith(
+                  fontWeight:
+                      isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected
+                      ? AppColors.textPrimary
+                      : AppColors.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Transform.scale(
+              scale: 0.85,
+              child: Switch.adaptive(
+                value: isSelected,
+                activeTrackColor: AppColors.primaryAccent,
+                activeThumbColor: Colors.white,
+                onChanged: onChanged,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -458,8 +951,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
-            floating: true,
-            snap: true,
+            floating: false,
+            snap: false,
             leading: !widget.isTab
                 ? IconButton(
                     icon: const Icon(
@@ -774,57 +1267,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               child: Column(
                 children: [
-                  // 1. Включение уведомлений с переключателем
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryAccent.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.notifications_outlined,
-                            color: AppColors.primaryShadow,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                context.l10n.notifications,
-                                style: AppTextStyles.titleMedium.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                  // 1. Уведомления (открывает шторку с выбором типов уведомлений)
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: _showNotificationSettingsSheet,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryAccent
+                                    .withValues(alpha: 0.12),
+                                shape: BoxShape.circle,
                               ),
-                              const SizedBox(height: 1),
-                              Text(
-                                context.l10n.notificationsSubtitle,
-                                style: AppTextStyles.bodySecondary,
+                              child: const Icon(
+                                Icons.notifications_outlined,
+                                color: AppColors.primaryShadow,
+                                size: 22,
                               ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    context.l10n.notifications,
+                                    style: AppTextStyles.titleMedium.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    context.l10n.notificationsSubtitle,
+                                    style: AppTextStyles.bodySecondary,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right,
+                                color: AppColors.textTertiary),
+                          ],
                         ),
-                        Switch.adaptive(
-                          value: _notificationsEnabled,
-                          activeTrackColor: AppColors.primaryAccent,
-                          activeThumbColor: Colors.white,
-                          onChanged: (val) {
-                            setState(() {
-                              _notificationsEnabled = val;
-                            });
-                          },
-                        ),
-                      ],
+                      ),
                     ),
                   ),
 
-                  const Divider(height: 1, thickness: 1, color: AppColors.divider),
+                  const Divider(
+                      height: 1, thickness: 1, color: AppColors.divider),
 
                   // 2. Управление подпиской
                   Material(
@@ -832,13 +1326,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     child: InkWell(
                       onTap: () => _showPremiumInfoDialog(context),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
                         child: Row(
                           children: [
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: AppColors.secondaryContainer.withValues(alpha: 0.8),
+                                color: AppColors.secondaryContainer
+                                    .withValues(alpha: 0.8),
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
@@ -866,27 +1362,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ],
                               ),
                             ),
-                            const Icon(Icons.chevron_right, color: AppColors.textTertiary),
+                            const Icon(Icons.chevron_right,
+                                color: AppColors.textTertiary),
                           ],
                         ),
                       ),
                     ),
                   ),
 
-                  const Divider(height: 1, thickness: 1, color: AppColors.divider),
+                  const Divider(
+                      height: 1, thickness: 1, color: AppColors.divider),
 
-                  // 3. Выбор языка приложения
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                  // 3. Выбор языка приложения (открывает шторку с выбором языка)
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _showLanguagePickerSheet(currentLocale),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        child: Row(
                           children: [
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: AppColors.primaryAccent.withValues(alpha: 0.12),
+                                color: AppColors.primaryAccent
+                                    .withValues(alpha: 0.12),
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
@@ -896,44 +1397,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                             ),
                             const SizedBox(width: 12),
-                            Text(
-                              context.l10n.language,
-                              style: AppTextStyles.titleMedium.copyWith(
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    context.l10n.language,
+                                    style: AppTextStyles.titleMedium.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    currentLocale == null
+                                        ? context.l10n.systemLanguage
+                                        : (currentLocale.languageCode == 'ru'
+                                            ? context.l10n.russian
+                                            : context.l10n.english),
+                                    style: AppTextStyles.bodySecondary,
+                                  ),
+                                ],
                               ),
                             ),
+                            const Icon(Icons.chevron_right,
+                                color: AppColors.textTertiary),
                           ],
                         ),
-                        const SizedBox(height: AppSpacing.sm),
-                        AppSegmentedControl<String>(
-                          selectedValue: currentLocale == null
-                              ? 'system'
-                              : currentLocale.languageCode,
-                          items: [
-                            AppSegmentItem<String>(
-                              value: 'system',
-                              label: context.l10n.systemLanguage,
-                            ),
-                            AppSegmentItem<String>(
-                              value: 'ru',
-                              label: context.l10n.russian,
-                            ),
-                            AppSegmentItem<String>(
-                              value: 'en',
-                              label: context.l10n.english,
-                            ),
-                          ],
-                          onChanged: (selected) {
-                            if (selected == 'system') {
-                              ref.read(localeProvider.notifier).setLocale(null);
-                            } else {
-                              ref
-                                  .read(localeProvider.notifier)
-                                  .setLocale(Locale(selected));
-                            }
-                          },
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ],

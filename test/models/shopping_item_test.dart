@@ -250,19 +250,30 @@ void main() {
     });
 
     test('clear флаги очищают nullable поля', () {
-      final item = ShoppingItem.fromMap(createShoppingItemMap());
+      final item = ShoppingItem.fromMap(createShoppingItemMap()).copyWith(
+        imageUrl: 'https://example.com/milk.png',
+      );
 
       final updated = item.copyWith(
         clearBrand: true,
         clearSize: true,
         clearEstimatedPrice: true,
         clearNote: true,
+        clearImageUrl: true,
       );
 
       expect(updated.brand, isNull);
       expect(updated.size, isNull);
       expect(updated.estimatedPrice, isNull);
       expect(updated.note, isNull);
+      expect(updated.imageUrl, isNull);
+    });
+
+    test('copyWith обновляет imageUrl', () {
+      final item = ShoppingItem.fromMap(createShoppingItemMap());
+      final updated = item.copyWith(imageUrl: 'https://example.com/photo.jpg');
+
+      expect(updated.imageUrl, 'https://example.com/photo.jpg');
     });
 
     test('copyWith не меняет оригинальный объект', () {

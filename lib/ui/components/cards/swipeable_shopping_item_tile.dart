@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../models/shopping_item.dart';
+import '../../theme/app_avatars.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -16,12 +17,14 @@ class SwipeableShoppingItemTile extends StatefulWidget {
     required this.onToggle,
     required this.onDelete,
     required this.onTap,
+    this.authorIcon,
   });
 
   final ShoppingItem item;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
   final VoidCallback onTap;
+  final IconData? authorIcon;
 
   @override
   State<SwipeableShoppingItemTile> createState() =>
@@ -205,6 +208,9 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
                   ? ShoppingItemStatus.purchased
                   : ShoppingItemStatus.planned,
               addedBy: item.addedBy,
+              authorIcon: widget.authorIcon ??
+                  AppAvatars.getAvatarIcon(item.authorAvatarIndex),
+              imageUrl: item.imageUrl,
               onTap: widget.onTap,
             ),
           ),

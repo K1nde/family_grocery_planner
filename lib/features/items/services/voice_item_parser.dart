@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
 import '../../../ui/components/fields/store_selector.dart';
 
 /// Результат разбора голосовой или текстовой фразы для добавления товара.
@@ -5,44 +9,101 @@ class ParsedItemData {
   const ParsedItemData({
     required this.name,
     this.quantity = 1,
+    this.unit,
     this.estimatedPrice,
     this.store = StoreType.walmart,
     this.note,
     this.rawTranscript = '',
+    this.confidence = 1.0,
+    this.isAiParsed = false,
   });
 
   final String name;
   final int quantity;
+  final String? unit;
   final double? estimatedPrice;
   final StoreType store;
   final String? note;
   final String rawTranscript;
+  final double confidence;
+  final bool isAiParsed;
 
   ParsedItemData copyWith({
     String? name,
     int? quantity,
+    String? unit,
     double? estimatedPrice,
     StoreType? store,
     String? note,
     String? rawTranscript,
+    double? confidence,
+    bool? isAiParsed,
   }) {
     return ParsedItemData(
       name: name ?? this.name,
       quantity: quantity ?? this.quantity,
+      unit: unit ?? this.unit,
       estimatedPrice: estimatedPrice ?? this.estimatedPrice,
       store: store ?? this.store,
       note: note ?? this.note,
       rawTranscript: rawTranscript ?? this.rawTranscript,
+      confidence: confidence ?? this.confidence,
+      isAiParsed: isAiParsed ?? this.isAiParsed,
     );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'name': name,
+      'quantity': quantity,
+      'unit': unit,
+      'estimatedPrice': estimatedPrice,
+      'store': store.name,
+      'note': note,
+      'rawTranscript': rawTranscript,
+      'confidence': confidence,
+      'isAiParsed': isAiParsed,
+    };
+  }
+
+  factory ParsedItemData.fromMap(Map<String, dynamic> map) {
+    StoreType storeType = StoreType.walmart;
+    final storeStr = map['store']?.toString().toLowerCase() ?? '';
+    if (storeStr.contains('kroger')) {
+      storeType = StoreType.kroger;
+    } else if (storeStr.contains('other')) {
+      storeType = StoreType.other;
+    }
+
+    return ParsedItemData(
+      name: (map['name'] as String?)?.trim() ?? '',
+      quantity: (map['quantity'] as num?)?.toInt() ?? 1,
+      unit: map['unit'] as String?,
+      estimatedPrice: (map['estimatedPrice'] as num?)?.toDouble() ??
+          (map['price'] as num?)?.toDouble(),
+      store: storeType,
+      note: map['note'] as String?,
+      rawTranscript: map['rawTranscript'] as String? ?? '',
+      confidence: (map['confidence'] as num?)?.toDouble() ?? 1.0,
+      isAiParsed: map['isAiParsed'] as bool? ?? false,
+    );
+  }
+
+  @override
+  String toString() {
+    return 'ParsedItemData(name: "$name", qty: $quantity ${unit ?? "шт"}, price: \$$estimatedPrice, store: ${store.name}, note: "$note", ai: $isAiParsed)';
   }
 }
 
-/// Сервис интеллектуального парсинга голосовых фраз естественного языка
+/// Сервис интеллектуального парсинга голосовых фраз естественного языка.
 class VoiceItemParser {
-  static const Map<String, int> _wordNumbers = {
+  // Словарь русских числительных
+  static const Map<String, int> _ruUnits = {
+    'ноль': 0,
     'один': 1,
     'одна': 1,
     'одно': 1,
+    'одну': 1,
     'два': 2,
     'две': 2,
     'три': 3,
@@ -52,10 +113,67 @@ class VoiceItemParser {
     'семь': 7,
     'восемь': 8,
     'девять': 9,
+  };
+
+  static const Map<String, int> _ruTeens = {
     'десять': 10,
+    'одиннадцать': 11,
+    'двенадцать': 12,
+    'тринадцать': 13,
+    'четырнадцать': 14,
+    'пятнадцать': 15,
+    'шестнадцать': 16,
+    'семнадцать': 17,
+    'восемнадцать': 18,
+    'девятнадцать': 19,
+  };
+
+  static const Map<String, int> _ruTens = {
+    'двадцать': 20,
+    'тридцать': 30,
+    'сорок': 40,
+    'пятьдесят': 50,
+    'шестьдесят': 60,
+    'семьдесят': 70,
+    'восемьдесят': 80,
+    'девяносто': 90,
+  };
+
+  static const Map<String, int> _ruHundreds = {
+    'сто': 100,
+    'двести': 200,
+    'триста': 300,
+    'четыреста': 400,
+    'пятьсот': 500,
+    'шестьсот': 600,
+    'семьсот': 700,
+    'восемьсот': 800,
+    'девятьсот': 900,
+  };
+
+  static const Map<String, int> _ruSpecialQuantities = {
     'дюжина': 12,
-    'пару': 2,
+    'дюжину': 12,
+    'дюжины': 12,
+    'десяток': 10,
+    'десятка': 10,
+    'десятков': 10,
     'пара': 2,
+    'пару': 2,
+    'пары': 2,
+    'тройка': 3,
+    'тройку': 3,
+    'полтора': 2,
+    'полторы': 2,
+    'полкило': 1,
+    'полкилограмма': 1,
+    'пол-литра': 1,
+    'поллитра': 1,
+  };
+
+  // Словарь английских числительных
+  static const Map<String, int> _enUnits = {
+    'zero': 0,
     'one': 1,
     'two': 2,
     'three': 3,
@@ -65,42 +183,198 @@ class VoiceItemParser {
     'seven': 7,
     'eight': 8,
     'nine': 9,
-    'ten': 10,
-    'dozen': 12,
-    'couple': 2,
   };
 
-  /// Выполняет парсинг фразы на составляющие: название, количество, цена, магазин, заметка
+  static const Map<String, int> _enTeens = {
+    'ten': 10,
+    'eleven': 11,
+    'twelve': 12,
+    'thirteen': 13,
+    'fourteen': 14,
+    'fifteen': 15,
+    'sixteen': 16,
+    'seventeen': 17,
+    'eighteen': 18,
+    'nineteen': 19,
+  };
+
+  static const Map<String, int> _enTens = {
+    'twenty': 20,
+    'thirty': 30,
+    'forty': 40,
+    'fifty': 50,
+    'sixty': 60,
+    'seventy': 70,
+    'eighty': 80,
+    'ninety': 90,
+  };
+
+  static const Map<String, int> _enSpecialQuantities = {
+    'dozen': 12,
+    'dozens': 12,
+    'couple': 2,
+    'pair': 2,
+    'half': 1,
+  };
+
+  // Словарь лемматизации популярных продуктов
+  static const Map<String, String> _lemmatizationDictionary = {
+    'молока': 'Молоко',
+    'молоко': 'Молоко',
+    'хлеба': 'Хлеб',
+    'хлеб': 'Хлеб',
+    'батона': 'Батон',
+    'батон': 'Батон',
+    'сыра': 'Сыр',
+    'сыр': 'Сыр',
+    'масла': 'Масло',
+    'масло': 'Масло',
+    'творога': 'Творог',
+    'творог': 'Творог',
+    'сметаны': 'Сметана',
+    'сметану': 'Сметана',
+    'сметана': 'Сметана',
+    'кефира': 'Кефир',
+    'кефир': 'Кефир',
+    'яиц': 'Яйца',
+    'яйца': 'Яйца',
+    'яйцо': 'Яйца',
+    'яблок': 'Яблоки',
+    'яблоки': 'Яблоки',
+    'яблока': 'Яблоки',
+    'бананов': 'Бананы',
+    'бананы': 'Бананы',
+    'банан': 'Бананы',
+    'помидоров': 'Помидоры',
+    'помидоры': 'Помидоры',
+    'томатов': 'Томаты',
+    'томаты': 'Томаты',
+    'огурцов': 'Огурцы',
+    'огурцы': 'Огурцы',
+    'огурец': 'Огурцы',
+    'картошки': 'Картофель',
+    'картофеля': 'Картофель',
+    'картофель': 'Картофель',
+    'моркови': 'Морковь',
+    'морковки': 'Морковь',
+    'морковь': 'Морковь',
+    'лука': 'Лук',
+    'лук': 'Лук',
+    'чеснока': 'Чеснок',
+    'чеснок': 'Чеснок',
+    'капусты': 'Капуста',
+    'капусту': 'Капуста',
+    'капуста': 'Капуста',
+    'курицы': 'Курица',
+    'курицу': 'Курица',
+    'курица': 'Курица',
+    'говядины': 'Говядина',
+    'говядину': 'Говядина',
+    'говядина': 'Говядина',
+    'свинины': 'Свинина',
+    'свинину': 'Свинина',
+    'свинина': 'Свинина',
+    'фарша': 'Фарш',
+    'фарш': 'Фарш',
+    'рыбы': 'Рыба',
+    'рыбу': 'Рыба',
+    'рыба': 'Рыба',
+    'колбасы': 'Колбаса',
+    'колбасу': 'Колбаса',
+    'колбаса': 'Колбаса',
+    'сосисок': 'Сосиски',
+    'сосиски': 'Сосиски',
+    'чая': 'Чай',
+    'чай': 'Чай',
+    'кофе': 'Кофе',
+    'воды': 'Вода',
+    'воду': 'Вода',
+    'вода': 'Вода',
+    'сока': 'Сок',
+    'сок': 'Сок',
+    'сахара': 'Сахар',
+    'сахар': 'Сахар',
+    'соли': 'Соль',
+    'соль': 'Соль',
+    'муки': 'Мука',
+    'муку': 'Мука',
+    'мука': 'Мука',
+    'макарон': 'Макароны',
+    'макароны': 'Макароны',
+    'риса': 'Рис',
+    'рис': 'Рис',
+    'гречки': 'Гречка',
+    'гречку': 'Гречка',
+    'гречка': 'Гречка',
+    'овсянки': 'Овсянка',
+    'печенья': 'Печенье',
+    'печенье': 'Печенье',
+    'шоколада': 'Шоколад',
+    'шоколад': 'Шоколад',
+    'конфет': 'Конфеты',
+    'конфеты': 'Конфеты',
+    'чипсов': 'Чипсы',
+    'чипсы': 'Чипсы',
+  };
+
+  /// Главная точка входа парсинга одиночной фразы.
   static ParsedItemData parse(String transcript) {
+    return parseLocal(transcript);
+  }
+
+  /// Локальный высокоточный NLU-парсер.
+  static ParsedItemData parseLocal(String transcript) {
     if (transcript.trim().isEmpty) {
       return const ParsedItemData(name: '');
     }
 
     String workingText = transcript.trim();
     int quantity = 1;
+    String? unit;
     double? price;
     StoreType store = StoreType.walmart;
     String? note;
 
-    // 1. Определение заметки по разделителям (запятая/точка с запятой или ключевые слова)
-    // Если после запятой идет пояснение (жирность, свежее, по акции, заметка...)
-    final noteKeywordRegex = RegExp(
-      r'(?:^|[\s,;.-])(?:заметка|запиши|примечание|взять|выбрать|жирность|по\s+акции|со\s+скидкой|note|take|get|fresh|organic)\s*[:,-]?\s*(.+)$',
+    // 1. Определение заметок и примечаний
+    // А. Префиксные заметки (например: "заметка: свежее", "note: take fresh", "примечание жирность 3.2%")
+    final prefixNoteRegex = RegExp(
+      r'(?:^|[\s,;.-])(?:заметка|запиши|примечание|note)\s*[:,-]?\s*(.+)$',
       caseSensitive: false,
     );
-    final noteMatch = noteKeywordRegex.firstMatch(workingText);
-    if (noteMatch != null) {
-      final matchedNote = noteMatch.group(0)?.replaceAll(RegExp(r'^[,\s;.-]+'), '').trim();
+    // Б. Атрибутные заметки (например: "fresh", "organic", "жирность 3.2%", "со скидкой", "по акции", "без сахара")
+    final attrNoteRegex = RegExp(
+      r'(?:^|[\s,;.-])(fresh|organic|без\s+сахара|со\s+скидкой|по\s+акции|жирность\s*\d+(?:\.\d+)?%?)(?:$|\s|[.,;])',
+      caseSensitive: false,
+    );
+
+    final prefixMatch = prefixNoteRegex.firstMatch(workingText);
+    if (prefixMatch != null) {
+      final matchedNote = prefixMatch
+          .group(1)
+          ?.replaceAll(RegExp(r'^[,\s;.-]+'), '')
+          .trim();
       if (matchedNote != null && matchedNote.isNotEmpty) {
         note = matchedNote;
-        workingText = workingText.substring(0, noteMatch.start).trim();
+        workingText = workingText.substring(0, prefixMatch.start).trim();
       }
-    } else if (workingText.contains(',') && workingText.split(',').length == 2) {
-      final parts = workingText.split(',');
-      final secondPart = parts[1].trim();
-      if (secondPart.isNotEmpty && !secondPart.contains(RegExp(r'\b(руб|usd|\$|kroger|walmart)\b', caseSensitive: false))) {
-        note = secondPart;
-        workingText = parts[0].trim();
+    } else {
+      final attrMatch = attrNoteRegex.firstMatch(workingText);
+      if (attrMatch != null) {
+        note = attrMatch.group(1)?.trim();
+        workingText = workingText.replaceRange(
+            attrMatch.start, attrMatch.end, ' ');
+      } else if (workingText.contains(',') &&
+          workingText.split(',').length == 2) {
+        final parts = workingText.split(',');
+        final secondPart = parts[1].trim();
+        if (secondPart.isNotEmpty &&
+            !secondPart.contains(
+              RegExp(r'(руб|usd|\$|kroger|walmart|цена|стоит)',
+                  caseSensitive: false),
+            )) {
+          note = secondPart;
+          workingText = parts[0].trim();
+        }
       }
     }
 
@@ -109,40 +383,53 @@ class VoiceItemParser {
     if (lower.contains('крогер') ||
         lower.contains('кроджер') ||
         lower.contains('в крогере') ||
+        lower.contains('из крогера') ||
         lower.contains('kroger')) {
       store = StoreType.kroger;
       workingText = workingText.replaceAll(
-        RegExp(r'(?:^|\s)(?:в\s+)?(?:крогере|крогер|кроджер|kroger)(?:$|\s|[.,;])', caseSensitive: false),
+        RegExp(
+            r'(?:^|\s)(?:в\s+|из\s+)?(?:крогере|крогер|кроджер|kroger)(?:$|\s|[.,;])',
+            caseSensitive: false),
         ' ',
       );
     } else if (lower.contains('волмарт') ||
         lower.contains('воллмарт') ||
         lower.contains('в волмарте') ||
+        lower.contains('из волмарта') ||
         lower.contains('walmart')) {
       store = StoreType.walmart;
       workingText = workingText.replaceAll(
-        RegExp(r'(?:^|\s)(?:в\s+)?(?:волмарте|волмарт|воллмарт|walmart)(?:$|\s|[.,;])', caseSensitive: false),
+        RegExp(
+            r'(?:^|\s)(?:в\s+|из\s+)?(?:волмарте|волмарт|воллмарт|walmart)(?:$|\s|[.,;])',
+            caseSensitive: false),
         ' ',
       );
     } else if (lower.contains('другой') ||
         lower.contains('другом') ||
         lower.contains('в другом') ||
+        lower.contains('рынок') ||
+        lower.contains('на рынке') ||
         lower.contains('other')) {
       store = StoreType.other;
       workingText = workingText.replaceAll(
-        RegExp(r'(?:^|\s)(?:в\s+)?(?:другой|другом|other)(?:$|\s|[.,;])', caseSensitive: false),
+        RegExp(
+            r'(?:^|\s)(?:в\s+|на\s+)?(?:другой|другом|рынке|рынок|other)(?:$|\s|[.,;])',
+            caseSensitive: false),
         ' ',
       );
     }
 
     // 3. Определение цены (Price)
-    // Паттерны: "по 150 руб", "за 2.50$", "$3.50", "150 рублей", "по 85.5", "цена 300"
+    final priceRegexRuComplex = RegExp(
+      r'(?:^|\s)(?:по|за|цена|стоимость|стоят|стоит|price|for)?\s*(\d+)\s*(?:руб(?:лей|ля|ь)?|р\.?|₽)\s*(\d{1,2})\s*(?:коп(?:еек|ейки)?|к\.?)(?:$|\s|[.,;])',
+      caseSensitive: false,
+    );
     final priceRegex1 = RegExp(
-      r'(?:^|\s)(?:по|за|цена|стоимость|стоят|стоит|for|price|at)\s*[\$₽]?\s*(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ь)?|р\.?|₽|usd|\$|доллар(?:ов|а)?)?(?:$|\s|[.,;])',
+      r'(?:^|\s)(?:по|за|цена|стоимость|стоят|стоит|for|price|at)\s*[\$₽]?\s*(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ь)?|р\.?|₽|usd|\$|доллар(?:ов|а)?|bucks?|dollars?)?(?:$|\s|[.,;])',
       caseSensitive: false,
     );
     final priceRegex2 = RegExp(
-      r'(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ь)|р\b|₽|usd|\$|доллар(?:ов|а))(?:$|\s|[.,;])',
+      r'(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ь)?|р(?=$|\s|[.,;])|₽|usd|\$|доллар(?:ов|а)?|bucks?|dollars?)(?:$|\s|[.,;])',
       caseSensitive: false,
     );
     final priceRegexDollarPrefix = RegExp(
@@ -150,96 +437,424 @@ class VoiceItemParser {
       caseSensitive: false,
     );
 
-    Match? priceMatch = priceRegex1.firstMatch(workingText);
-    if (priceMatch != null) {
-      final rawVal = priceMatch.group(1)?.replaceAll(',', '.');
-      if (rawVal != null) {
-        price = double.tryParse(rawVal);
-        workingText = workingText.replaceRange(priceMatch.start, priceMatch.end, ' ');
-      }
+    Match? complexPriceMatch = priceRegexRuComplex.firstMatch(workingText);
+    if (complexPriceMatch != null) {
+      final rub = double.tryParse(complexPriceMatch.group(1) ?? '0') ?? 0;
+      final kop = double.tryParse(complexPriceMatch.group(2) ?? '0') ?? 0;
+      price = rub + (kop / 100.0);
+      workingText = workingText.replaceRange(
+          complexPriceMatch.start, complexPriceMatch.end, ' ');
     } else {
-      priceMatch = priceRegex2.firstMatch(workingText);
+      Match? priceMatch = priceRegex1.firstMatch(workingText);
       if (priceMatch != null) {
         final rawVal = priceMatch.group(1)?.replaceAll(',', '.');
         if (rawVal != null) {
           price = double.tryParse(rawVal);
-          workingText = workingText.replaceRange(priceMatch.start, priceMatch.end, ' ');
+          workingText =
+              workingText.replaceRange(priceMatch.start, priceMatch.end, ' ');
         }
       } else {
-        priceMatch = priceRegexDollarPrefix.firstMatch(workingText);
+        priceMatch = priceRegex2.firstMatch(workingText);
         if (priceMatch != null) {
           final rawVal = priceMatch.group(1)?.replaceAll(',', '.');
           if (rawVal != null) {
             price = double.tryParse(rawVal);
-            workingText = workingText.replaceRange(priceMatch.start, priceMatch.end, ' ');
+            workingText =
+                workingText.replaceRange(priceMatch.start, priceMatch.end, ' ');
+          }
+        } else {
+          priceMatch = priceRegexDollarPrefix.firstMatch(workingText);
+          if (priceMatch != null) {
+            final rawVal = priceMatch.group(1)?.replaceAll(',', '.');
+            if (rawVal != null) {
+              price = double.tryParse(rawVal);
+              workingText = workingText.replaceRange(
+                  priceMatch.start, priceMatch.end, ' ');
+            }
           }
         }
       }
     }
 
-    // 4. Определение количества (Quantity)
-    // Цифровые числительные: "2 шт", "3 пачки", "5 кг", "2 штуки", "1", "3 packs"
-    final qtyNumberRegex = RegExp(
-      r'(?:^|\s)(\d+)\s*(?:шт(?:ук[аи]?|уки)?|пач(?:ка|ки|ек)|упаков(?:ка|ки|ок)|бутыл(?:ка|ки|ок)|кг|килограмм(?:а|ов)?|литр(?:а|ов)?|packs?|items?|bottles?|kg|pcs)?(?:$|\s|[.,;])',
+    // 4. Определение количества и единиц измерения (Quantity & Units)
+    // Шаблон единиц без \b, которые ломают кириллицу
+    final unitRegexPattern =
+        r'(?:шт(?:ук[аи]?|уки|ек)?|пач(?:ка|ки|ек|ок)?|упаков(?:ка|ки|ок)?|бутыл(?:ка|ки|ок)?|бан(?:ка|ки|ок|очек)?|короб(?:ка|ки|ок)?|кг|килограмм(?:а|ов)?|гр|грамм(?:а|ов)?|литр(?:а|ов)?|л|packs?|items?|bottles?|cans?|boxes?|kg|lbs?|oz|pcs)';
+
+    // А. Цифровые числительные: "2 шт", "3 пачки", "5 кг", "10"
+    final qtyDigitRegex = RegExp(
+      r'(?:^|\s)(\d+)\s*(' + unitRegexPattern + r')?(?:$|\s|[.,;])',
       caseSensitive: false,
     );
 
-    final qtyMatch = qtyNumberRegex.firstMatch(workingText);
-    if (qtyMatch != null) {
-      final numStr = qtyMatch.group(1);
+    final digitMatch = qtyDigitRegex.firstMatch(workingText);
+    if (digitMatch != null) {
+      final numStr = digitMatch.group(1);
+      final rawUnit = digitMatch.group(2);
       if (numStr != null) {
         final parsedQty = int.tryParse(numStr);
         if (parsedQty != null && parsedQty > 0) {
           quantity = parsedQty;
-          workingText = workingText.replaceRange(qtyMatch.start, qtyMatch.end, ' ');
+          if (rawUnit != null && rawUnit.isNotEmpty) {
+            unit = _normalizeUnit(rawUnit);
+          }
+          workingText =
+              workingText.replaceRange(digitMatch.start, digitMatch.end, ' ');
         }
       }
     } else {
-      // Поиск текстовых числительных (без \b, с поддержкой кириллицы)
-      for (final entry in _wordNumbers.entries) {
-        final wordRegex = RegExp(
-          r'(?:^|\s)' +
-              entry.key +
-              r'\s*(?:шт(?:ук[аи]?|уки)?|пач(?:ка|ки|ек)|упаков(?:ка|ки|ок)|бутыл(?:ка|ки|ок)|кг|килограмм(?:а|ов)?|литр(?:а|ов)?|packs?|items?|bottles?|kg|pcs)?(?:$|\s|[.,;])',
-          caseSensitive: false,
-        );
-        final match = wordRegex.firstMatch(workingText);
-        if (match != null) {
-          quantity = entry.value;
-          workingText = workingText.replaceRange(match.start, match.end, ' ');
+      // Б. Составные текстовые числительные (например: "двадцать пять", "пару банок кофе")
+      final words = workingText.split(RegExp(r'\s+'));
+      int compoundSum = 0;
+      int consumedWordsCount = 0;
+      int startIndex = -1;
+      String? foundUnit;
+
+      for (int i = 0; i < words.length; i++) {
+        final rawW = words[i];
+        final w = _cleanWord(rawW);
+        final val = _resolveWordNumber(w);
+        if (val != null) {
+          if (startIndex == -1) startIndex = i;
+          compoundSum += val;
+          consumedWordsCount++;
+        } else if (startIndex != -1) {
+          // Проверяем следующее слово на единицу измерения
+          if (_isUnitWord(w)) {
+            foundUnit = _normalizeUnit(w);
+            consumedWordsCount++;
+          }
           break;
         }
       }
+
+      if (compoundSum > 0 && startIndex != -1) {
+        quantity = compoundSum;
+        unit = foundUnit;
+        final wordsToRemove =
+            words.sublist(startIndex, startIndex + consumedWordsCount).join(' ');
+        workingText = workingText.replaceFirst(wordsToRemove, ' ');
+      }
     }
 
-    // 5. Очистка вводных слов и получение названия продукта (Name)
+    // 5. Очистка вводных служебных слов и команд
     workingText = workingText.replaceAll(
       RegExp(
-        r'(?:^|\s)(?:купить|добавить|надо|нужно|возьми|взять|в\s+список|пожалуйста|buy|add|need|please|to\s+list)(?:$|\s|[.,;])',
+        r'(?:^|\s)(?:купить|добавить|надо|нужно|возьми|взять|выбрать|запиши|в\s+список|пожалуйста|хочу|принеси|buy|add|need|please|to\s+list|get|take|pick|choose)(?:$|\s|[.,;])',
         caseSensitive: false,
       ),
       ' ',
     );
 
-    // Удаляем лишние знаки препинания и множественные пробелы
+    // Удаляем лишние служебные предлоги ("в", "по", "за", "из", "of", "from", "at")
+    workingText = workingText.replaceAll(
+      RegExp(
+        r'(?:^|\s)(?:в|на|из|по|за|для|of|from|at|in|for)(?:$|\s)',
+        caseSensitive: false,
+      ),
+      ' ',
+    );
+
+    // 6. Очистка названия и интеллектуальная лемматизация
     String name = workingText
         .replaceAll(RegExp(r'[,;.!?]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
 
     if (name.isNotEmpty) {
-      name = name[0].toUpperCase() + name.substring(1);
+      name = _applyLemmatization(name);
     } else {
       name = transcript.trim();
+    }
+
+    if (name.length > 60) {
+      name = name.substring(0, 60).trim();
+    }
+
+    if (note != null && note.length > 80) {
+      note = note.substring(0, 80).trim();
+    }
+
+    if (quantity > 9999) {
+      quantity = 9999;
     }
 
     return ParsedItemData(
       name: name,
       quantity: quantity,
+      unit: unit,
       estimatedPrice: price,
       store: store,
       note: note,
       rawTranscript: transcript,
+      confidence: 0.95,
+      isAiParsed: false,
     );
+  }
+
+  /// Парсит список из нескольких товаров, надиктованных в одной фразе
+  /// (например: "купи 2 молока и хлеб в крогер", "сыр, масло, яйца и сок").
+  static List<ParsedItemData> parseMultiple(String transcript) {
+    if (transcript.trim().isEmpty) return [];
+
+    // Определяем общий магазин для фразы (если задан в конце или начале)
+    StoreType defaultStore = StoreType.walmart;
+    final lower = transcript.toLowerCase();
+    if (lower.contains('крогер') ||
+        lower.contains('кроджер') ||
+        lower.contains('в крогере') ||
+        lower.contains('из крогера') ||
+        lower.contains('kroger')) {
+      defaultStore = StoreType.kroger;
+    } else if (lower.contains('волмарт') ||
+        lower.contains('воллмарт') ||
+        lower.contains('в волмарте') ||
+        lower.contains('из волмарта') ||
+        lower.contains('walmart')) {
+      defaultStore = StoreType.walmart;
+    } else if (lower.contains('другой') ||
+        lower.contains('другом') ||
+        lower.contains('в другом') ||
+        lower.contains('рынок') ||
+        lower.contains('на рынке') ||
+        lower.contains('other')) {
+      defaultStore = StoreType.other;
+    }
+
+    // Разделяем по переводам строк, точкам с запятой, запятым и союзам "и", "а также", "плюс", "еще", "and"
+    final segments = transcript.split(
+      RegExp(
+        r'(?:\r?\n|;|\s+(?:и|а\s+также|еще\s+и|еще|плюс|and|also|plus)\s+|,\s*)',
+        caseSensitive: false,
+      ),
+    );
+
+    final List<ParsedItemData> items = [];
+    for (final seg in segments) {
+      final trimmed = seg.trim();
+      if (trimmed.isNotEmpty) {
+        // Очищаем сегмент от остаточных вводных союзов
+        final cleanSeg = trimmed.replaceAll(
+          RegExp(r'^(?:и|а\s+также|еще|плюс|and|also)\s+', caseSensitive: false),
+          '',
+        ).trim();
+
+        if (cleanSeg.isNotEmpty) {
+          final parsed = parseLocal(cleanSeg);
+          if (parsed.name.isNotEmpty &&
+              !_isJustCommandOrStopWords(parsed.name)) {
+            // Если в сегменте магазин не был явно переопределен, наследуем общий
+            final finalStore =
+                _segmentContainsExplicitStore(cleanSeg) ? parsed.store : defaultStore;
+            items.add(parsed.copyWith(store: finalStore));
+          }
+        }
+      }
+    }
+
+    return items.isEmpty ? [parseLocal(transcript)] : items;
+  }
+
+  static bool _segmentContainsExplicitStore(String text) {
+    final l = text.toLowerCase();
+    return l.contains('крогер') ||
+        l.contains('kroger') ||
+        l.contains('волмарт') ||
+        l.contains('walmart') ||
+        l.contains('рынок') ||
+        l.contains('other');
+  }
+
+  static bool _isJustCommandOrStopWords(String text) {
+    final t = text.trim().toLowerCase();
+    return t.isEmpty ||
+        t == 'купи' ||
+        t == 'купить' ||
+        t == 'взять' ||
+        t == 'добавить' ||
+        t == 'надо' ||
+        t == 'нужно' ||
+        t == 'buy' ||
+        t == 'add' ||
+        t == 'and' ||
+        t == 'и';
+  }
+
+  /// Парсинг с использованием Gemini AI Structured Output
+  static Future<ParsedItemData> parseWithAi(
+    String transcript, {
+    String? apiKey,
+    http.Client? client,
+  }) async {
+    if (transcript.trim().isEmpty) {
+      return const ParsedItemData(name: '');
+    }
+
+    if (apiKey == null || apiKey.isEmpty) {
+      return parseLocal(transcript);
+    }
+
+    final httpClient = client ?? http.Client();
+    final url = Uri.parse(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey',
+    );
+
+    final prompt = '''
+You are an expert grocery shopping list parser.
+Extract structured product data from this user voice transcript: "$transcript".
+Respond ONLY with a JSON object following this strict schema:
+{
+  "name": "Standardized capitalized product name (in the same language as input, nominative case)",
+  "quantity": 1 (integer, minimum 1),
+  "unit": "unit of measurement if specified (e.g. шт, кг, л, пач, pack, kg, etc.) or null",
+  "estimatedPrice": 0.00 (float or null),
+  "store": "walmart" | "kroger" | "other",
+  "note": "any extra attributes like fat %, brand, organic, flavor or null"
+}
+''';
+
+    try {
+      final response = await httpClient
+          .post(
+            url,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'contents': [
+                {
+                  'parts': [
+                    {'text': prompt}
+                  ]
+                }
+              ],
+              'generationConfig': {
+                'response_mime_type': 'application/json',
+                'temperature': 0.1,
+              }
+            }),
+          )
+          .timeout(const Duration(seconds: 4));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final candidates = data['candidates'] as List?;
+        if (candidates != null && candidates.isNotEmpty) {
+          final content = candidates[0]['content'];
+          final parts = content['parts'] as List?;
+          if (parts != null && parts.isNotEmpty) {
+            final jsonStr = parts[0]['text'] as String;
+            final parsedMap = jsonDecode(jsonStr) as Map<String, dynamic>;
+            parsedMap['rawTranscript'] = transcript;
+            parsedMap['isAiParsed'] = true;
+            parsedMap['confidence'] = 0.99;
+            return ParsedItemData.fromMap(parsedMap);
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('AI Voice Parser fallback: $e');
+    } finally {
+      if (client == null) {
+        httpClient.close();
+      }
+    }
+
+    return parseLocal(transcript);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Вспомогательные методы
+  // ---------------------------------------------------------------------------
+
+  static String _cleanWord(String word) {
+    return word.toLowerCase().replaceAll(
+          RegExp(r'[^\p{L}\p{N}]', unicode: true),
+          '',
+        );
+  }
+
+  static int? _resolveWordNumber(String word) {
+    if (_ruUnits.containsKey(word)) return _ruUnits[word];
+    if (_ruTeens.containsKey(word)) return _ruTeens[word];
+    if (_ruTens.containsKey(word)) return _ruTens[word];
+    if (_ruHundreds.containsKey(word)) return _ruHundreds[word];
+    if (_ruSpecialQuantities.containsKey(word)) {
+      return _ruSpecialQuantities[word];
+    }
+    if (_enUnits.containsKey(word)) return _enUnits[word];
+    if (_enTeens.containsKey(word)) return _enTeens[word];
+    if (_enTens.containsKey(word)) return _enTens[word];
+    if (_enSpecialQuantities.containsKey(word)) {
+      return _enSpecialQuantities[word];
+    }
+    return null;
+  }
+
+  static bool _isUnitWord(String word) {
+    final w = word.toLowerCase();
+    return w.startsWith('шт') ||
+        w.startsWith('пач') ||
+        w.startsWith('упак') ||
+        w.startsWith('бутыл') ||
+        w.startsWith('бан') ||
+        w.startsWith('короб') ||
+        w.startsWith('кг') ||
+        w.startsWith('кило') ||
+        w.startsWith('гр') ||
+        w.startsWith('грамм') ||
+        w.startsWith('литр') ||
+        w == 'л' ||
+        w.startsWith('pack') ||
+        w.startsWith('item') ||
+        w.startsWith('bottle') ||
+        w.startsWith('can') ||
+        w.startsWith('box') ||
+        w.startsWith('kg') ||
+        w.startsWith('lb') ||
+        w.startsWith('oz') ||
+        w.startsWith('pcs');
+  }
+
+  static String _normalizeUnit(String rawUnit) {
+    final u = rawUnit.toLowerCase();
+    if (u.startsWith('шт') || u.startsWith('item') || u.startsWith('pcs')) {
+      return 'шт';
+    }
+    if (u.startsWith('пач') || u.startsWith('упак') || u.startsWith('pack')) {
+      return 'пач';
+    }
+    if (u.startsWith('кг') || u.startsWith('кило') || u.startsWith('kg')) {
+      return 'кг';
+    }
+    if (u.startsWith('гр') || u.startsWith('грамм') || u.startsWith('g')) {
+      return 'г';
+    }
+    if (u.startsWith('л') || u.startsWith('литр') || u.startsWith('liter')) {
+      return 'л';
+    }
+    if (u.startsWith('бут') || u.startsWith('bottle')) {
+      return 'бут';
+    }
+    if (u.startsWith('бан') || u.startsWith('can')) {
+      return 'бан';
+    }
+    if (u.startsWith('короб') || u.startsWith('box')) {
+      return 'кор';
+    }
+    return rawUnit;
+  }
+
+  static String _applyLemmatization(String text) {
+    final words = text.split(RegExp(r'\s+'));
+    final normalizedWords = words.map((w) {
+      final cleanW = _cleanWord(w);
+      if (_lemmatizationDictionary.containsKey(cleanW)) {
+        return _lemmatizationDictionary[cleanW]!;
+      }
+      return w;
+    }).toList();
+
+    final result = normalizedWords.join(' ').trim();
+    if (result.isEmpty) return text;
+    return result[0].toUpperCase() + result.substring(1);
   }
 }

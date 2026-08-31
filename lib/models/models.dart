@@ -1,4 +1,5 @@
 export 'family.dart';
+export 'family_event.dart';
 export 'firestore_date.dart';
 export 'shopping_item.dart';
 export 'shopping_list.dart';

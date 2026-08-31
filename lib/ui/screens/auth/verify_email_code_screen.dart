@@ -2,21 +2,35 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
-import '../../components/app_top_bar.dart';
+import '../../components/buttons/springy_button.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 
+/// Компактная модальная шторка подтверждения Email через 6-значный код верификации.
 class VerifyEmailCodeScreen extends ConsumerStatefulWidget {
   final String? initialEmail;
 
   const VerifyEmailCodeScreen({super.key, this.initialEmail});
+
+  /// Открывает модальную шторку подтверждения email.
+  static Future<bool?> show(
+    BuildContext context, {
+    String? initialEmail,
+  }) {
+    return showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      useSafeArea: true,
+      builder: (_) => VerifyEmailCodeScreen(initialEmail: initialEmail),
+    );
+  }
 
   @override
   ConsumerState<VerifyEmailCodeScreen> createState() =>
@@ -76,7 +90,12 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
         .read(authControllerProvider.notifier)
         .verifyEmailAndRegister(code);
 
-    if (ok || !mounted) return;
+    if (!mounted) return;
+
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
 
     final controller = ref.read(authControllerProvider.notifier);
     final error = controller.errorMessage;
@@ -108,157 +127,216 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
     }
   }
 
-  void _changeEmail() {
+  void _onClose() {
     ref.read(authControllerProvider.notifier).cancelPendingRegistration();
-    context.go('/auth');
+    Navigator.of(context).pop(false);
   }
 
   @override
   Widget build(BuildContext context) {
     final isLoading = ref.watch(authControllerProvider).isLoading;
     final pending = ref.read(authControllerProvider.notifier).pendingRegistration;
-    final targetEmail = widget.initialEmail ?? pending?.email ?? 'example@mail.ru';
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final targetEmail =
+        widget.initialEmail ?? pending?.email ?? 'example@mail.ru';
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final isCompact = AppSpacing.isCompact(context);
+    final horizontalPadding = AppSpacing.getScreenPadding(context);
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppTopBar(
-          title: context.l10n.verifyEmailTitle,
-          onBack: _changeEmail,
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        body: SafeArea(
-          bottom: false,
-          child: Center(
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              // Верхний индикатор перетаскивания (drag handle)
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.divider,
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.screenPadding,
-                AppSpacing.md,
-                AppSpacing.screenPadding,
-                bottomInset + AppSpacing.xl,
-              ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Иконка
-                  Center(
-                    child: Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryAccent.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.mark_email_read_outlined,
-                        color: AppColors.primaryAccent,
-                        size: 40,
-                      ),
-                    ),
-                  ),
 
-                  const SizedBox(height: AppSpacing.lg),
-
-                  // Заголовок
-                  Text(
-                    context.l10n.verifyEmailTitle,
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.authTitle,
-                  ),
-
-                  const SizedBox(height: AppSpacing.xs),
-
-                  // Подзаголовок с адресом email
-                  Text(
-                    context.l10n.verifyEmailSubtitle(targetEmail),
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.authSubtitle,
-                  ),
-
-                  const SizedBox(height: AppSpacing.xl),
-
-                  // Название поля
-                  Text(
-                    context.l10n.enterCodeLabel,
-                    style: AppTextStyles.authFieldLabel,
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Поле ввода 6 цифр
-                  TextFormField(
-                    controller: _codeController,
-                    focusNode: _focusNode,
-                    keyboardType: TextInputType.number,
-                    textAlign: TextAlign.center,
-                    maxLength: 6,
-                    autofocus: true,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                    ],
-                    style: AppTextStyles.headlineMedium.copyWith(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 10,
-                      color: AppColors.textPrimary,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: '------',
-                      counterText: '',
-                      hintStyle: AppTextStyles.headlineMedium.copyWith(
-                        fontSize: 26,
-                        letterSpacing: 10,
-                        color: AppColors.textTertiary,
-                      ),
-                      filled: true,
-                      fillColor: AppColors.background,
-                      border: const OutlineInputBorder(
-                        borderRadius: AppRadius.mediumBorder,
-                        borderSide: BorderSide(color: AppColors.divider),
-                      ),
-                      enabledBorder: const OutlineInputBorder(
-                        borderRadius: AppRadius.mediumBorder,
-                        borderSide: BorderSide(color: AppColors.divider),
-                      ),
-                      focusedBorder: const OutlineInputBorder(
-                        borderRadius: AppRadius.mediumBorder,
-                        borderSide: BorderSide(color: AppColors.primaryShadow),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: 14,
+              // Шапка шторки
+              Padding(
+                padding: EdgeInsets.fromLTRB(horizontalPadding + 4, 10, 12, 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryAccent.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.mark_email_read_outlined,
+                              size: 18,
+                              color: AppColors.primaryShadow,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              context.l10n.verifyEmailTitle,
+                              style: AppTextStyles.titleMedium.copyWith(
+                                fontWeight: FontWeight.w700,
+                                fontSize: isCompact
+                                    ? AppFontSizes.body
+                                    : AppFontSizes.titleMedium,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    onChanged: (value) {
-                      if (value.trim().length == 6) {
-                        _submitCode();
-                      }
-                    },
-                  ),
-
-                  // Ошибка
-                  if (_inlineError != null) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      _inlineError!,
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.authError,
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      onPressed: _onClose,
                     ),
                   ],
+                ),
+              ),
+              const Divider(height: 1, color: AppColors.divider),
 
-                  const SizedBox(height: AppSpacing.lg),
+              // Основное содержимое
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  14,
+                  horizontalPadding,
+                  8,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Подзаголовок с email
+                    Text(
+                      context.l10n.verifyEmailSubtitle(targetEmail),
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.authSubtitle.copyWith(
+                        fontSize: AppFontSizes.titleMedium,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
 
-                  // Кнопка подтверждения
-                  Container(
-                    constraints: const BoxConstraints(minHeight: 50),
+                    // Лейбл поля ввода
+                    Text(
+                      context.l10n.enterCodeLabel,
+                      style: AppTextStyles.authFieldLabel,
+                    ),
+                    const SizedBox(height: 6),
+
+                    // Поле ввода 6 цифр
+                    TextFormField(
+                      controller: _codeController,
+                      focusNode: _focusNode,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      maxLength: 6,
+                      autofocus: true,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                      ],
+                      style: AppTextStyles.headlineMedium.copyWith(
+                        fontSize: AppFontSizes.authTitle,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 10,
+                        color: AppColors.textPrimary,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: '------',
+                        counterText: '',
+                        hintStyle: AppTextStyles.headlineMedium.copyWith(
+                          fontSize: AppFontSizes.authTitle,
+                          letterSpacing: 10,
+                          color: AppColors.textTertiary,
+                        ),
+                        filled: true,
+                        fillColor: AppColors.background,
+                        border: const OutlineInputBorder(
+                          borderRadius: AppRadius.mediumBorder,
+                          borderSide: BorderSide(color: AppColors.divider),
+                        ),
+                        enabledBorder: const OutlineInputBorder(
+                          borderRadius: AppRadius.mediumBorder,
+                          borderSide: BorderSide(color: AppColors.divider),
+                        ),
+                        focusedBorder: const OutlineInputBorder(
+                          borderRadius: AppRadius.mediumBorder,
+                          borderSide: BorderSide(color: AppColors.primaryShadow),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: 12,
+                        ),
+                      ),
+                      onChanged: (value) {
+                        if (value.trim().length == 6) {
+                          _submitCode();
+                        }
+                      },
+                    ),
+
+                    // Ошибка
+                    if (_inlineError != null) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        _inlineError!,
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.authError,
+                      ),
+                    ],
+
+                    const SizedBox(height: 8),
+
+                    // Таймер / кнопка повторной отправки
+                    Center(
+                      child: _secondsRemaining > 0
+                          ? Text(
+                              context.l10n.resendCodeIn(_secondsRemaining),
+                              style: AppTextStyles.bodySecondary,
+                            )
+                          : TextButton(
+                              onPressed: isLoading ? null : _resendCode,
+                              child: Text(
+                                context.l10n.resendCode,
+                                style: AppTextStyles.authLink,
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Кнопка подтверждения
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  4,
+                  horizontalPadding,
+                  14,
+                ),
+                child: SpringyButton(
+                  scaleDown: 0.96,
+                  onTap: isLoading ? null : _submitCode,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 46),
                     decoration: const BoxDecoration(
                       borderRadius: AppRadius.mediumBorder,
                       boxShadow: [
@@ -269,85 +347,48 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                         ),
                       ],
                     ),
-                    child: ElevatedButton(
-                      onPressed: isLoading ? null : _submitCode,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryAccent,
-                        foregroundColor: Colors.white,
-                        shadowColor: Colors.transparent,
-                        elevation: 0,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: AppRadius.mediumBorder,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: AppColors.primaryAccent,
+                        borderRadius: AppRadius.mediumBorder,
                       ),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       child: isLoading
-                          ? const SizedBox(
-                              height: 22,
-                              width: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(Colors.white),
+                          ? const Center(
+                              child: SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    Colors.white,
+                                  ),
+                                ),
                               ),
                             )
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text(
-                                  context.l10n.verifyButton,
-                                  style: AppTextStyles.authButtonLabel,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
                                 const Icon(
                                   Icons.check_circle_outline,
                                   color: Colors.white,
                                   size: 18,
                                 ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Text(
+                                  context.l10n.verifyButton,
+                                  style: AppTextStyles.authButtonLabel,
+                                ),
                               ],
                             ),
                     ),
                   ),
-
-                  const SizedBox(height: AppSpacing.lg),
-
-                  // Кнопка повторной отправки с таймером
-                  Center(
-                    child: _secondsRemaining > 0
-                        ? Text(
-                            context.l10n.resendCodeIn(_secondsRemaining),
-                            style: AppTextStyles.bodySecondary,
-                          )
-                        : TextButton(
-                            onPressed: isLoading ? null : _resendCode,
-                            child: Text(
-                              context.l10n.resendCode,
-                              style: AppTextStyles.authLink,
-                            ),
-                          ),
-                  ),
-
-                  const SizedBox(height: AppSpacing.sm),
-
-                  // Кнопка «Изменить email»
-                  Center(
-                    child: TextButton(
-                      onPressed: isLoading ? null : _changeEmail,
-                      child: Text(
-                        context.l10n.changeEmail,
-                        style: AppTextStyles.bodySecondary.copyWith(
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/localization/app_localizations_ext.dart';
 import '../core/localization/locale_provider.dart';
 import '../core/router/app_router.dart';
+import '../ui/components/feedback/in_app_notification_overlay.dart';
 import '../ui/theme/app_theme.dart';
 
 class FamilyGroceryPlannerApp extends ConsumerWidget {
@@ -23,6 +24,9 @@ class FamilyGroceryPlannerApp extends ConsumerWidget {
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => InAppNotificationOverlay(
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

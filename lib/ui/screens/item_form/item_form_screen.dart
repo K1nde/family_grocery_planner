@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
@@ -10,12 +13,54 @@ import '../../../features/items/services/voice_item_parser.dart';
 import '../../../models/shopping_item.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/chips/app_segmented_control.dart';
-import '../../components/fields/app_text_field.dart';
+import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/store_selector.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+
+/// Форматтер для удобного ввода цены с поддержкой запятой/точки и максимум 2 знаков центов.
+class DecimalTextInputFormatter extends TextInputFormatter {
+  DecimalTextInputFormatter({this.decimalRange = 2})
+      : assert(decimalRange > 0);
+
+  final int decimalRange;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    String newText = newValue.text.replaceAll(',', '.');
+
+    if (newText.isEmpty) {
+      return newValue.copyWith(text: '');
+    }
+
+    if (newText == '.') {
+      return const TextEditingValue(
+        text: '0.',
+        selection: TextSelection.collapsed(offset: 2),
+      );
+    }
+
+    final regExp = RegExp('^\\d{0,6}(\\.\\d{0,$decimalRange})?\$');
+
+    if (regExp.hasMatch(newText)) {
+      return TextEditingValue(
+        text: newText,
+        selection: TextSelection.collapsed(
+          offset: newValue.selection.baseOffset > newText.length
+              ? newText.length
+              : newValue.selection.baseOffset,
+        ),
+      );
+    }
+
+    return oldValue;
+  }
+}
 
 enum ItemInputMode {
   manual,
@@ -26,7 +71,7 @@ enum ItemInputMode {
 /// Модальная шторка добавления и редактирования товара.
 ///
 /// Поддерживает 3 способа ввода:
-/// 1. Ручной (Manual) — стандартный ввод полей.
+/// 1. Ручной (Manual) — стандартный ввод полей в стиле форм авторизации.
 /// 2. Голосом (Voice) — диктовка через микрофон и интеллектуальный парсинг.
 /// 3. Сканер (Scan) — сканирование штрихкода через камеру устройства.
 class ItemFormScreen extends StatefulWidget {
@@ -64,6 +109,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
   late final TextEditingController _barcodeController;
 
   late StoreType _selectedStore;
+  String? _selectedImageUrl;
   ItemInputMode _currentMode = ItemInputMode.manual;
 
   // Распознавание речи через микрофон
@@ -71,13 +117,17 @@ class _ItemFormScreenState extends State<ItemFormScreen>
   bool _speechInitialized = false;
   bool _isListening = false;
   Timer? _listeningSimulationTimer;
+  ParsedItemData? _lastParsedVoiceData;
+  List<ParsedItemData> _parsedVoiceItems = [];
 
   // Камера и сканер штрихкодов
+  final BarcodeCatalogService _barcodeService = BarcodeCatalogService();
   MobileScannerController? _cameraController;
   late final AnimationController _scannerAnimController;
   late final Animation<double> _scannerLaserAnim;
   BarcodeProductInfo? _lastScannedProduct;
   String? _scanErrorMessage;
+  bool _isScanningLookup = false;
 
   bool get _isEditing => widget.item != null;
 
@@ -88,23 +138,30 @@ class _ItemFormScreenState extends State<ItemFormScreen>
     final item = widget.item;
 
     _nameController = TextEditingController(text: item?.name ?? '');
+    _nameController.addListener(() {
+      if (mounted) setState(() {});
+    });
     _quantityController = TextEditingController(
-      text: item?.quantity.toString() ?? '1',
+      text: (item?.quantity ?? 1).toString(),
     );
     _priceController = TextEditingController(
-      text: item?.estimatedPrice?.toString() ?? '',
+      text: item?.estimatedPrice != null
+          ? item!.estimatedPrice!.toStringAsFixed(2)
+          : '',
     );
     _noteController = TextEditingController(text: item?.note ?? '');
     _voiceTextController = TextEditingController();
     _barcodeController = TextEditingController();
+
     _selectedStore = _storeKeyToType(item?.storeKey ?? 'walmart');
+    _selectedImageUrl = item?.imageUrl;
 
     _scannerAnimController = AnimationController(
-      duration: const Duration(milliseconds: 1600),
       vsync: this,
-    );
+      duration: const Duration(milliseconds: 1800),
+    )..repeat(reverse: true);
 
-    _scannerLaserAnim = Tween<double>(begin: 0.08, end: 0.92).animate(
+    _scannerLaserAnim = Tween<double>(begin: 0.1, end: 0.9).animate(
       CurvedAnimation(
         parent: _scannerAnimController,
         curve: Curves.easeInOut,
@@ -113,7 +170,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
   }
 
   StoreType _storeKeyToType(String key) {
-    switch (key) {
+    switch (key.toLowerCase()) {
       case 'kroger':
         return StoreType.kroger;
       case 'other':
@@ -127,11 +184,8 @@ class _ItemFormScreenState extends State<ItemFormScreen>
   @override
   void dispose() {
     _listeningSimulationTimer?.cancel();
-    if (_speechToText.isListening) {
-      _speechToText.stop();
-    }
-    _cameraController?.dispose();
     _scannerAnimController.dispose();
+    _cameraController?.dispose();
     _nameController.dispose();
     _quantityController.dispose();
     _priceController.dispose();
@@ -141,14 +195,40 @@ class _ItemFormScreenState extends State<ItemFormScreen>
     super.dispose();
   }
 
+  void _handleVoiceInput(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isNotEmpty) {
+      final items = VoiceItemParser.parseMultiple(trimmed);
+      if (items.length > 1) {
+        setState(() {
+          _parsedVoiceItems = items;
+          _lastParsedVoiceData = items.first;
+        });
+        _applyParsedVoiceData(items.first);
+      } else if (items.isNotEmpty) {
+        setState(() {
+          _parsedVoiceItems = [];
+          _lastParsedVoiceData = items.first;
+        });
+        _applyParsedVoiceData(items.first);
+      }
+    } else {
+      setState(() {
+        _parsedVoiceItems = [];
+        _lastParsedVoiceData = null;
+      });
+    }
+  }
+
   void _applyParsedVoiceData(ParsedItemData parsed) {
     setState(() {
+      _lastParsedVoiceData = parsed;
       if (parsed.name.isNotEmpty) {
         _nameController.text = parsed.name;
       }
       _quantityController.text = parsed.quantity.toString();
       if (parsed.estimatedPrice != null) {
-        _priceController.text = parsed.estimatedPrice.toString();
+        _priceController.text = parsed.estimatedPrice!.toStringAsFixed(2);
       }
       _selectedStore = parsed.store;
       if (parsed.note != null && parsed.note!.isNotEmpty) {
@@ -168,8 +248,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
       });
       final text = _voiceTextController.text.trim();
       if (text.isNotEmpty) {
-        final parsed = VoiceItemParser.parse(text);
-        _applyParsedVoiceData(parsed);
+        _handleVoiceInput(text);
       }
       return;
     }
@@ -199,24 +278,21 @@ class _ItemFormScreenState extends State<ItemFormScreen>
         );
       }
 
-      if (_speechInitialized && _speechToText.isAvailable) {
-        if (!mounted) return;
+      if (_speechInitialized) {
         setState(() {
           _isListening = true;
           _voiceTextController.text = '';
+          _parsedVoiceItems = [];
+          _lastParsedVoiceData = null;
         });
-
         await _speechToText.listen(
-          listenOptions: SpeechListenOptions(
-            partialResults: true,
-            cancelOnError: true,
-            localeId: localeCode,
-          ),
+          listenOptions: SpeechListenOptions(localeId: localeCode),
           onResult: (result) {
             if (!mounted) return;
-            _voiceTextController.text = result.recognizedWords;
-            final parsed = VoiceItemParser.parse(result.recognizedWords);
-            _applyParsedVoiceData(parsed);
+            setState(() {
+              _voiceTextController.text = result.recognizedWords;
+            });
+            _handleVoiceInput(result.recognizedWords);
             if (result.finalResult) {
               setState(() {
                 _isListening = false;
@@ -225,31 +301,34 @@ class _ItemFormScreenState extends State<ItemFormScreen>
           },
         );
       } else {
-        _runVoiceSimulation();
+        _simulateVoiceRecognition();
       }
     } catch (_) {
-      _runVoiceSimulation();
+      _simulateVoiceRecognition();
     }
   }
 
-  void _runVoiceSimulation() {
+  void _simulateVoiceRecognition() {
     setState(() {
       _isListening = true;
     });
 
-    const samplePhrases = [
-      'Молоко 2 шт по 85 рублей в Волмарт, жирность 3.2%',
-      'Хлеб бородинский 1 штука в Крогер за 48 руб',
-      'Яблоки свежие 3 кг за 140р в Волмарт',
-      'Сыр российский 1 пачка за 185 рублей в Крогер',
+    final samplePhrases = [
+      'Купить молоко 2 шт, хлеб 1 шт и сыр в Волмарт',
+      'Молоко 2 шт за 85 в Волмарт',
+      'Хлеб бородинский 1 штука в Крогер',
+      'Яблоки гала 3 шт по 45 рублей',
+      '2 пачки печенья и сок в Крогер',
     ];
     final phrase = (samplePhrases..shuffle()).first;
 
     int charIndex = 0;
     _voiceTextController.text = '';
+    _parsedVoiceItems = [];
+    _lastParsedVoiceData = null;
     _listeningSimulationTimer?.cancel();
     _listeningSimulationTimer = Timer.periodic(
-      const Duration(milliseconds: 70),
+      const Duration(milliseconds: 65),
       (timer) {
         if (!mounted) {
           timer.cancel();
@@ -258,9 +337,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
         if (charIndex < phrase.length) {
           charIndex++;
           _voiceTextController.text = phrase.substring(0, charIndex);
-          final currentParsed =
-              VoiceItemParser.parse(_voiceTextController.text);
-          _applyParsedVoiceData(currentParsed);
+          _handleVoiceInput(_voiceTextController.text);
         } else {
           timer.cancel();
           setState(() {
@@ -271,27 +348,355 @@ class _ItemFormScreenState extends State<ItemFormScreen>
     );
   }
 
-  void _onBarcodeScanned(String barcode) {
-    final info = BarcodeCatalogService.lookup(barcode);
+  Future<void> _onBarcodeScanned(String barcode) async {
+    final cleanCode = barcode.replaceAll(RegExp(r'[\s-]+'), '').trim();
+    if (cleanCode.isEmpty) return;
+
     setState(() {
-      _barcodeController.text = barcode;
+      _barcodeController.text = cleanCode;
+      _isScanningLookup = true;
+      _scanErrorMessage = null;
+    });
+
+    final info = await _barcodeService.lookupOnline(
+      cleanCode,
+      preferredStore: _selectedStore,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _isScanningLookup = false;
       if (info != null) {
         _lastScannedProduct = info;
         _scanErrorMessage = null;
         _nameController.text = info.name;
         _selectedStore = info.suggestedStore;
+        if (info.imageUrl != null && info.imageUrl!.isNotEmpty) {
+          _selectedImageUrl = info.imageUrl;
+        }
         if (info.estimatedPrice != null) {
-          _priceController.text = info.estimatedPrice.toString();
+          _priceController.text = info.estimatedPrice!.toStringAsFixed(2);
         }
       } else {
         _lastScannedProduct = null;
         _scanErrorMessage = context.l10n.scanBarcodeNotFound;
-        _nameController.text = 'Товар #$barcode';
+        if (_nameController.text.trim().isEmpty) {
+          _nameController.text = 'Товар #$cleanCode';
+        }
       }
     });
   }
 
+  void _decrementQuantity() {
+    final current = int.tryParse(_quantityController.text.trim()) ?? 1;
+    if (current > 1) {
+      HapticFeedback.selectionClick();
+      setState(() {
+        _quantityController.text = (current - 1).toString();
+      });
+    }
+  }
+
+  void _incrementQuantity() {
+    final current = int.tryParse(_quantityController.text.trim()) ?? 1;
+    if (current < 9999) {
+      HapticFeedback.selectionClick();
+      setState(() {
+        _quantityController.text = (current + 1).toString();
+      });
+    }
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: source,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+      if (picked != null) {
+        setState(() {
+          _selectedImageUrl = picked.path;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        showAppSnackBar(context, context.l10n.uploadImageFailed);
+      }
+    }
+  }
+
+  void _showImagePickerSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        final hasPhoto = _selectedImageUrl != null && _selectedImageUrl!.isNotEmpty;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.divider,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const SizedBox(width: 28),
+                    Text(
+                      'Фотография товара',
+                      style: AppTextStyles.titleMedium.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryAccent.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt_rounded,
+                      color: AppColors.primaryShadow,
+                      size: 20,
+                    ),
+                  ),
+                  title: Text(
+                    'Сделать снимок',
+                    style: AppTextStyles.bodyPrimary.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right, color: AppColors.textTertiary),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _pickImage(ImageSource.camera);
+                  },
+                ),
+                const Divider(color: AppColors.divider, height: 1),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryAccent.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.photo_library_rounded,
+                      color: AppColors.primaryShadow,
+                      size: 20,
+                    ),
+                  ),
+                  title: Text(
+                    'Выбрать из галереи',
+                    style: AppTextStyles.bodyPrimary.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right, color: AppColors.textTertiary),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    _pickImage(ImageSource.gallery);
+                  },
+                ),
+                if (hasPhoto) ...[
+                  const Divider(color: AppColors.divider, height: 1),
+                  ListTile(
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.error,
+                        size: 20,
+                      ),
+                    ),
+                    title: Text(
+                      'Удалить фото',
+                      style: AppTextStyles.bodyPrimary.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.error,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      setState(() {
+                        _selectedImageUrl = null;
+                      });
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildImagePreview() {
+    final img = _selectedImageUrl?.trim();
+    if (img != null && img.isNotEmpty) {
+      if (img.startsWith('http://') || img.startsWith('https://')) {
+        return Image.network(
+          img,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
+        );
+      }
+      final file = File(img);
+      if (file.existsSync()) {
+        return Image.file(
+          file,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildPlaceholder(),
+        );
+      }
+    }
+    return _buildPlaceholder();
+  }
+
+  Widget _buildPlaceholder() {
+    final name = _nameController.text.toLowerCase();
+    IconData icon = Icons.shopping_basket_outlined;
+
+    if (name.contains('молок') ||
+        name.contains('milk') ||
+        name.contains('сыр') ||
+        name.contains('cheese') ||
+        name.contains('масло') ||
+        name.contains('butter') ||
+        name.contains('йогурт')) {
+      icon = Icons.local_drink_outlined;
+    } else if (name.contains('хлеб') ||
+        name.contains('bread') ||
+        name.contains('выпеч') ||
+        name.contains('булк') ||
+        name.contains('батон')) {
+      icon = Icons.bakery_dining_outlined;
+    } else if (name.contains('яблок') ||
+        name.contains('фрукт') ||
+        name.contains('apple') ||
+        name.contains('банан') ||
+        name.contains('banana') ||
+        name.contains('овощ') ||
+        name.contains('томат') ||
+        name.contains('помидор') ||
+        name.contains('огурец') ||
+        name.contains('картоф')) {
+      icon = Icons.eco_outlined;
+    } else if (name.contains('мясо') ||
+        name.contains('meat') ||
+        name.contains('куриц') ||
+        name.contains('chicken') ||
+        name.contains('рыб') ||
+        name.contains('fish') ||
+        name.contains('говядин') ||
+        name.contains('свинин') ||
+        name.contains('фарш')) {
+      icon = Icons.restaurant_outlined;
+    } else if (name.contains('вод') ||
+        name.contains('water') ||
+        name.contains('сок') ||
+        name.contains('juice') ||
+        name.contains('напит') ||
+        name.contains('чай') ||
+        name.contains('кофе')) {
+      icon = Icons.coffee_outlined;
+    }
+
+    return Container(
+      color: AppColors.primaryAccent.withValues(alpha: 0.10),
+      child: Center(
+        child: Icon(
+          icon,
+          size: 24,
+          color: AppColors.primaryShadow,
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _buildInputDecoration({
+    required String hint,
+    IconData? prefixIcon,
+    Widget? prefixWidget,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: AppTextStyles.authFieldHint,
+      prefixIcon: prefixIcon != null
+          ? Icon(prefixIcon, color: AppColors.textTertiary, size: 18)
+          : prefixWidget,
+      filled: true,
+      fillColor: AppColors.background,
+      isDense: true,
+      border: const OutlineInputBorder(
+        borderRadius: AppRadius.mediumBorder,
+        borderSide: BorderSide(color: AppColors.divider),
+      ),
+      enabledBorder: const OutlineInputBorder(
+        borderRadius: AppRadius.mediumBorder,
+        borderSide: BorderSide(color: AppColors.divider),
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderRadius: AppRadius.mediumBorder,
+        borderSide: BorderSide(color: AppColors.primaryShadow),
+      ),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 11,
+      ),
+    );
+  }
+
   void _save() {
+    if (_currentMode == ItemInputMode.voice && _parsedVoiceItems.length > 1) {
+      final result = <String, Object?>{
+        'isMultiple': true,
+        'items': _parsedVoiceItems.map((item) => <String, Object?>{
+          'name': item.name,
+          'quantity': item.quantity,
+          'store': item.store,
+          'price': item.estimatedPrice,
+          'note': item.note,
+          'imageUrl': null,
+        }).toList(),
+      };
+      Navigator.of(context).pop(result);
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) return;
 
     final name = _nameController.text.trim();
@@ -299,6 +704,20 @@ class _ItemFormScreenState extends State<ItemFormScreen>
     final priceText = _priceController.text.trim();
     final price = priceText.isEmpty ? null : double.tryParse(priceText);
     final note = _noteController.text.trim();
+    final barcode = _barcodeController.text.trim();
+
+    if (barcode.isNotEmpty && name.isNotEmpty) {
+      _barcodeService.saveCustomBarcode(
+        BarcodeProductInfo(
+          barcode: barcode,
+          name: name,
+          suggestedStore: _selectedStore,
+          estimatedPrice: price,
+          imageUrl: _selectedImageUrl,
+          source: 'Пользовательский',
+        ),
+      ).ignore();
+    }
 
     final result = <String, Object?>{
       'name': name,
@@ -306,6 +725,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
       'store': _selectedStore,
       'price': price,
       'note': note.isEmpty ? null : note,
+      'imageUrl': _selectedImageUrl,
     };
 
     Navigator.of(context).pop(result);
@@ -320,12 +740,13 @@ class _ItemFormScreenState extends State<ItemFormScreen>
     final horizontalPadding = isCompact ? 12.0 : 16.0;
 
     return Container(
-      height: screenHeight * 0.94,
+      constraints: BoxConstraints(maxHeight: screenHeight * 0.90),
       decoration: const BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           const SizedBox(height: 10),
           // Верхний индикатор перетаскивания (drag handle)
@@ -369,7 +790,9 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                               : context.l10n.addItemTitle,
                           style: AppTextStyles.titleMedium.copyWith(
                             fontWeight: FontWeight.w700,
-                            fontSize: isCompact ? 14 : 16,
+                            fontSize: isCompact
+                                ? AppFontSizes.body
+                                : AppFontSizes.titleMedium,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -429,10 +852,10 @@ class _ItemFormScreenState extends State<ItemFormScreen>
               ),
             ),
 
-          // Прокручиваемое содержимое формы
-          Expanded(
+          // Прокручиваемое содержимое формы (сжимается до нужного размера без пустых пространств)
+          Flexible(
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(horizontalPadding, 8, horizontalPadding, 16),
+              padding: EdgeInsets.fromLTRB(horizontalPadding, 8, horizontalPadding, 12),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -450,19 +873,90 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                       const SizedBox(height: AppSpacing.md),
                     ],
 
-                    // Поля формы
-                    AppTextField(
-                      controller: _nameController,
-                      label: context.l10n.itemNameLabel,
-                      hint: context.l10n.itemNameHint,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return context.l10n.enterItemNameError;
-                        }
-                        return null;
-                      },
+                    // Компактный верхний блок: Фотография + Название товара
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        // Квадратный аватар/фотография товара с бейджем камеры
+                        GestureDetector(
+                          onTap: _showImagePickerSheet,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceVariant,
+                                  borderRadius: AppRadius.mediumBorder,
+                                  border: Border.all(
+                                    color: AppColors.divider,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: AppRadius.mediumBorder,
+                                  child: _buildImagePreview(),
+                                ),
+                              ),
+                              Positioned(
+                                right: -3,
+                                bottom: -3,
+                                child: Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryAccent,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 1.5),
+                                  ),
+                                  child: const Icon(
+                                    Icons.camera_alt_rounded,
+                                    size: 10,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+
+                        // Поле: Название товара (статичный лейбл сверху, стиль формы авторизации)
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.l10n.itemNameLabel,
+                                style: AppTextStyles.authFieldLabel,
+                              ),
+                              const SizedBox(height: 4),
+                              TextFormField(
+                                controller: _nameController,
+                                style: AppTextStyles.authFieldText,
+                                maxLength: 60,
+                                buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                                inputFormatters: [
+                                  LengthLimitingTextInputFormatter(60),
+                                ],
+                                decoration: _buildInputDecoration(
+                                  hint: context.l10n.itemNameHint,
+                                ),
+                                validator: (value) {
+                                  if (value == null || value.trim().isEmpty) {
+                                    return context.l10n.enterItemNameError;
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.sm),
+
+                    // Поле: Выбор магазина (в стиле полей авторизации)
                     StoreSelector(
                       selected: _selectedStore,
                       onChanged: (store) {
@@ -471,49 +965,205 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                         });
                       },
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.sm),
+
+                    // Ряд: Количество (степпер + прямой ввод без 0) и Цена (с поддержкой центов)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Количество с кнопками + / - и защитой от 0
                         Expanded(
-                          flex: 3,
-                          child: AppTextField(
-                            controller: _quantityController,
-                            label: context.l10n.quantityLabel,
-                            hint: '1',
-                            keyboardType: TextInputType.number,
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return context.l10n.enterQuantityError;
-                              }
-                              final qty = int.tryParse(value.trim());
-                              if (qty == null || qty < 1) {
-                                return context.l10n.quantityMinError;
-                              }
-                              return null;
-                            },
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.l10n.quantityLabel,
+                                style: AppTextStyles.authFieldLabel,
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: AppColors.background,
+                                  borderRadius: AppRadius.mediumBorder,
+                                  border: Border.all(color: AppColors.divider),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        borderRadius: const BorderRadius.horizontal(
+                                          left: Radius.circular(11),
+                                        ),
+                                        onTap: (int.tryParse(_quantityController.text) ?? 1) > 1
+                                            ? _decrementQuantity
+                                            : null,
+                                        child: Container(
+                                          width: 38,
+                                          height: 44,
+                                          alignment: Alignment.center,
+                                          child: Icon(
+                                            Icons.remove_rounded,
+                                            size: 18,
+                                            color: (int.tryParse(_quantityController.text) ?? 1) > 1
+                                                ? AppColors.textPrimary
+                                                : AppColors.textTertiary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 1,
+                                      height: 44,
+                                      color: AppColors.divider,
+                                    ),
+                                    Expanded(
+                                      child: SizedBox(
+                                        height: 44,
+                                        child: Center(
+                                          child: TextFormField(
+                                            controller: _quantityController,
+                                            textAlign: TextAlign.center,
+                                            keyboardType: TextInputType.number,
+                                            style: AppTextStyles.authFieldText.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                            decoration: const InputDecoration(
+                                              border: InputBorder.none,
+                                              enabledBorder: InputBorder.none,
+                                              focusedBorder: InputBorder.none,
+                                              disabledBorder: InputBorder.none,
+                                              errorBorder: InputBorder.none,
+                                              focusedErrorBorder: InputBorder.none,
+                                              filled: false,
+                                              fillColor: Colors.transparent,
+                                              contentPadding: EdgeInsets.zero,
+                                              isDense: true,
+                                            ),
+                                            inputFormatters: [
+                                              FilteringTextInputFormatter.digitsOnly,
+                                              LengthLimitingTextInputFormatter(4),
+                                            ],
+                                            onChanged: (val) {
+                                              if (val.isEmpty || val == '0' || val.startsWith('0')) {
+                                                final clean = val.replaceAll(RegExp(r'^0+'), '');
+                                                _quantityController.text = clean.isEmpty ? '1' : clean;
+                                                _quantityController.selection = TextSelection.collapsed(
+                                                  offset: _quantityController.text.length,
+                                                );
+                                              }
+                                              setState(() {});
+                                            },
+                                            validator: (value) {
+                                              if (value == null || value.trim().isEmpty) {
+                                                return context.l10n.enterQuantityError;
+                                              }
+                                              final qty = int.tryParse(value.trim());
+                                              if (qty == null || qty < 1) {
+                                                return context.l10n.quantityMinError;
+                                              }
+                                              return null;
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 1,
+                                      height: 44,
+                                      color: AppColors.divider,
+                                    ),
+                                    Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        borderRadius: const BorderRadius.horizontal(
+                                          right: Radius.circular(11),
+                                        ),
+                                        onTap: (int.tryParse(_quantityController.text) ?? 1) < 9999
+                                            ? _incrementQuantity
+                                            : null,
+                                        child: Container(
+                                          width: 38,
+                                          height: 44,
+                                          alignment: Alignment.center,
+                                          child: Icon(
+                                            Icons.add_rounded,
+                                            size: 18,
+                                            color: (int.tryParse(_quantityController.text) ?? 1) < 9999
+                                                ? AppColors.textPrimary
+                                                : AppColors.textTertiary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: AppSpacing.md),
+
+                        // Цена с удобным вводом центов
                         Expanded(
-                          flex: 4,
-                          child: AppTextField(
-                            controller: _priceController,
-                            label: context.l10n.priceOptionalLabel,
-                            hint: '0.00',
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.l10n.priceOptionalLabel,
+                                style: AppTextStyles.authFieldLabel,
+                              ),
+                              const SizedBox(height: 4),
+                              TextFormField(
+                                controller: _priceController,
+                                style: AppTextStyles.authFieldText,
+                                maxLength: 9,
+                                buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                                keyboardType: const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                                decoration: _buildInputDecoration(
+                                  hint: '0.00',
+                                  prefixIcon: Icons.attach_money_rounded,
+                                ),
+                                inputFormatters: [
+                                  DecimalTextInputFormatter(decimalRange: 2),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      controller: _noteController,
-                      label: context.l10n.noteOptionalLabel,
-                      hint: context.l10n.noteHint,
-                      maxLines: 2,
+                    const SizedBox(height: AppSpacing.sm),
+
+                    // Поле: Заметка
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.l10n.noteOptionalLabel,
+                          style: AppTextStyles.authFieldLabel,
+                        ),
+                        const SizedBox(height: 4),
+                        TextFormField(
+                          controller: _noteController,
+                          style: AppTextStyles.authFieldText,
+                          maxLength: 80,
+                          buildCounter: (context, {required currentLength, required isFocused, maxLength}) => null,
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(80),
+                          ],
+                          maxLines: 1,
+                          decoration: _buildInputDecoration(
+                            hint: context.l10n.noteHint,
+                            prefixIcon: Icons.notes_rounded,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -525,17 +1175,17 @@ class _ItemFormScreenState extends State<ItemFormScreen>
           Container(
             padding: EdgeInsets.fromLTRB(
               horizontalPadding,
-              10,
+              8,
               horizontalPadding,
               bottomInset > 0
-                  ? bottomInset + 12
-                  : math.max(MediaQuery.of(context).viewPadding.bottom, 24) + 12,
+                  ? bottomInset + 10
+                  : math.max(MediaQuery.of(context).viewPadding.bottom, 16) + 8,
             ),
             decoration: BoxDecoration(
               color: AppColors.background,
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.divider.withValues(alpha: 0.4),
+                  color: AppColors.divider.withValues(alpha: 0.3),
                   offset: const Offset(0, -2),
                   blurRadius: 4,
                 ),
@@ -545,7 +1195,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
               scaleDown: 0.96,
               onTap: _save,
               child: Container(
-                constraints: const BoxConstraints(minHeight: 50),
+                constraints: const BoxConstraints(minHeight: 46),
                 decoration: const BoxDecoration(
                   borderRadius: AppRadius.mediumBorder,
                   boxShadow: [
@@ -557,11 +1207,11 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                   ],
                 ),
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: AppColors.primaryAccent,
                     borderRadius: AppRadius.mediumBorder,
                   ),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -576,7 +1226,10 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                       Text(
                         _isEditing
                             ? context.l10n.saveChangesButton
-                            : context.l10n.addToListButton,
+                            : (_currentMode == ItemInputMode.voice &&
+                                    _parsedVoiceItems.length > 1
+                                ? 'Добавить все ${_parsedVoiceItems.length} товара'
+                                : context.l10n.addToListButton),
                         style: AppTextStyles.authButtonLabel,
                       ),
                     ],
@@ -634,7 +1287,6 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                   context.l10n.voiceInputTitle,
                   style: AppTextStyles.titleMedium.copyWith(
                     fontWeight: FontWeight.w700,
-                    fontSize: 14,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -650,6 +1302,8 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                   onPressed: () {
                     setState(() {
                       _voiceTextController.clear();
+                      _parsedVoiceItems = [];
+                      _lastParsedVoiceData = null;
                     });
                   },
                   child: Text(
@@ -670,8 +1324,8 @@ class _ItemFormScreenState extends State<ItemFormScreen>
               onTap: _toggleVoiceListening,
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 240),
-                width: 70,
-                height: 70,
+                width: 64,
+                height: 64,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: _isListening
@@ -691,12 +1345,12 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                 child: Icon(
                   _isListening ? Icons.stop_rounded : Icons.mic_rounded,
                   color: Colors.white,
-                  size: 32,
+                  size: 30,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
 
           // Статус
           Text(
@@ -708,7 +1362,6 @@ class _ItemFormScreenState extends State<ItemFormScreen>
               color: _isListening
                   ? AppColors.error
                   : AppColors.textSecondary,
-              fontSize: 12,
             ),
             textAlign: TextAlign.center,
           ),
@@ -718,12 +1371,11 @@ class _ItemFormScreenState extends State<ItemFormScreen>
           TextField(
             controller: _voiceTextController,
             maxLines: 2,
-            style: AppTextStyles.bodyPrimary.copyWith(fontSize: 13),
+            style: AppTextStyles.bodyPrimary,
             decoration: InputDecoration(
               hintText: context.l10n.voiceInputExample,
               hintStyle: AppTextStyles.bodySecondary.copyWith(
                 color: AppColors.textTertiary,
-                fontSize: 12,
               ),
               filled: true,
               fillColor: AppColors.segmentBackground,
@@ -736,24 +1388,252 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                 borderSide: BorderSide.none,
               ),
             ),
-            onChanged: (val) {
-              if (val.trim().isNotEmpty) {
-                final parsed = VoiceItemParser.parse(val);
-                _applyParsedVoiceData(parsed);
-              }
-            },
+            onChanged: _handleVoiceInput,
           ),
           const SizedBox(height: 8),
 
-          // Примеры фраз для быстрого тестирования
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              _buildVoiceExampleChip('🥛 Молоко 2 шт по 85р в Волмарт'),
-              _buildVoiceExampleChip('🍞 Хлеб 1 шт в Крогер'),
-              _buildVoiceExampleChip('🍌 Бананы 3 кг за 140р'),
-            ],
+          // 1. Мультитоварный блок распознанных товаров
+          if (_voiceTextController.text.isNotEmpty && _parsedVoiceItems.length > 1) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.primaryAccent.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.primaryAccent.withValues(alpha: 0.3),
+                  width: 1.2,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.checklist_rounded,
+                        size: 16,
+                        color: AppColors.primaryShadow,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Найдено товаров: ${_parsedVoiceItems.length}',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryShadow,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        'Все будут добавлены',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.textSecondary,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _parsedVoiceItems.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
+                    itemBuilder: (context, index) {
+                      final item = _parsedVoiceItems[index];
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.divider),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 22,
+                              height: 22,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryAccent.withValues(alpha: 0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text(
+                                '${index + 1}',
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryShadow,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.name,
+                                    style: AppTextStyles.bodyPrimary.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  Text(
+                                    '${item.quantity} ${item.unit ?? "шт"} • ${item.store.label}${item.estimatedPrice != null ? " • \$${item.estimatedPrice!.toStringAsFixed(2)}" : ""}',
+                                    style: AppTextStyles.labelSmall.copyWith(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                size: 16,
+                                color: AppColors.textTertiary,
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              onPressed: () {
+                                setState(() {
+                                  _parsedVoiceItems.removeAt(index);
+                                  if (_parsedVoiceItems.length == 1) {
+                                    _applyParsedVoiceData(_parsedVoiceItems.first);
+                                  }
+                                });
+                              },
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ] else if (_voiceTextController.text.isNotEmpty && _lastParsedVoiceData != null) ...[
+            // 2. Одиночный товар: цветные Slot Chips
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.primaryAccent.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.primaryAccent.withValues(alpha: 0.18),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 14,
+                        color: AppColors.primaryAccent,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Распознанные данные:',
+                        style: AppTextStyles.labelSmall.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryAccent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (_lastParsedVoiceData!.name.isNotEmpty)
+                        _buildSlotChip(
+                          icon: Icons.shopping_bag_outlined,
+                          label: _lastParsedVoiceData!.name,
+                          color: AppColors.primaryAccent,
+                        ),
+                      _buildSlotChip(
+                        icon: Icons.format_list_numbered_rounded,
+                        label: '${_lastParsedVoiceData!.quantity} ${_lastParsedVoiceData!.unit ?? "шт"}',
+                        color: AppColors.krogerForeground,
+                      ),
+                      if (_lastParsedVoiceData!.estimatedPrice != null)
+                        _buildSlotChip(
+                          icon: Icons.attach_money_rounded,
+                          label: '\$${_lastParsedVoiceData!.estimatedPrice!.toStringAsFixed(2)}',
+                          color: AppColors.primary,
+                        ),
+                      _buildSlotChip(
+                        icon: Icons.storefront_outlined,
+                        label: _lastParsedVoiceData!.store.label,
+                        color: AppColors.walmartForeground,
+                      ),
+                      if (_lastParsedVoiceData!.note != null &&
+                          _lastParsedVoiceData!.note!.isNotEmpty)
+                        _buildSlotChip(
+                          icon: Icons.edit_note_rounded,
+                          label: _lastParsedVoiceData!.note!,
+                          color: AppColors.textSecondary,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            // 3. Примеры фраз для быстрого тестирования
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                _buildVoiceExampleChip('🥛 Молоко 2 шт, хлеб и сыр в Волмарт'),
+                _buildVoiceExampleChip('🍞 Хлеб 1 шт в Крогер'),
+                _buildVoiceExampleChip('🍌 Бананы 3 кг за 140р'),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSlotChip({
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              style: AppTextStyles.labelSmall.copyWith(
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
@@ -778,7 +1658,6 @@ class _ItemFormScreenState extends State<ItemFormScreen>
         child: Text(
           phrase,
           style: AppTextStyles.labelSmall.copyWith(
-            fontSize: 11,
             color: AppColors.textSecondary,
           ),
         ),
@@ -828,7 +1707,6 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                   context.l10n.scanBarcodePrompt,
                   style: AppTextStyles.titleMedium.copyWith(
                     fontWeight: FontWeight.w700,
-                    fontSize: 14,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -926,7 +1804,6 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                         context.l10n.scanBarcodePrompt,
                         style: AppTextStyles.labelSmall.copyWith(
                           color: Colors.white70,
-                          fontSize: 11,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -938,49 +1815,173 @@ class _ItemFormScreenState extends State<ItemFormScreen>
           ),
           const SizedBox(height: 10),
 
-          // Результат сканирования или ошибка
-          if (_lastScannedProduct != null)
+          // 1. Индикатор активного поиска в базах данных
+          if (_isScanningLookup)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.12),
+                color: AppColors.primaryAccent.withValues(alpha: 0.08),
                 borderRadius: AppRadius.mediumBorder,
                 border: Border.all(
-                  color: AppColors.success.withValues(alpha: 0.3),
+                  color: AppColors.primaryAccent.withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.success,
-                    size: 16,
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.primaryAccent,
+                    ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '${context.l10n.scanBarcodeSuccess}: ${_lastScannedProduct!.name}',
-                      style: AppTextStyles.bodySecondary.copyWith(
-                        color: AppColors.success,
+                      'Поиск в базах Kroger, Walmart и Open Food Facts...',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: AppColors.primaryShadow,
                         fontWeight: FontWeight.w600,
-                        fontSize: 12,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
               ),
             ),
 
-          if (_scanErrorMessage != null)
+          // 2. Результат сканирования (карточка найденного товара с фото)
+          if (!_isScanningLookup && _lastScannedProduct != null)
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.success.withValues(alpha: 0.08),
+                borderRadius: AppRadius.mediumBorder,
+                border: Border.all(
+                  color: AppColors.success.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_lastScannedProduct!.imageUrl != null &&
+                      _lastScannedProduct!.imageUrl!.isNotEmpty)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        _lastScannedProduct!.imageUrl!,
+                        width: 46,
+                        height: 46,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 46,
+                          height: 46,
+                          color: AppColors.segmentBackground,
+                          child: const Icon(
+                            Icons.shopping_bag_outlined,
+                            size: 22,
+                            color: AppColors.textTertiary,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppColors.success.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.success,
+                        size: 22,
+                      ),
+                    ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _lastScannedProduct!.name,
+                          style: AppTextStyles.bodyPrimary.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryAccent
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                _lastScannedProduct!.source,
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: AppColors.primaryShadow,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.segmentBackground,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                _lastScannedProduct!.suggestedStore.label,
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                            if (_lastScannedProduct!.estimatedPrice != null) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                '\$${_lastScannedProduct!.estimatedPrice!.toStringAsFixed(2)}',
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: AppColors.success,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          // 3. Ошибка сканирования
+          if (!_isScanningLookup && _scanErrorMessage != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 _scanErrorMessage!,
                 style: AppTextStyles.labelSmall.copyWith(
                   color: AppColors.error,
-                  fontSize: 11,
                 ),
               ),
             ),
@@ -996,12 +1997,11 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                   child: TextField(
                     controller: _barcodeController,
                     keyboardType: TextInputType.number,
-                    style: AppTextStyles.bodyPrimary.copyWith(fontSize: 12),
+                    style: AppTextStyles.bodyPrimary,
                     decoration: InputDecoration(
                       hintText: context.l10n.scanBarcodeHint,
                       hintStyle: AppTextStyles.bodySecondary.copyWith(
                         color: AppColors.textTertiary,
-                        fontSize: 11,
                       ),
                       filled: true,
                       fillColor: AppColors.segmentBackground,
@@ -1050,7 +2050,7 @@ class _ItemFormScreenState extends State<ItemFormScreen>
           Wrap(
             spacing: 6,
             runSpacing: 4,
-            children: BarcodeCatalogService.sampleBarcodes.take(4).map((p) {
+            children: BarcodeCatalogService.sampleBarcodes.take(6).map((p) {
               return InkWell(
                 borderRadius: BorderRadius.circular(999),
                 onTap: () => _onBarcodeScanned(p.barcode),
@@ -1067,7 +2067,6 @@ class _ItemFormScreenState extends State<ItemFormScreen>
                   child: Text(
                     p.name.split(' ').take(2).join(' '),
                     style: AppTextStyles.labelSmall.copyWith(
-                      fontSize: 11,
                       color: AppColors.textSecondary,
                     ),
                   ),

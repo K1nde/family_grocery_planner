@@ -20,6 +20,9 @@ class AppTextField extends StatelessWidget {
     this.enabled = true,
     this.readOnly = false,
     this.maxLines = 1,
+    this.maxLength,
+    this.buildCounter,
+    this.showCounter = false,
     this.onChanged,
     this.onSubmitted,
     this.validator,
@@ -42,6 +45,9 @@ class AppTextField extends StatelessWidget {
   final bool enabled;
   final bool readOnly;
   final int? maxLines;
+  final int? maxLength;
+  final InputCounterWidgetBuilder? buildCounter;
+  final bool showCounter;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final FormFieldValidator<String>? validator;
@@ -61,6 +67,15 @@ class AppTextField extends StatelessWidget {
       enabled: enabled,
       readOnly: readOnly,
       maxLines: obscureText ? 1 : maxLines,
+      maxLength: maxLength,
+      buildCounter: buildCounter ??
+          (!showCounter
+              ? (context,
+                      {required currentLength,
+                      required isFocused,
+                      maxLength}) =>
+                  null
+              : null),
       onChanged: onChanged,
       onFieldSubmitted: onSubmitted,
       validator: validator,

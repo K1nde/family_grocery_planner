@@ -1,15 +1,16 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/auth/providers/auth_providers.dart';
+import '../../../features/family/data/family_activity_repository.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../features/items/providers/items_providers.dart';
 import '../../../models/shopping_item.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/cards/swipeable_shopping_item_tile.dart';
 import '../../components/chips/store_badge.dart';
-import '../../components/dialogs/clear_purchased_dialog.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/store_selector.dart';
@@ -17,6 +18,7 @@ import '../../components/icons/rounded_bar_chart_icon.dart';
 import '../../components/states/empty_state.dart';
 import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
+import '../../theme/app_avatars.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -124,6 +126,26 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
 
     try {
       await repo.toggleDone(item);
+
+      final userProfile = ref.read(authStateProvider).value;
+      final familyId = ref.read(currentFamilyIdProvider) ?? item.familyId;
+      if (userProfile != null && familyId.isNotEmpty) {
+        final authorName = (userProfile.displayName != null &&
+                userProfile.displayName!.isNotEmpty)
+            ? userProfile.displayName!
+            : (userProfile.email.isNotEmpty
+                ? userProfile.email.split('@').first
+                : 'User');
+
+        ref.read(familyActivityRepositoryProvider).logItemStatusChanged(
+              familyId: familyId,
+              item: item,
+              isDone: !item.isDone,
+              authorId: userProfile.uid,
+              authorName: authorName,
+              authorAvatarIndex: userProfile.avatarIndex ?? 0,
+            );
+      }
     } catch (e) {
       if (mounted) {
         showAppSnackBar(context, context.l10n.updateStatusFailed);
@@ -150,6 +172,68 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
             ? userProfile!.email.split('@').first
             : 'User');
 
+    // Если распознано несколько товаров (мультитоварный голосовой ввод)
+    if (result['isMultiple'] == true && result['items'] is List) {
+      final itemsList = result['items'] as List;
+      final List<ShoppingItem> newItems = [];
+      for (final rawItem in itemsList) {
+        final itemMap = rawItem as Map<String, Object?>;
+        final name = (itemMap['name'] as String?)?.trim() ?? '';
+        if (name.isEmpty) continue;
+        final qty = (itemMap['quantity'] as num?)?.toInt() ?? 1;
+        final store = itemMap['store'] as StoreType? ?? StoreType.walmart;
+        final price = (itemMap['price'] as num?)?.toDouble();
+        final note = itemMap['note'] as String?;
+
+        newItems.add(
+          ShoppingItem(
+            id: '',
+            listId: listId,
+            familyId: familyId ?? '',
+            name: name,
+            quantity: qty,
+            storeKey: _storeTypeToKey(store),
+            estimatedPrice: price,
+            currency: 'USD',
+            note: note,
+            imageUrl: null,
+            isDone: false,
+            addedBy: authorName,
+            authorAvatarIndex: userProfile?.avatarIndex ?? 0,
+            updatedAt: DateTime.now(),
+          ),
+        );
+      }
+
+      if (newItems.isEmpty) return;
+
+      try {
+        for (final item in newItems) {
+          final docId = await repo.addItem(item);
+          if (userProfile != null && familyId != null && familyId.isNotEmpty) {
+            ref.read(familyActivityRepositoryProvider).logItemAdded(
+                  familyId: familyId,
+                  item: item.copyWith(id: docId),
+                  authorId: userProfile.uid,
+                  authorName: authorName,
+                  authorAvatarIndex: userProfile.avatarIndex ?? 0,
+                );
+          }
+        }
+        if (mounted) {
+          showAppSnackBar(
+            context,
+            'Добавлено товаров: ${newItems.length}',
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          showAppSnackBar(context, context.l10n.addItemFailed);
+        }
+      }
+      return;
+    }
+
     final newItem = ShoppingItem(
       id: '',
       listId: listId,
@@ -162,13 +246,24 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       estimatedPrice: result['price'] as double?,
       currency: 'USD',
       note: result['note'] as String?,
+      imageUrl: result['imageUrl'] as String?,
       isDone: false,
       addedBy: authorName,
+      authorAvatarIndex: userProfile?.avatarIndex ?? 0,
       updatedAt: DateTime.now(),
     );
 
     try {
-      await repo.addItem(newItem);
+      final docId = await repo.addItem(newItem);
+      if (userProfile != null && familyId != null && familyId.isNotEmpty) {
+        ref.read(familyActivityRepositoryProvider).logItemAdded(
+              familyId: familyId,
+              item: newItem.copyWith(id: docId),
+              authorId: userProfile.uid,
+              authorName: authorName,
+              authorAvatarIndex: userProfile.avatarIndex ?? 0,
+            );
+      }
     } catch (e) {
       if (mounted) {
         showAppSnackBar(context, context.l10n.addItemFailed);
@@ -182,6 +277,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     if (result == null) return;
 
     final repo = ref.read(itemsRepositoryProvider);
+    final userProfile = ref.read(authStateProvider).value;
 
     final updatedItem = ShoppingItem(
       id: item.id,
@@ -195,13 +291,33 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       estimatedPrice: result['price'] as double?,
       currency: item.currency,
       note: result['note'] as String?,
+      imageUrl: result['imageUrl'] as String?,
       isDone: item.isDone,
       addedBy: item.addedBy,
+      authorAvatarIndex: item.authorAvatarIndex ?? userProfile?.avatarIndex ?? 0,
       updatedAt: DateTime.now(),
     );
 
     try {
       await repo.updateItem(updatedItem);
+
+      final familyId = ref.read(currentFamilyIdProvider) ?? item.familyId;
+      if (userProfile != null && familyId.isNotEmpty) {
+        final authorName = (userProfile.displayName != null &&
+                userProfile.displayName!.isNotEmpty)
+            ? userProfile.displayName!
+            : (userProfile.email.isNotEmpty
+                ? userProfile.email.split('@').first
+                : 'User');
+
+        ref.read(familyActivityRepositoryProvider).logItemEdited(
+              familyId: familyId,
+              item: updatedItem,
+              authorId: userProfile.uid,
+              authorName: authorName,
+              authorAvatarIndex: userProfile.avatarIndex ?? 0,
+            );
+      }
     } catch (e) {
       if (mounted) {
         showAppSnackBar(context, context.l10n.updateItemFailed);
@@ -209,33 +325,6 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     }
   }
 
-  Future<void> _clearPurchased(List<ShoppingItem> items) async {
-    final purchasedItems = items.where((item) => item.isDone).toList();
-
-    if (purchasedItems.isEmpty) {
-      return;
-    }
-
-    final confirmed = await showClearPurchasedDialog(
-      context,
-      purchasedCount: purchasedItems.length,
-    );
-
-    if (confirmed == true) {
-      final repo = ref.read(itemsRepositoryProvider);
-      try {
-        final listId = ref.read(currentListIdProvider) ?? '';
-        for (final item in purchasedItems) {
-          await repo.deleteItem(
-            item.id,
-            familyId: item.familyId.isNotEmpty ? item.familyId : listId,
-          );
-        }
-      } catch (e) {
-        // handled
-      }
-    }
-  }
 
   Future<void> _showFilterDialog(
     BuildContext context,
@@ -353,7 +442,6 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                                             '${allItems.length}',
                                             style: AppTextStyles.labelSmall.copyWith(
                                               fontWeight: FontWeight.w600,
-                                              fontSize: 11,
                                               color: AppColors.textSecondary,
                                             ),
                                           ),
@@ -422,7 +510,6 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                                         '$count',
                                         style: AppTextStyles.labelSmall.copyWith(
                                           fontWeight: FontWeight.w600,
-                                          fontSize: 11,
                                           color: AppColors.textSecondary,
                                         ),
                                       ),
@@ -481,7 +568,6 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                                   style: AppTextStyles.bodyPrimary.copyWith(
                                     color: AppColors.textSecondary,
                                     fontWeight: FontWeight.w600,
-                                    fontSize: 14,
                                   ),
                                 ),
                               ),
@@ -515,7 +601,6 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                                   style: AppTextStyles.bodyPrimary.copyWith(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w700,
-                                    fontSize: 14,
                                   ),
                                 ),
                               ),
@@ -570,6 +655,8 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   }
 
   Widget _buildBottomNavBar(BuildContext context, int activeItemsCount) {
+    final bottomInset = MediaQuery.of(context).viewPadding.bottom;
+
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.background,
@@ -580,37 +667,37 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           ),
         ),
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            children: [
-              _buildNavBarItem(
-                index: 0,
-                label: context.l10n.tabList,
-                icon: Icons.shopping_cart_outlined,
-                activeIcon: Icons.shopping_cart_rounded,
-                badgeCount: activeItemsCount,
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: 6,
+          bottom: bottomInset > 0 ? math.max(6.0, bottomInset - 16.0) : 6.0,
+        ),
+        child: Row(
+          children: [
+            _buildNavBarItem(
+              index: 0,
+              label: context.l10n.tabList,
+              icon: Icons.shopping_cart_outlined,
+              activeIcon: Icons.shopping_cart_rounded,
+              badgeCount: activeItemsCount,
+            ),
+            _buildNavBarItem(
+              index: 1,
+              label: context.l10n.tabStats,
+              customIconBuilder: (context, color, isSelected) =>
+                  RoundedBarChartIcon(
+                color: color,
+                filled: isSelected,
+                size: 24,
               ),
-              _buildNavBarItem(
-                index: 1,
-                label: context.l10n.tabStats,
-                customIconBuilder: (context, color, isSelected) =>
-                    RoundedBarChartIcon(
-                  color: color,
-                  filled: isSelected,
-                  size: 24,
-                ),
-              ),
-              _buildNavBarItem(
-                index: 2,
-                label: context.l10n.tabProfile,
-                icon: Icons.person_outline_rounded,
-                activeIcon: Icons.person_rounded,
-              ),
-            ],
-          ),
+            ),
+            _buildNavBarItem(
+              index: 2,
+              label: context.l10n.tabProfile,
+              icon: Icons.person_outline_rounded,
+              activeIcon: Icons.person_rounded,
+            ),
+          ],
         ),
       ),
     );
@@ -653,7 +740,6 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   style: AppTextStyles.authFooter.copyWith(
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
-                    fontSize: 10,
                   ),
                 ),
                 backgroundColor: AppColors.error,
@@ -664,7 +750,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   child: iconWidget,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               AnimatedDefaultTextStyle(
                 duration: const Duration(milliseconds: 200),
                 style: (isSelected
@@ -672,7 +758,6 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                         : AppTextStyles.authTabInactive)
                     .copyWith(
                   color: color,
-                  fontSize: 12,
                 ),
                 child: Text(
                   label,
@@ -720,6 +805,23 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     final pendingItems = visibleItems.where((item) => !item.isDone).toList();
     final purchasedItems = visibleItems.where((item) => item.isDone).toList();
 
+    final pendingTotal = pendingItems.fold<double>(
+      0.0,
+      (sum, item) =>
+          sum +
+          (item.estimatedPrice != null
+              ? item.estimatedPrice! * item.quantity
+              : 0.0),
+    );
+    final purchasedTotal = purchasedItems.fold<double>(
+      0.0,
+      (sum, item) =>
+          sum +
+          (item.estimatedPrice != null
+              ? item.estimatedPrice! * item.quantity
+              : 0.0),
+    );
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Stack(
@@ -741,8 +843,8 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   surfaceTintColor: Colors.transparent,
                   elevation: 0,
                   scrolledUnderElevation: 0,
-                  floating: true,
-                  snap: true,
+                  floating: false,
+                  snap: false,
                   actions: [
                     Padding(
                       padding: const EdgeInsets.only(right: 14),
@@ -753,15 +855,13 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: _isFiltered
-                                ? AppColors.primaryAccent.withValues(alpha: 0.12)
-                                : AppColors.background,
+                            color: AppColors.background,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: _isFiltered
                                   ? AppColors.primaryShadow
                                   : AppColors.divider,
-                              width: 1.0,
+                              width: _isFiltered ? 1.5 : 1.0,
                             ),
                             boxShadow: [
                               BoxShadow(
@@ -776,7 +876,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                           child: Center(
                             child: FunnelIcon(
                               size: 18,
-                              strokeWidth: 1.6,
+                              strokeWidth: _isFiltered ? 2.0 : 1.6,
                               color: _isFiltered
                                   ? AppColors.primaryShadow
                                   : AppColors.textPrimary,
@@ -821,16 +921,29 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.screenPadding,
                         16,
-                        AppSpacing.screenPadding,
+                        AppSpacing.screenPadding + AppSpacing.md + 1.0,
                         8,
                       ),
-                      child: Text(
-                        '${context.l10n.toBuySection} (${pendingItems.length})',
-                        style: AppTextStyles.authFieldLabel.copyWith(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                        ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '${context.l10n.toBuySection} (${pendingItems.length})',
+                            style: AppTextStyles.authFieldLabel.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          if (pendingTotal > 0)
+                            Text(
+                              '\$${pendingTotal.toStringAsFixed(2)}',
+                              style: AppTextStyles.titleSmall.copyWith(
+                                color: AppColors.secondaryShadow,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -899,10 +1012,11 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.screenPadding,
                           16,
-                          AppSpacing.screenPadding,
+                          AppSpacing.screenPadding + AppSpacing.md + 1.0,
                           8,
                         ),
                         child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
                               '${context.l10n.purchasedSection} (${purchasedItems.length})',
@@ -912,17 +1026,14 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                                 letterSpacing: 0.5,
                               ),
                             ),
-                            const Spacer(),
-                            TextButton(
-                              onPressed: () => _clearPurchased(items),
-                              child: Text(
-                                context.l10n.clearPurchased,
-                                style: AppTextStyles.bodySecondary.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
+                            if (purchasedTotal > 0)
+                              Text(
+                                '\$${purchasedTotal.toStringAsFixed(2)}',
+                                style: AppTextStyles.titleSmall.copyWith(
+                                  color: AppColors.primaryShadow,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -1009,10 +1120,54 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     );
   }
 
+  IconData _resolveAuthorIcon(ShoppingItem item) {
+    final currentUser = ref.watch(authStateProvider).value;
+    final familyMembers =
+        ref.watch(familyMembersStreamProvider).value ?? const [];
+
+    final currentDisplayName = (currentUser?.displayName != null &&
+            currentUser!.displayName!.isNotEmpty)
+        ? currentUser.displayName!
+        : (currentUser?.email.isNotEmpty == true
+            ? currentUser!.email.split('@').first
+            : 'User');
+
+    // 1. Если товар добавлен текущим пользователем -> живой avatarIndex из профиля!
+    if (currentUser != null &&
+        (item.addedBy == currentDisplayName ||
+            item.addedBy == currentUser.email ||
+            item.addedBy == currentUser.uid ||
+            item.addedBy == 'User')) {
+      return AppAvatars.getAvatarIcon(currentUser.avatarIndex);
+    }
+
+    // 2. Если добавлен другим членом семьи -> берем живой avatarIndex члена семьи
+    for (final member in familyMembers) {
+      final mDisplayName = member['displayName'] as String?;
+      final mEmail = member['email'] as String? ?? '';
+      final mUid = member['uid'] as String? ?? '';
+      final memberName = (mDisplayName != null && mDisplayName.isNotEmpty)
+          ? mDisplayName
+          : (mEmail.isNotEmpty ? mEmail.split('@').first : '');
+
+      if (item.addedBy == memberName ||
+          item.addedBy == mEmail ||
+          item.addedBy == mUid) {
+        final avatarIdx = (member['avatarIndex'] as num?)?.toInt();
+        return AppAvatars.getAvatarIcon(avatarIdx);
+      }
+    }
+
+    // 3. Фолбек на сохраненный в товаре или дефолт
+    return AppAvatars.getAvatarIcon(
+        item.authorAvatarIndex ?? currentUser?.avatarIndex);
+  }
+
   Widget _buildDismissibleItemTile(ShoppingItem item) {
     return SwipeableShoppingItemTile(
       key: ValueKey(item.id),
       item: item,
+      authorIcon: _resolveAuthorIcon(item),
       onToggle: () => _toggleItem(item),
       onDelete: () async {
         final confirmed = await showAppConfirmDialog(
@@ -1026,11 +1181,30 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         if (confirmed == true) {
           final repo = ref.read(itemsRepositoryProvider);
           final currentFamilyId = ref.read(currentListIdProvider) ?? '';
+          final finalFamilyId =
+              item.familyId.isNotEmpty ? item.familyId : currentFamilyId;
           await repo.deleteItem(
             item.id,
-            familyId:
-                item.familyId.isNotEmpty ? item.familyId : currentFamilyId,
+            familyId: finalFamilyId,
           );
+
+          final userProfile = ref.read(authStateProvider).value;
+          if (userProfile != null && finalFamilyId.isNotEmpty) {
+            final authorName = (userProfile.displayName != null &&
+                    userProfile.displayName!.isNotEmpty)
+                ? userProfile.displayName!
+                : (userProfile.email.isNotEmpty
+                    ? userProfile.email.split('@').first
+                    : 'User');
+
+            ref.read(familyActivityRepositoryProvider).logItemDeleted(
+                  familyId: finalFamilyId,
+                  itemName: item.name,
+                  authorId: userProfile.uid,
+                  authorName: authorName,
+                  authorAvatarIndex: userProfile.avatarIndex ?? 0,
+                );
+          }
         }
       },
       onTap: () => _editItem(item),

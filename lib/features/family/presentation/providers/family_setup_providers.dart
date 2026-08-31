@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../models/family.dart';
 import '../../../auth/providers/auth_providers.dart';
+import '../../data/family_activity_repository.dart';
 import '../../domain/family_exceptions.dart';
 import '../providers/family_providers.dart';
 
@@ -143,6 +144,24 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
       debugPrint('🔍 JoinFamily: linking user to family...');
       await repository.linkUserToFamily(userId, family.id);
       debugPrint('🔍 JoinFamily: user linked successfully');
+
+      // 4. Логируем событие для уведомлений семьи
+      try {
+        final userProfile = ref.read(authStateProvider).value;
+        final memberName = (userProfile?.displayName != null &&
+                userProfile!.displayName!.isNotEmpty)
+            ? userProfile.displayName!
+            : (userProfile?.email.isNotEmpty == true
+                ? userProfile!.email.split('@').first
+                : 'Новый участник');
+
+        ref.read(familyActivityRepositoryProvider).logUserJoined(
+              familyId: family.id,
+              memberId: userId,
+              memberName: memberName,
+              memberAvatarIndex: userProfile?.avatarIndex ?? 0,
+            );
+      } catch (_) {}
 
       state = state.copyWith(isLoading: false, joinedFamily: family);
     } on InvalidInviteCodeException {
