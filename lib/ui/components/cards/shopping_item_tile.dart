@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/utils/string_utils.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
@@ -43,9 +44,6 @@ class ShoppingItemTile extends StatelessWidget {
   final String? imageUrl;
   final VoidCallback? onTap;
 
-  String _formatUsd(double value) {
-    return '\$${value.toStringAsFixed(2)}';
-  }
 
   Widget _buildImageBlock(BuildContext context, bool isPurchased) {
     final img = imageUrl?.trim();
@@ -299,7 +297,7 @@ class ShoppingItemTile extends StatelessWidget {
                               if (price != null) ...[
                                 const SizedBox(width: 6),
                                 Text(
-                                  _formatUsd(lineTotal ?? price),
+                                  formatUsd(lineTotal ?? price),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTextStyles.titleSmall.copyWith(

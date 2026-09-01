@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../ui/components/fields/store_selector.dart';
+import '../../../features/items/models/store_type.dart';
 
 /// Каталог доступных встроенных иконок для магазинов
 class StoreIcons {

@@ -94,16 +94,11 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
     });
   }
 
-  StoreType _storeKeyToType(String key) {
-    switch (key) {
-      case 'walmart':
-        return StoreType.walmart;
-      case 'kroger':
-        return StoreType.kroger;
-      default:
-        return StoreType.other;
-    }
-  }
+  StoreType _storeKeyToType(String key) => switch (key.toLowerCase()) {
+    'walmart' => StoreType.walmart,
+    'kroger' => StoreType.kroger,
+    _ => StoreType.other,
+  };
 
   @override
   Widget build(BuildContext context) {

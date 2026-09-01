@@ -72,13 +72,10 @@ class ParsedItemData {
   }
 
   factory ParsedItemData.fromMap(Map<String, dynamic> map) {
-    StoreType storeType = StoreType.walmart;
     final storeStr = map['store']?.toString().toLowerCase() ?? '';
-    if (storeStr.contains('kroger')) {
-      storeType = StoreType.kroger;
-    } else if (storeStr.contains('other')) {
-      storeType = StoreType.other;
-    }
+    final storeType = storeStr.contains('kroger')
+        ? StoreType.kroger
+        : (storeStr.contains('other') ? StoreType.other : StoreType.walmart);
 
     return ParsedItemData(
       name: (map['name'] as String?)?.trim() ?? '',

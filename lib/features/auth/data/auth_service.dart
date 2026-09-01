@@ -4,10 +4,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/errors/auth_exception.dart';
 
 class AuthService {
+  AuthService({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+  })  : _auth = auth ?? FirebaseAuth.instance,
+        _firestore = firestore ?? FirebaseFirestore.instance;
+
   static const int minPasswordLength = 6;
 
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
 
   /// Проверяет, что текущий пользователь действительно существует на сервере.
   /// Если токен невалиден (пользователь удалён из консоли) — делает signOut.

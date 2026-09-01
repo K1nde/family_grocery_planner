@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../features/items/models/store_type.dart';
 import '../../../features/stores/models/app_store.dart';
 import '../../../features/stores/services/stores_service.dart';
 import '../../theme/app_colors.dart';
@@ -10,45 +11,22 @@ import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 
-enum StoreType {
-  walmart,
-  kroger,
-  other,
-}
+// StoreType enum lives in lib/features/items/models/store_type.dart
+// Re-exported here for backwards compatibility with code that imports from store_selector.dart
+export '../../../features/items/models/store_type.dart';
 
 extension StoreTypeX on StoreType {
-  String get label {
-    switch (this) {
-      case StoreType.walmart:
-        return 'Walmart';
-      case StoreType.kroger:
-        return 'Kroger';
-      case StoreType.other:
-        return 'Other';
-    }
-  }
+  String localizedLabel(BuildContext context) => switch (this) {
+        StoreType.walmart => 'Walmart',
+        StoreType.kroger => 'Kroger',
+        StoreType.other => context.l10n.storeOther,
+      };
 
-  String localizedLabel(BuildContext context) {
-    switch (this) {
-      case StoreType.walmart:
-        return 'Walmart';
-      case StoreType.kroger:
-        return 'Kroger';
-      case StoreType.other:
-        return context.l10n.storeOther;
-    }
-  }
-
-  String description(BuildContext context) {
-    switch (this) {
-      case StoreType.walmart:
-        return 'Крупнейшая торговая сеть';
-      case StoreType.kroger:
-        return 'Сеть продуктовых супермаркетов';
-      case StoreType.other:
-        return 'Любой другой магазин или рынок';
-    }
-  }
+  String description(BuildContext context) => switch (this) {
+        StoreType.walmart => 'Крупнейшая торговая сеть',
+        StoreType.kroger => 'Сеть продуктовых супермаркетов',
+        StoreType.other => 'Любой другой магазин или рынок',
+      };
 }
 
 /// Фирменный логотип Walmart с использованием изображения из lib/assets/images/walmart.png (walmart.jpg).

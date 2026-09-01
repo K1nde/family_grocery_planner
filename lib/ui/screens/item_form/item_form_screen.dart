@@ -248,20 +248,15 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
     }
   }
 
-  StoreType _storeKeyToType(String key) {
-    switch (key.toLowerCase()) {
-      case 'kroger':
-        return StoreType.kroger;
-      case 'other':
-        return StoreType.other;
-      case 'walmart':
-      default:
-        return StoreType.walmart;
-    }
-  }
+  StoreType _storeKeyToType(String key) => switch (key.toLowerCase()) {
+    'kroger' => StoreType.kroger,
+    'other' => StoreType.other,
+    _ => StoreType.walmart,
+  };
 
   @override
   void dispose() {
+    _nameController.removeListener(_onNameChanged);
     _nameDebounceTimer?.cancel();
     _listeningSimulationTimer?.cancel();
     _scannerAnimController.dispose();

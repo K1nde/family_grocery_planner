@@ -45,15 +45,12 @@ class BarcodeProductInfo {
   }
 
   factory BarcodeProductInfo.fromMap(Map<String, dynamic> map) {
-    StoreType store = StoreType.walmart;
-    final rawStore = map['suggestedStore'] as String?;
-    if (rawStore != null) {
-      if (rawStore.toLowerCase() == 'kroger') {
-        store = StoreType.kroger;
-      } else if (rawStore.toLowerCase() == 'other') {
-        store = StoreType.other;
-      }
-    }
+    final rawStore = (map['suggestedStore'] as String?)?.toLowerCase();
+    final store = switch (rawStore) {
+      'kroger' => StoreType.kroger,
+      'other' => StoreType.other,
+      _ => StoreType.walmart,
+    };
 
     return BarcodeProductInfo(
       barcode: (map['barcode'] as String?) ?? '',

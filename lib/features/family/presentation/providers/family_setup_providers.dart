@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/user_display_name.dart';
 import '../../../../models/family.dart';
 import '../../../auth/providers/auth_providers.dart';
 import '../../data/family_activity_repository.dart';
@@ -148,12 +149,7 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
       // 4. Логируем событие для уведомлений семьи
       try {
         final userProfile = ref.read(authStateProvider).value;
-        final memberName = (userProfile?.displayName != null &&
-                userProfile!.displayName!.isNotEmpty)
-            ? userProfile.displayName!
-            : (userProfile?.email.isNotEmpty == true
-                ? userProfile!.email.split('@').first
-                : 'Новый участник');
+        final memberName = resolveDisplayName(userProfile);
 
         ref.read(familyActivityRepositoryProvider).logUserJoined(
               familyId: family.id,

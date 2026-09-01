@@ -2,9 +2,10 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/utils/string_utils.dart';
+import 'package:intl/intl.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../features/items/providers/items_providers.dart';
 import '../../../models/shopping_item.dart';
@@ -17,38 +18,6 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
-
-/// Гармоничное и адаптивное форматирование денежных сумм
-String formatCurrencySmart(double value, {bool compact = false}) {
-  if (value.isNaN || value.isInfinite) return '\$0';
-  if (value >= 1000000) {
-    final millions = value / 1000000;
-    return '\$${millions.toStringAsFixed(millions >= 10 ? 1 : 2)}M';
-  }
-  if (value >= 100000 || compact) {
-    if (value >= 1000) {
-      final thousands = value / 1000;
-      return '\$${thousands.toStringAsFixed(thousands >= 100 ? 0 : 1)}k';
-    }
-  }
-  if (value >= 10000) {
-    final formatter = NumberFormat('#,##0', 'en_US');
-    return '\$${formatter.format(value.round())}';
-  }
-  if (value >= 1000) {
-    if (value % 1 == 0) {
-      final formatter = NumberFormat('#,##0', 'en_US');
-      return '\$${formatter.format(value.round())}';
-    } else {
-      final formatter = NumberFormat('#,##0.00', 'en_US');
-      return '\$${formatter.format(value)}';
-    }
-  }
-  if (value % 1 == 0) {
-    return '\$${value.toInt()}';
-  }
-  return '\$${value.toStringAsFixed(2)}';
-}
 
 class StatisticsScreen extends ConsumerWidget {
   const StatisticsScreen({super.key});

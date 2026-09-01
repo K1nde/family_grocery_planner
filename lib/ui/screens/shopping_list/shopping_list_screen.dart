@@ -1,8 +1,9 @@
-import 'dart:math' as math;
+﻿import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/utils/user_display_name.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/data/family_activity_repository.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
@@ -68,7 +69,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Маппинг между UI и моделью
+  // РњР°РїРїРёРЅРі РјРµР¶РґСѓ UI Рё РјРѕРґРµР»СЊСЋ
   // ---------------------------------------------------------------------------
 
   List<ShoppingItem> _getVisibleItems(
@@ -80,7 +81,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         : items.where((item) {
             final key = item.storeKey.trim().toLowerCase();
             if (_selectedStoreKeys!.contains(key)) return true;
-            if ((key == 'other' || key == 'другой') &&
+            if ((key == 'other' || key == 'РґСЂСѓРіРѕР№') &&
                 _selectedStoreKeys!.contains('other')) {
               return true;
             }
@@ -97,23 +98,19 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     return filtered;
   }
 
-  String _storeTypeToKey(StoreType type) {
-    switch (type) {
-      case StoreType.kroger:
-        return 'kroger';
-      case StoreType.other:
-        return 'other';
-      case StoreType.walmart:
-        return 'walmart';
-    }
-  }
+
+  String _storeTypeToKey(StoreType type) => switch (type) {
+    StoreType.kroger => 'kroger',
+    StoreType.other => 'other',
+    StoreType.walmart => 'walmart',
+  };
 
   int _countForStore(List<ShoppingItem> items, AppStore store) {
     final targetId = store.id.toLowerCase();
     return items.where((item) {
       final itemKey = item.storeKey.trim().toLowerCase();
       if (itemKey == targetId) return true;
-      if (targetId == 'other' && (itemKey == 'other' || itemKey == 'другой')) {
+      if (targetId == 'other' && (itemKey == 'other' || itemKey == 'РґСЂСѓРіРѕР№')) {
         return true;
       }
       return false;
@@ -121,7 +118,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Действия
+  // Р”РµР№СЃС‚РІРёСЏ
   // ---------------------------------------------------------------------------
 
   Future<void> _toggleItem(ShoppingItem item) async {
@@ -129,7 +126,6 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     if (listId == null) return;
 
     final repo = ref.read(itemsRepositoryProvider);
-    ref.invalidate(itemsStreamProvider(listId));
 
     try {
       await repo.toggleDone(item);
@@ -137,12 +133,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       final userProfile = ref.read(authStateProvider).value;
       final familyId = ref.read(currentFamilyIdProvider) ?? item.familyId;
       if (userProfile != null && familyId.isNotEmpty) {
-        final authorName = (userProfile.displayName != null &&
-                userProfile.displayName!.isNotEmpty)
-            ? userProfile.displayName!
-            : (userProfile.email.isNotEmpty
-                ? userProfile.email.split('@').first
-                : 'User');
+        final authorName = resolveDisplayName(userProfile);
 
         ref.read(familyActivityRepositoryProvider).logItemStatusChanged(
               familyId: familyId,
@@ -171,15 +162,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     final repo = ref.read(itemsRepositoryProvider);
     final familyId = ref.read(currentFamilyIdProvider);
     final userProfile = ref.read(authStateProvider).value;
+    final authorName = resolveDisplayName(userProfile);
 
-    final authorName = (userProfile?.displayName != null &&
-            userProfile!.displayName!.isNotEmpty)
-        ? userProfile.displayName!
-        : (userProfile?.email.isNotEmpty == true
-            ? userProfile!.email.split('@').first
-            : 'User');
-
-    // Если распознано несколько товаров (мультитоварный голосовой ввод)
+    // Р•СЃР»Рё СЂР°СЃРїРѕР·РЅР°РЅРѕ РЅРµСЃРєРѕР»СЊРєРѕ С‚РѕРІР°СЂРѕРІ (РјСѓР»СЊС‚РёС‚РѕРІР°СЂРЅС‹Р№ РіРѕР»РѕСЃРѕРІРѕР№ РІРІРѕРґ)
     if (result['isMultiple'] == true && result['items'] is List) {
       final itemsList = result['items'] as List;
       final List<ShoppingItem> newItems = [];
@@ -312,12 +297,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
 
       final familyId = ref.read(currentFamilyIdProvider) ?? item.familyId;
       if (userProfile != null && familyId.isNotEmpty) {
-        final authorName = (userProfile.displayName != null &&
-                userProfile.displayName!.isNotEmpty)
-            ? userProfile.displayName!
-            : (userProfile.email.isNotEmpty
-                ? userProfile.email.split('@').first
-                : 'User');
+        final authorName = resolveDisplayName(userProfile);
 
         ref.read(familyActivityRepositoryProvider).logItemEdited(
               familyId: familyId,
@@ -415,7 +395,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Все магазины
+                          // Р’СЃРµ РјР°РіР°Р·РёРЅС‹
                           InkWell(
                             borderRadius: AppRadius.mediumBorder,
                             onTap: () {
@@ -486,7 +466,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                             ),
                           ),
                           const Divider(color: AppColors.divider, height: 12),
-                          // Каждый отдельный магазин (стандартный или кастомный)
+                          // РљР°Р¶РґС‹Р№ РѕС‚РґРµР»СЊРЅС‹Р№ РјР°РіР°Р·РёРЅ (СЃС‚Р°РЅРґР°СЂС‚РЅС‹Р№ РёР»Рё РєР°СЃС‚РѕРјРЅС‹Р№)
                           ...allStores.map((store) {
                             final storeKey = store.id.toLowerCase();
                             final isChecked = tempSelected.contains(storeKey);
@@ -868,7 +848,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                 parent: BouncingScrollPhysics(),
               ),
               slivers: [
-                // Динамическая шапка edge-to-edge
+                // Р”РёРЅР°РјРёС‡РµСЃРєР°СЏ С€Р°РїРєР° edge-to-edge
                 SliverAppBar(
                   title: Text(
                     context.l10n.shoppingList,
@@ -932,7 +912,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   ),
                 ),
 
-                // Если список пуст
+                // Р•СЃР»Рё СЃРїРёСЃРѕРє РїСѓСЃС‚
                 if (visibleItems.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
@@ -949,9 +929,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                           ),
                   )
                 else ...[
-                  // ──────────────────────────────────────────────
-                  // ЗОНА 1: НУЖНО КУПИТЬ
-                  // ──────────────────────────────────────────────
+                  // в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+                  // Р—РћРќРђ 1: РќРЈР–РќРћ РљРЈРџРРўР¬
+                  // в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -1039,9 +1019,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                       ),
                     ),
 
-                  // ──────────────────────────────────────────────
-                  // ЗОНА 2: КУПЛЕНО
-                  // ──────────────────────────────────────────────
+                  // в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
+                  // Р—РћРќРђ 2: РљРЈРџР›Р•РќРћ
+                  // в”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђв”Ђ
                   if (purchasedItems.isNotEmpty) ...[
                     SliverToBoxAdapter(
                       child: Padding(
@@ -1093,7 +1073,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                     ),
                   ],
 
-                  // Отступ снизу для плавающей кнопки
+                  // РћС‚СЃС‚СѓРї СЃРЅРёР·Сѓ РґР»СЏ РїР»Р°РІР°СЋС‰РµР№ РєРЅРѕРїРєРё
                   const SliverToBoxAdapter(
                     child: SizedBox(height: 80),
                   ),
@@ -1102,7 +1082,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
             ),
           ),
 
-          // Плавающая кнопка добавления товара
+          // РџР»Р°РІР°СЋС‰Р°СЏ РєРЅРѕРїРєР° РґРѕР±Р°РІР»РµРЅРёСЏ С‚РѕРІР°СЂР°
           Positioned(
             left: 0,
             right: 0,
@@ -1161,14 +1141,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     final familyMembers =
         ref.watch(familyMembersStreamProvider).value ?? const [];
 
-    final currentDisplayName = (currentUser?.displayName != null &&
-            currentUser!.displayName!.isNotEmpty)
-        ? currentUser.displayName!
-        : (currentUser?.email.isNotEmpty == true
-            ? currentUser!.email.split('@').first
-            : 'User');
+    final currentDisplayName = resolveDisplayName(currentUser);
 
-    // 1. Если товар добавлен текущим пользователем -> живой avatarIndex из профиля!
+    // 1. Р•СЃР»Рё С‚РѕРІР°СЂ РґРѕР±Р°РІР»РµРЅ С‚РµРєСѓС‰РёРј РїРѕР»СЊР·РѕРІР°С‚РµР»РµРј -> Р¶РёРІРѕР№ avatarIndex РёР· РїСЂРѕС„РёР»СЏ!
     if (currentUser != null &&
         (item.addedBy == currentDisplayName ||
             item.addedBy == currentUser.email ||
@@ -1177,7 +1152,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       return AppAvatars.getAvatarIcon(currentUser.avatarIndex);
     }
 
-    // 2. Если добавлен другим членом семьи -> берем живой avatarIndex члена семьи
+    // 2. Р•СЃР»Рё РґРѕР±Р°РІР»РµРЅ РґСЂСѓРіРёРј С‡Р»РµРЅРѕРј СЃРµРјСЊРё -> Р±РµСЂРµРј Р¶РёРІРѕР№ avatarIndex С‡Р»РµРЅР° СЃРµРјСЊРё
     for (final member in familyMembers) {
       final mDisplayName = member['displayName'] as String?;
       final mEmail = member['email'] as String? ?? '';
@@ -1194,7 +1169,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       }
     }
 
-    // 3. Фолбек на сохраненный в товаре или дефолт
+    // 3. Р¤РѕР»Р±РµРє РЅР° СЃРѕС…СЂР°РЅРµРЅРЅС‹Р№ РІ С‚РѕРІР°СЂРµ РёР»Рё РґРµС„РѕР»С‚
     return AppAvatars.getAvatarIcon(
         item.authorAvatarIndex ?? currentUser?.avatarIndex);
   }
@@ -1226,12 +1201,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
 
           final userProfile = ref.read(authStateProvider).value;
           if (userProfile != null && finalFamilyId.isNotEmpty) {
-            final authorName = (userProfile.displayName != null &&
-                    userProfile.displayName!.isNotEmpty)
-                ? userProfile.displayName!
-                : (userProfile.email.isNotEmpty
-                    ? userProfile.email.split('@').first
-                    : 'User');
+            final authorName = resolveDisplayName(userProfile);
 
             ref.read(familyActivityRepositoryProvider).logItemDeleted(
                   familyId: finalFamilyId,

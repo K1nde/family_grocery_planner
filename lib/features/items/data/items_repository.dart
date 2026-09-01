@@ -122,25 +122,12 @@ class ItemsRepository {
   }
 
   ShoppingItem _fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data() ?? <String, dynamic>{};
-    return ShoppingItem(
-      id: data['id'] as String? ?? doc.id,
-      listId: data['listId'] as String? ?? '',
-      familyId: data['familyId'] as String? ?? '',
-      name: data['name'] as String? ?? '',
-      brand: data['brand'] as String?,
-      size: data['size'] as String?,
-      quantity: (data['quantity'] as num?)?.toInt() ?? 1,
-      storeKey: data['storeKey'] as String? ?? 'walmart',
-      estimatedPrice: (data['estimatedPrice'] as num?)?.toDouble(),
-      currency: data['currency'] as String? ?? 'USD',
-      note: data['note'] as String?,
-      isDone: data['isDone'] as bool? ?? false,
-      addedBy: data['addedBy'] as String? ?? '',
-      authorAvatarIndex: (data['authorAvatarIndex'] as num?)?.toInt(),
-      imageUrl: data['imageUrl'] as String?,
-      updatedAt: _toDateTime(data['updatedAt']) ?? DateTime.now(),
-    );
+    final data = Map<String, dynamic>.from(doc.data() ?? {});
+    // Убеждаемся, что id всегда заполнен из документа Firestore.
+    if ((data['id'] as String?)?.isEmpty ?? true) {
+      data['id'] = doc.id;
+    }
+    return ShoppingItem.fromMap(data);
   }
 
   Map<String, dynamic> _toData(ShoppingItem item, {required bool isNew}) {
@@ -163,9 +150,4 @@ class ItemsRepository {
     };
   }
 
-  DateTime? _toDateTime(Object? value) {
-    if (value is Timestamp) return value.toDate();
-    if (value is DateTime) return value;
-    return null;
-  }
 }

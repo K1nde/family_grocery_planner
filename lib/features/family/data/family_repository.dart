@@ -1,5 +1,6 @@
-import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../../core/utils/string_utils.dart';
 
 import '../../../models/family.dart';
 import '../domain/family_exceptions.dart';
@@ -140,9 +141,5 @@ class FamilyRepository {
   }
 
   /// Генерирует 6-символьный invite code.
-  String _generateInviteCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final random = Random();
-    return List.generate(6, (_) => chars[random.nextInt(chars.length)]).join();
-  }
+  String _generateInviteCode() => generateInviteCode();
 }
