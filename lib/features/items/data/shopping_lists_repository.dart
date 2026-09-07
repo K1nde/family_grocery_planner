@@ -1,0 +1,160 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../../models/shopping_list.dart';
+import 'items_repository.dart';
+
+/// Репозиторий управления списками покупок внутри семьи.
+class ShoppingListsRepository {
+  ShoppingListsRepository({
+    FirebaseFirestore? firestore,
+    ItemsRepository? itemsRepository,
+  })  : _firestore = firestore ?? FirebaseFirestore.instance,
+        _itemsRepository = itemsRepository ?? ItemsRepository(firestore: firestore);
+
+  final FirebaseFirestore _firestore;
+  final ItemsRepository _itemsRepository;
+
+  CollectionReference<Map<String, dynamic>> _listsCol(String familyId) =>
+      _firestore.collection('families').doc(familyId).collection('lists');
+
+  bool _migrationChecked = false;
+
+  /// Автоматическая миграция: если коллекция списков пуста, но в items есть товары,
+  /// они переносятся в автоматически созданный список "old".
+  Future<void> _checkAndMigrateOldItems(String familyId) async {
+    if (familyId.isEmpty || _migrationChecked) return;
+    _migrationChecked = true;
+
+    try {
+      final listsSnapshot = await _listsCol(familyId).limit(1).get();
+      if (listsSnapshot.docs.isNotEmpty) {
+        return;
+      }
+
+      final itemsCol = _firestore.collection('families').doc(familyId).collection('items');
+      final itemsSnapshot = await itemsCol.get();
+      if (itemsSnapshot.docs.isEmpty) {
+        return;
+      }
+
+      final now = FieldValue.serverTimestamp();
+      final oldListRef = _listsCol(familyId).doc('old');
+      await oldListRef.set({
+        'id': 'old',
+        'familyId': familyId,
+        'name': 'old',
+        'createdBy': 'system',
+        'createdAt': now,
+        'updatedAt': now,
+      });
+
+      final batch = _firestore.batch();
+      for (final doc in itemsSnapshot.docs) {
+        final currentListId = doc.data()['listId'] as String?;
+        if (currentListId != 'old') {
+          batch.update(doc.reference, {'listId': 'old'});
+        }
+      }
+      await batch.commit();
+    } catch (_) {
+      // Игнорируем ошибку миграции в оффлайн-режиме
+    }
+  }
+
+  /// Стрим всех списков конкретной семьи
+  Stream<List<ShoppingList>> streamLists(String familyId) {
+    if (familyId.isEmpty) return Stream.value([]);
+    _checkAndMigrateOldItems(familyId);
+
+    return _listsCol(familyId).snapshots().map((snap) {
+      final lists = snap.docs.map(_fromDoc).toList();
+      lists.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      return lists;
+    });
+  }
+
+  /// Создание нового списка покупок
+  Future<String> createList({
+    required String familyId,
+    required String name,
+    required String userId,
+  }) async {
+    final col = _listsCol(familyId);
+    final docRef = col.doc();
+    final now = FieldValue.serverTimestamp();
+
+    await docRef.set({
+      'id': docRef.id,
+      'familyId': familyId,
+      'name': name.trim(),
+      'createdBy': userId,
+      'createdAt': now,
+      'updatedAt': now,
+    });
+
+    return docRef.id;
+  }
+
+  /// Обновление названия списка
+  Future<void> updateList({
+    required String familyId,
+    required String listId,
+    required String name,
+  }) async {
+    await _listsCol(familyId).doc(listId).update({
+      'name': name.trim(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Пометить список и все его товары как купленные/активные
+  Future<void> toggleListDone({
+    required String familyId,
+    required String listId,
+    required bool isDone,
+  }) async {
+    await _listsCol(familyId).doc(listId).update({
+      'isDone': isDone,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    try {
+      final itemsCol = _firestore
+          .collection('families')
+          .doc(familyId)
+          .collection('items')
+          .where('listId', isEqualTo: listId);
+      final itemsSnap = await itemsCol.get();
+      if (itemsSnap.docs.isNotEmpty) {
+        final batch = _firestore.batch();
+        for (final doc in itemsSnap.docs) {
+          batch.update(doc.reference, {
+            'isDone': isDone,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      }
+    } catch (_) {}
+  }
+
+  /// Удаление списка и всех привязанных к нему товаров
+  Future<void> deleteList({
+    required String familyId,
+    required String listId,
+  }) async {
+    await _listsCol(familyId).doc(listId).delete();
+    await _itemsRepository.deleteItemsByListId(
+      familyId: familyId,
+      listId: listId,
+    );
+  }
+
+  ShoppingList _fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = Map<String, dynamic>.from(doc.data() ?? {});
+    if ((data['id'] as String?)?.isEmpty ?? true) {
+      data['id'] = doc.id;
+    }
+    return ShoppingList.fromMap(data);
+  }
+}

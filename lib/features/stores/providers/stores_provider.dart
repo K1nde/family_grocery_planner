@@ -14,14 +14,28 @@ final storesServiceProvider = Provider<StoresService>((ref) {
 class CustomStoresNotifier extends Notifier<List<String>> {
   @override
   List<String> build() {
-    _init();
-    return [];
+    final family = ref.watch(currentFamilyProvider).value;
+    final familyStores = family?.customStores ?? [];
+    _init(familyStores);
+    return familyStores;
   }
 
-  Future<void> _init() async {
+  Future<void> _init(List<String> familyStores) async {
     final service = ref.read(storesServiceProvider);
     final local = await service.getLocalCustomStores();
-    state = local;
+
+    final map = <String, String>{};
+    for (final s in familyStores) {
+      final name = StoresService.extractStoreName(s).trim().toLowerCase();
+      if (name.isNotEmpty) map[name] = s;
+    }
+    for (final s in local) {
+      final name = StoresService.extractStoreName(s).trim().toLowerCase();
+      if (name.isNotEmpty && !map.containsKey(name)) {
+        map[name] = s;
+      }
+    }
+    state = map.values.toList();
   }
 
   /// Добавляет новый магазин в семью и локальное хранилище

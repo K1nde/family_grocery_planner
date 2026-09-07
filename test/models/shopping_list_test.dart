@@ -14,6 +14,7 @@ void main() {
       'familyId': 'family_1',
       'name': 'Shopping List',
       'createdBy': 'uid_1',
+      'isDone': true,
       'createdAt': Timestamp.fromDate(createdAt),
       'updatedAt': Timestamp.fromDate(updatedAt),
     };
@@ -27,6 +28,7 @@ void main() {
       expect(list.familyId, 'family_1');
       expect(list.name, 'Shopping List');
       expect(list.createdBy, 'uid_1');
+      expect(list.isDone, isTrue);
       expectSameMoment(list.createdAt, createdAt);
       expectSameMoment(list.updatedAt, updatedAt);
     });

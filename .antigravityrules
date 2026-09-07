@@ -1,0 +1,9 @@
+Rule: Language
+It is strictly forbidden to hardcode any user-facing text strings in the application (including UI elements, buttons, error messages, alerts, and placeholders).
+ALL text must be extracted into separate language/locale files (e.g., JSON/YAML translation dictionaries). Inside the code, you must exclusively use translation keys and the project's designated i18n functions or hooks (e.g., t('namespace.key')).
+This is mandatory to ensure that the application supports dynamic locale switching and updates all text automatically when the user changes the selected language.
+
+Rule: Barcodes and Product Catalogs
+It is strictly forbidden to hardcode barcodes or static product catalogs in the application source code.
+All barcode lookups and product resolutions must be performed dynamically via external APIs (Walmart API, Kroger API, Open Food Facts) or dynamically saved in Firestore and runtime cache. Never embed barcode dictionaries, lists of sample barcodes, or static product mock catalogs in the project code.
+The barcode scanning functionality must strictly support only camera scanning or manual barcode input; no search by product name must ever be performed within the barcode lookup flow.

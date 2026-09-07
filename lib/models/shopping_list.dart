@@ -6,6 +6,7 @@ class ShoppingList {
     required this.familyId,
     required this.name,
     required this.createdBy,
+    this.isDone = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -16,13 +17,13 @@ class ShoppingList {
   final String familyId;
 
   /// Название списка.
-  ///
-  /// В MVP можно всегда использовать один список на семью,
-  /// поэтому название может быть "Shopping List".
   final String name;
 
-  /// UID пользователя, который создал список.
+  /// UID пользователя, создавшего список.
   final String createdBy;
+
+  /// Статус списка (куплен / активен).
+  final bool isDone;
 
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -33,6 +34,7 @@ class ShoppingList {
       familyId: map['familyId'] as String? ?? '',
       name: map['name'] as String? ?? 'Shopping List',
       createdBy: map['createdBy'] as String? ?? '',
+      isDone: map['isDone'] as bool? ?? false,
       createdAt: parseFirestoreDate(map['createdAt']),
       updatedAt: parseFirestoreDate(map['updatedAt']),
     );
@@ -44,6 +46,7 @@ class ShoppingList {
       'familyId': familyId,
       'name': name,
       'createdBy': createdBy,
+      'isDone': isDone,
       'createdAt': toFirestoreDate(createdAt),
       'updatedAt': toFirestoreDate(updatedAt),
     };
@@ -54,6 +57,7 @@ class ShoppingList {
     String? familyId,
     String? name,
     String? createdBy,
+    bool? isDone,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -62,8 +66,25 @@ class ShoppingList {
       familyId: familyId ?? this.familyId,
       name: name ?? this.name,
       createdBy: createdBy ?? this.createdBy,
+      isDone: isDone ?? this.isDone,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ShoppingList &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          familyId == other.familyId &&
+          name == other.name &&
+          createdBy == other.createdBy &&
+          isDone == other.isDone &&
+          createdAt == other.createdAt &&
+          updatedAt == other.updatedAt;
+
+  @override
+  int get hashCode => Object.hash(id, familyId, name, createdBy, isDone, createdAt, updatedAt);
 }

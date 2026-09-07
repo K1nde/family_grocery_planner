@@ -10,13 +10,13 @@ export 'app_font_sizes.dart';
 abstract class AppFonts {
   AppFonts._();
 
-  /// Шрифт заголовков по умолчанию
-  static String? get headerFamily => GoogleFonts.comfortaa().fontFamily;
+  /// Шрифт заголовков по умолчанию (Nunito)
+  static String? get headerFamily => GoogleFonts.nunito().fontFamily;
 
-  /// Шрифт основного текста по умолчанию
+  /// Шрифт основного текста по умолчанию (Nunito)
   static String? get bodyFamily => GoogleFonts.nunito().fontFamily;
 
-  /// Построитель стиля для заголовков (Comfortaa)
+  /// Построитель стиля для заголовков (Nunito)
   static TextStyle header({
     double? fontSize,
     FontWeight? fontWeight,
@@ -25,7 +25,7 @@ abstract class AppFonts {
     double? letterSpacing,
     TextDecoration? decoration,
   }) {
-    return GoogleFonts.comfortaa(
+    return GoogleFonts.nunito(
       fontSize: fontSize ?? AppFontSizes.title,
       fontWeight: fontWeight,
       color: color,

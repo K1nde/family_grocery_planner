@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../core/utils/string_utils.dart';
+import '../../../features/items/utils/product_icon_resolver.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
@@ -101,88 +103,39 @@ class ShoppingItemTile extends StatelessWidget {
   }
 
   Widget _buildPlaceholder(bool isPurchased) {
-    IconData iconData = Icons.shopping_basket_outlined;
-    final lowerName = name.toLowerCase();
-
-    if (lowerName.contains('молок') ||
-        lowerName.contains('milk') ||
-        lowerName.contains('сыр') ||
-        lowerName.contains('cheese') ||
-        lowerName.contains('масло') ||
-        lowerName.contains('butter') ||
-        lowerName.contains('йогурт')) {
-      iconData = Icons.local_drink_outlined;
-    } else if (lowerName.contains('хлеб') ||
-        lowerName.contains('bread') ||
-        lowerName.contains('выпеч') ||
-        lowerName.contains('булк') ||
-        lowerName.contains('батон')) {
-      iconData = Icons.bakery_dining_outlined;
-    } else if (lowerName.contains('яблок') ||
-        lowerName.contains('фрукт') ||
-        lowerName.contains('apple') ||
-        lowerName.contains('банан') ||
-        lowerName.contains('banana') ||
-        lowerName.contains('овощ') ||
-        lowerName.contains('томат') ||
-        lowerName.contains('помидор') ||
-        lowerName.contains('огурец') ||
-        lowerName.contains('картоф')) {
-      iconData = Icons.eco_outlined;
-    } else if (lowerName.contains('мясо') ||
-        lowerName.contains('meat') ||
-        lowerName.contains('куриц') ||
-        lowerName.contains('chicken') ||
-        lowerName.contains('рыб') ||
-        lowerName.contains('fish') ||
-        lowerName.contains('говядин') ||
-        lowerName.contains('свинин') ||
-        lowerName.contains('фарш')) {
-      iconData = Icons.restaurant_outlined;
-    } else if (lowerName.contains('вод') ||
-        lowerName.contains('water') ||
-        lowerName.contains('сок') ||
-        lowerName.contains('juice') ||
-        lowerName.contains('напит') ||
-        lowerName.contains('чай') ||
-        lowerName.contains('tea') ||
-        lowerName.contains('кофе') ||
-        lowerName.contains('coffee')) {
-      iconData = Icons.local_cafe_outlined;
-    } else if (lowerName.contains('сладост') ||
-        lowerName.contains('конфет') ||
-        lowerName.contains('шоколад') ||
-        lowerName.contains('chocolate') ||
-        lowerName.contains('торт') ||
-        lowerName.contains('печень')) {
-      iconData = Icons.cake_outlined;
-    }
+    final iconInfo = ProductIconResolver.resolve(name);
 
     return Container(
       color: isPurchased
-          ? AppColors.segmentBackground.withValues(alpha: 0.4)
-          : AppColors.segmentBackground,
+          ? iconInfo.backgroundColor.withValues(alpha: 0.35)
+          : iconInfo.backgroundColor,
       child: Center(
         child: Container(
-          width: 40,
-          height: 40,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
             color: isPurchased
-                ? AppColors.background.withValues(alpha: 0.5)
-                : AppColors.background,
+                ? Colors.white.withValues(alpha: 0.5)
+                : Colors.white,
             shape: BoxShape.circle,
-            border: Border.all(
-              color: isPurchased
-                  ? AppColors.divider.withValues(alpha: 0.4)
-                  : AppColors.divider,
-            ),
+            boxShadow: isPurchased
+                ? null
+                : [
+                    BoxShadow(
+                      color: iconInfo.color.withValues(alpha: 0.15),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
           ),
-          child: Icon(
-            iconData,
-            size: 20,
-            color: isPurchased
-                ? const Color(0xFFA2AAB7)
-                : const Color(0xFF334155),
+          child: Center(
+            child: FaIcon(
+              iconInfo.icon,
+              size: 17,
+              color: isPurchased
+                  ? iconInfo.color.withValues(alpha: 0.5)
+                  : iconInfo.color,
+            ),
           ),
         ),
       ),

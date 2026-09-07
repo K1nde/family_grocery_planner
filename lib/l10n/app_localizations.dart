@@ -356,17 +356,35 @@ abstract class AppLocalizations {
   /// **'System default'**
   String get systemLanguage;
 
+  /// No description provided for @systemLanguageDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Use device system language'**
+  String get systemLanguageDescription;
+
   /// No description provided for @russian.
   ///
   /// In en, this message translates to:
   /// **'Russian'**
   String get russian;
 
+  /// No description provided for @russianLanguageDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Russian interface language'**
+  String get russianLanguageDescription;
+
   /// No description provided for @english.
   ///
   /// In en, this message translates to:
   /// **'English'**
   String get english;
+
+  /// No description provided for @englishLanguageDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'English interface language'**
+  String get englishLanguageDescription;
 
   /// No description provided for @verifyEmailTitle.
   ///
@@ -523,6 +541,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All Stores'**
   String get allStores;
+
+  /// No description provided for @allStoresDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Show items from all stores'**
+  String get allStoresDescription;
+
+  /// No description provided for @storeItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No items} one{1 item} other{{count} items}}'**
+  String storeItemsCount(num count);
 
   /// No description provided for @filter.
   ///
@@ -1657,6 +1687,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Authentication failed. Please try again.'**
   String get authFailed;
+
+  /// No description provided for @tagLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get tagLabel;
+
+  /// No description provided for @noTagLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'No tag'**
+  String get noTagLabel;
+
+  /// No description provided for @tagSelectionComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag selection coming soon'**
+  String get tagSelectionComingSoon;
+
+  /// No description provided for @frequentlyBoughtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequently bought'**
+  String get frequentlyBoughtLabel;
+
+  /// No description provided for @productNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Product not found'**
+  String get productNotFound;
+
+  /// No description provided for @barcodeSearchingBases.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching databases Kroger, Walmart and Open Food Facts...'**
+  String get barcodeSearchingBases;
+
+  /// No description provided for @barcodeNotFoundDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Product not found in store catalogs. You can enter details manually.'**
+  String get barcodeNotFoundDetails;
+
+  /// No description provided for @customSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get customSource;
+
+  /// No description provided for @itemsFoundCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Found {count, plural, one{1 item} other{{count} items}}'**
+  String itemsFoundCount(int count);
+
+  /// No description provided for @allWillBeAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'All will be added'**
+  String get allWillBeAdded;
+
+  /// No description provided for @addAllItemsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Add all {count, plural, one{1 item} other{{count} items}}'**
+  String addAllItemsButton(int count);
+
+  /// No description provided for @shoppingListsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping Lists'**
+  String get shoppingListsTitle;
+
+  /// No description provided for @createListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New List'**
+  String get createListTitle;
+
+  /// No description provided for @listNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'List Name'**
+  String get listNameLabel;
+
+  /// No description provided for @listNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Weekly Groceries'**
+  String get listNameHint;
+
+  /// No description provided for @listNameEmptyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a list name'**
+  String get listNameEmptyError;
+
+  /// No description provided for @createListButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Create List'**
+  String get createListButton;
+
+  /// No description provided for @deleteListAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete List'**
+  String get deleteListAction;
+
+  /// No description provided for @renameListAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get renameListAction;
+
+  /// No description provided for @deleteListConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete list?'**
+  String get deleteListConfirmTitle;
+
+  /// No description provided for @deleteListConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'All items inside this list will also be deleted.'**
+  String get deleteListConfirmMessage;
+
+  /// No description provided for @emptyListsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No lists yet'**
+  String get emptyListsTitle;
+
+  /// No description provided for @emptyListsPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the button at the bottom of the screen to create your first shopping list.'**
+  String get emptyListsPrompt;
+
+  /// No description provided for @itemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} item} other{{count} items}}'**
+  String itemsCount(int count);
+
+  /// No description provided for @oldListName.
+  ///
+  /// In en, this message translates to:
+  /// **'old'**
+  String get oldListName;
+
+  /// No description provided for @listCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'List created'**
+  String get listCreated;
+
+  /// No description provided for @listUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'List updated'**
+  String get listUpdated;
+
+  /// No description provided for @listDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'List deleted'**
+  String get listDeleted;
+
+  /// No description provided for @saveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get saveAction;
 }
 
 class _AppLocalizationsDelegate

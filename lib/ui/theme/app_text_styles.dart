@@ -14,7 +14,7 @@ class AppTextStyles {
   // AUTH & SETUP SCREENS
   // ─────────────────────────────────────────────────────────────────────────
 
-  /// Заголовок «Добро пожаловать!» (Comfortaa)
+  /// Заголовок «Добро пожаловать!» (Nunito)
   static final TextStyle authTitle = AppFonts.header(
     fontSize: AppFontSizes.authTitle,
     fontWeight: FontWeight.w700,
@@ -134,7 +134,7 @@ class AppTextStyles {
   // ОБЩИЕ СТИЛИ (для всего приложения)
   // ─────────────────────────────────────────────────────────────────────────
 
-  /// Заголовки (Comfortaa)
+  /// Заголовки (Nunito)
   static final TextStyle headlineLarge = AppFonts.header(
     fontSize: AppFontSizes.display,
     fontWeight: FontWeight.w700,

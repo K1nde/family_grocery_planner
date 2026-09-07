@@ -1,0 +1,594 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+
+import '../../../../features/items/models/store_type.dart';
+import '../../../../features/items/providers/item_suggestions_provider.dart';
+import '../../../../features/items/services/barcode_catalog_service.dart';
+import '../../../../features/items/services/voice_item_parser.dart';
+import '../../../../features/items/utils/product_icon_resolver.dart';
+import '../../../../models/shopping_item.dart';
+
+enum ItemInputMode {
+  manual,
+  voice,
+  scan,
+}
+
+/// Контроллер формы добавления и редактирования товара.
+/// Инкапсулирует всю бизнес-логику: ручной ввод со схематическими иконками,
+/// подсказки из истории, распознавание речи (офлайн + ML) и сканирование штрихкодов.
+class ItemFormController extends ChangeNotifier {
+  ItemFormController({
+    this.initialItem,
+    TickerProvider? vsync,
+  }) {
+    final item = initialItem;
+    currentCategoryInfo = ProductIconResolver.resolve(item?.name);
+    nameController = TextEditingController(text: item?.name ?? '');
+    nameController.addListener(_onNameChanged);
+
+    quantityController = TextEditingController(
+      text: (item?.quantity ?? 1).toString(),
+    );
+
+    priceController = TextEditingController(
+      text: item?.estimatedPrice != null
+          ? item!.estimatedPrice!.toStringAsFixed(2)
+          : '',
+    );
+
+    noteController = TextEditingController(text: item?.note ?? '');
+    voiceTextController = TextEditingController();
+    barcodeController = TextEditingController();
+
+    final initialKey = item?.storeKey ?? 'walmart';
+    selectedStore = storeKeyToType(initialKey);
+    selectedStoreName = item?.storeKey ?? 'Walmart';
+    selectedImageUrl = item?.imageUrl;
+    if (selectedImageUrl != null && selectedImageUrl!.isNotEmpty) {
+      userCustomPhoto = true;
+    }
+
+    _modeSnapshots[ItemInputMode.manual] = _ItemModeSnapshot(
+      name: nameController.text,
+      quantity: quantityController.text,
+      price: priceController.text,
+      note: noteController.text,
+      selectedStore: selectedStore,
+      selectedStoreName: selectedStoreName,
+      imageUrl: selectedImageUrl,
+      userCustomPhoto: userCustomPhoto,
+      userClearedPhoto: userClearedPhoto,
+      isAutoFetchedImage: isAutoFetchedImage,
+      categoryInfo: currentCategoryInfo,
+    );
+
+    if (vsync != null) {
+      scannerAnimController = AnimationController(
+        vsync: vsync,
+        duration: const Duration(milliseconds: 1800),
+      )..repeat(reverse: true);
+
+      scannerLaserAnim = Tween<double>(begin: 0.1, end: 0.9).animate(
+        CurvedAnimation(
+          parent: scannerAnimController!,
+          curve: Curves.easeInOut,
+        ),
+      );
+    }
+  }
+
+  final ShoppingItem? initialItem;
+  bool get isEditing => initialItem != null;
+
+  late ProductCategoryInfo currentCategoryInfo;
+  late final TextEditingController nameController;
+  late final TextEditingController quantityController;
+  late final TextEditingController priceController;
+  late final TextEditingController noteController;
+  late final TextEditingController voiceTextController;
+  late final TextEditingController barcodeController;
+
+  late StoreType selectedStore;
+  late String selectedStoreName;
+  String? selectedImageUrl;
+  ItemInputMode currentMode = ItemInputMode.manual;
+
+  final Map<ItemInputMode, _ItemModeSnapshot> _modeSnapshots = {
+    ItemInputMode.manual: _ItemModeSnapshot(),
+    ItemInputMode.voice: _ItemModeSnapshot(),
+    ItemInputMode.scan: _ItemModeSnapshot(),
+  };
+
+  void _saveModeSnapshot(ItemInputMode mode) {
+    _modeSnapshots[mode] = _ItemModeSnapshot(
+      name: nameController.text,
+      quantity: quantityController.text,
+      price: priceController.text,
+      note: noteController.text,
+      selectedStore: selectedStore,
+      selectedStoreName: selectedStoreName,
+      imageUrl: selectedImageUrl,
+      userCustomPhoto: userCustomPhoto,
+      userClearedPhoto: userClearedPhoto,
+      isAutoFetchedImage: isAutoFetchedImage,
+      categoryInfo: currentCategoryInfo,
+    );
+  }
+
+  void _restoreModeSnapshot(ItemInputMode mode) {
+    final s = _modeSnapshots[mode] ?? _ItemModeSnapshot();
+    nameController.text = s.name;
+    quantityController.text = s.quantity;
+    priceController.text = s.price;
+    noteController.text = s.note;
+    selectedStore = s.selectedStore;
+    selectedStoreName = s.selectedStoreName;
+    selectedImageUrl = s.imageUrl;
+    userCustomPhoto = s.userCustomPhoto;
+    userClearedPhoto = s.userClearedPhoto;
+    isAutoFetchedImage = s.isAutoFetchedImage;
+    currentCategoryInfo = s.categoryInfo;
+  }
+
+  // Распознавание речи через микрофон
+  final SpeechToText speechToText = SpeechToText();
+  bool speechInitialized = false;
+  bool isListening = false;
+  Timer? _listeningSimulationTimer;
+  ParsedItemData? lastParsedVoiceData;
+  List<ParsedItemData> parsedVoiceItems = [];
+
+  // Камера и сканер штрихкодов
+  final BarcodeCatalogService barcodeService = BarcodeCatalogService();
+  MobileScannerController? cameraController;
+  AnimationController? scannerAnimController;
+  Animation<double>? scannerLaserAnim;
+  BarcodeProductInfo? lastScannedProduct;
+  String? scanErrorMessage;
+  bool isScanningLookup = false;
+
+  bool userCustomPhoto = false;
+  bool userClearedPhoto = false;
+  bool isAutoFetchedImage = false;
+  bool _isDisposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_isDisposed) return;
+    super.notifyListeners();
+  }
+
+  static StoreType storeKeyToType(String key) => switch (key.toLowerCase()) {
+        'kroger' => StoreType.kroger,
+        'other' => StoreType.other,
+        _ => StoreType.walmart,
+      };
+
+  void setMode(ItemInputMode mode) {
+    if (currentMode == mode) return;
+    _saveModeSnapshot(currentMode);
+    currentMode = mode;
+    isListening = false;
+    _listeningSimulationTimer?.cancel();
+    _restoreModeSnapshot(mode);
+
+    if (mode == ItemInputMode.scan) {
+      scannerAnimController?.repeat(reverse: true);
+      cameraController ??= MobileScannerController(
+        detectionSpeed: DetectionSpeed.noDuplicates,
+        returnImage: false,
+      );
+    } else {
+      scannerAnimController?.stop();
+    }
+    notifyListeners();
+  }
+
+  void setSelectedStore(StoreType store, {String? storeName}) {
+    selectedStore = store;
+    selectedStoreName = storeName ?? store.label;
+    notifyListeners();
+  }
+
+  void setSelectedStoreName(String name) {
+    selectedStoreName = name;
+    selectedStore = storeKeyToType(name);
+    notifyListeners();
+  }
+
+  void applySuggestion(ItemSuggestion suggestion) {
+    nameController.text = suggestion.name;
+    currentCategoryInfo = suggestion.categoryInfo;
+    if (suggestion.estimatedPrice != null && suggestion.estimatedPrice! > 0) {
+      priceController.text = suggestion.estimatedPrice!.toStringAsFixed(2);
+    }
+    selectedStoreName = suggestion.storeKey;
+    selectedStore = storeKeyToType(suggestion.storeKey);
+    notifyListeners();
+  }
+
+  void _onNameChanged() {
+    currentCategoryInfo = ProductIconResolver.resolve(nameController.text);
+    notifyListeners();
+  }
+
+  Future<void> pickImage(
+    ImageSource source, {
+    void Function(String message)? onError,
+    String? uploadErrorText,
+  }) async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: source,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 85,
+      );
+      if (picked != null) {
+        selectedImageUrl = picked.path;
+        userCustomPhoto = true;
+        userClearedPhoto = false;
+        notifyListeners();
+      }
+    } catch (_) {
+      if (onError != null && uploadErrorText != null) {
+        onError(uploadErrorText);
+      }
+    }
+  }
+
+  void clearImage() {
+    selectedImageUrl = null;
+    userCustomPhoto = false;
+    userClearedPhoto = true;
+    isAutoFetchedImage = false;
+    notifyListeners();
+  }
+
+  void decrementQuantity() {
+    final current = int.tryParse(quantityController.text.trim()) ?? 1;
+    if (current > 1) {
+      HapticFeedback.selectionClick();
+      quantityController.text = (current - 1).toString();
+      notifyListeners();
+    }
+  }
+
+  void incrementQuantity() {
+    final current = int.tryParse(quantityController.text.trim()) ?? 1;
+    if (current < 9999) {
+      HapticFeedback.selectionClick();
+      quantityController.text = (current + 1).toString();
+      notifyListeners();
+    }
+  }
+
+  // Голосовой ввод
+  void handleVoiceInput(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isNotEmpty) {
+      // 1. Мгновенный разбор встроенным офлайн-парсером
+      final items = VoiceItemParser.parseMultiple(trimmed);
+      if (items.length > 1) {
+        parsedVoiceItems = items;
+        lastParsedVoiceData = items.first;
+        applyParsedVoiceData(items.first);
+      } else if (items.isNotEmpty) {
+        parsedVoiceItems = [];
+        lastParsedVoiceData = items.first;
+        applyParsedVoiceData(items.first);
+      }
+
+      // 2. Асинхронное уточнение через ML при наличии сети
+      _refineVoiceWithAi(trimmed);
+    } else {
+      parsedVoiceItems = [];
+      lastParsedVoiceData = null;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _refineVoiceWithAi(String text) async {
+    try {
+      final aiItems = await VoiceItemParser.parseMultipleWithAi(text);
+      if (_isDisposed) return;
+      if (voiceTextController.text.trim() != text) return;
+      if (aiItems.isNotEmpty && aiItems.any((i) => i.isAiParsed)) {
+        if (aiItems.length > 1) {
+          parsedVoiceItems = aiItems;
+          lastParsedVoiceData = aiItems.first;
+          applyParsedVoiceData(aiItems.first);
+        } else {
+          parsedVoiceItems = [];
+          lastParsedVoiceData = aiItems.first;
+          applyParsedVoiceData(aiItems.first);
+        }
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  void applyParsedVoiceData(ParsedItemData parsed) {
+    lastParsedVoiceData = parsed;
+    if (parsed.name.isNotEmpty) {
+      nameController.text = parsed.name;
+      currentCategoryInfo = ProductIconResolver.resolve(parsed.name);
+    }
+    quantityController.text = parsed.quantity.toString();
+    if (parsed.estimatedPrice != null) {
+      priceController.text = parsed.estimatedPrice!.toStringAsFixed(2);
+    }
+    selectedStore = parsed.store;
+    selectedStoreName = parsed.store.label;
+    if (parsed.note != null && parsed.note!.isNotEmpty) {
+      noteController.text = parsed.note!;
+    }
+    notifyListeners();
+  }
+
+  void removeParsedVoiceItem(int index) {
+    if (index >= 0 && index < parsedVoiceItems.length) {
+      parsedVoiceItems.removeAt(index);
+      if (parsedVoiceItems.length == 1) {
+        applyParsedVoiceData(parsedVoiceItems.first);
+      }
+      notifyListeners();
+    }
+  }
+
+  void clearVoiceInput() {
+    voiceTextController.clear();
+    parsedVoiceItems = [];
+    lastParsedVoiceData = null;
+    notifyListeners();
+  }
+
+  Future<void> toggleVoiceListening({required String localeCode}) async {
+    if (isListening) {
+      _listeningSimulationTimer?.cancel();
+      if (speechToText.isListening) {
+        await speechToText.stop();
+      }
+      isListening = false;
+      notifyListeners();
+
+      final text = voiceTextController.text.trim();
+      if (text.isNotEmpty) {
+        handleVoiceInput(text);
+      }
+      return;
+    }
+
+    try {
+      if (!speechInitialized) {
+        speechInitialized = await speechToText.initialize(
+          onStatus: (status) {
+            if (status == 'done' || status == 'notListening') {
+              isListening = false;
+              notifyListeners();
+            }
+          },
+          onError: (_) {
+            isListening = false;
+            notifyListeners();
+          },
+        );
+      }
+
+      if (speechInitialized) {
+        isListening = true;
+        voiceTextController.text = '';
+        parsedVoiceItems = [];
+        lastParsedVoiceData = null;
+        notifyListeners();
+
+        await speechToText.listen(
+          listenOptions: SpeechListenOptions(
+            listenMode: ListenMode.dictation,
+            partialResults: true,
+            cancelOnError: false,
+            autoPunctuation: true,
+            localeId: localeCode,
+            pauseFor: const Duration(seconds: 5),
+            listenFor: const Duration(minutes: 2),
+          ),
+          onResult: (result) {
+            voiceTextController.text = result.recognizedWords;
+            handleVoiceInput(result.recognizedWords);
+            notifyListeners();
+          },
+        );
+      } else {
+        simulateVoiceRecognition();
+      }
+    } catch (_) {
+      simulateVoiceRecognition();
+    }
+  }
+
+  void simulateVoiceRecognition() {
+    isListening = true;
+    notifyListeners();
+
+    final samplePhrases = [
+      'Купить молоко 2 шт, хлеб 1 шт и сыр в Волмарт',
+      'Молоко 2 шт за 85 в Волмарт',
+      'Хлеб бородинский 1 штука в Крогер',
+      'Яблоки гала 3 шт по 45 рублей',
+      '2 пачки печенья и сок в Крогер',
+    ];
+    final phrase = (samplePhrases..shuffle()).first;
+
+    int charIndex = 0;
+    voiceTextController.text = '';
+    parsedVoiceItems = [];
+    lastParsedVoiceData = null;
+    _listeningSimulationTimer?.cancel();
+    _listeningSimulationTimer = Timer.periodic(
+      const Duration(milliseconds: 65),
+      (timer) {
+        if (charIndex < phrase.length) {
+          charIndex++;
+          voiceTextController.text = phrase.substring(0, charIndex);
+          handleVoiceInput(voiceTextController.text);
+          notifyListeners();
+        } else {
+          timer.cancel();
+          isListening = false;
+          notifyListeners();
+        }
+      },
+    );
+  }
+
+  // Сканер штрихкодов
+  Future<void> onBarcodeScanned(
+    String barcode, {
+    required String notFoundMessage,
+  }) async {
+    final cleanCode = barcode.replaceAll(RegExp(r'[\s-]+'), '').trim();
+    if (cleanCode.isEmpty) return;
+
+    barcodeController.text = cleanCode;
+    isScanningLookup = true;
+    scanErrorMessage = null;
+    notifyListeners();
+
+    final info = await barcodeService.lookupOnline(
+      cleanCode,
+      preferredStore: selectedStore,
+    );
+
+    isScanningLookup = false;
+    if (info != null) {
+      lastScannedProduct = info;
+      scanErrorMessage = null;
+      selectedStore = info.suggestedStore;
+      selectedStoreName = info.suggestedStore.label;
+      if (info.imageUrl != null && info.imageUrl!.isNotEmpty) {
+        selectedImageUrl = info.imageUrl;
+        isAutoFetchedImage = true;
+        userCustomPhoto = false;
+        userClearedPhoto = false;
+      }
+      nameController.text = info.name;
+      currentCategoryInfo = ProductIconResolver.resolve(info.name);
+      if (info.estimatedPrice != null) {
+        priceController.text = info.estimatedPrice!.toStringAsFixed(2);
+      }
+      if (info.quantity != null && info.quantity!.isNotEmpty) {
+        noteController.text = info.quantity!;
+      }
+    } else {
+      lastScannedProduct = null;
+      scanErrorMessage = notFoundMessage;
+    }
+    notifyListeners();
+  }
+
+  Map<String, Object?>? prepareSaveResult({
+    required GlobalKey<FormState> formKey,
+  }) {
+    if (currentMode == ItemInputMode.voice && parsedVoiceItems.length > 1) {
+      return <String, Object?>{
+        'isMultiple': true,
+        'items': parsedVoiceItems
+            .map((item) => <String, Object?>{
+                  'name': item.name,
+                  'quantity': item.quantity,
+                  'store': item.store,
+                  'price': item.estimatedPrice,
+                  'note': item.note,
+                  'imageUrl': item.imageUrl,
+                })
+            .toList(),
+      };
+    }
+
+    if (!formKey.currentState!.validate()) return null;
+
+    final name = nameController.text.trim();
+    final quantity = int.tryParse(quantityController.text.trim()) ?? 1;
+    final priceText = priceController.text.trim();
+    final price = priceText.isEmpty ? null : double.tryParse(priceText);
+    final note = noteController.text.trim();
+    final barcode = barcodeController.text.trim();
+
+    if (barcode.isNotEmpty && name.isNotEmpty) {
+      barcodeService
+          .saveCustomBarcode(
+            BarcodeProductInfo(
+              barcode: barcode,
+              name: name,
+              suggestedStore: selectedStore,
+              estimatedPrice: price,
+              imageUrl: selectedImageUrl,
+              source: 'Custom',
+            ),
+          )
+          .ignore();
+    }
+
+    return <String, Object?>{
+      'name': name,
+      'quantity': quantity,
+      'store': selectedStore,
+      'storeKey': selectedStoreName.isNotEmpty
+          ? selectedStoreName
+          : selectedStore.name,
+      'price': price,
+      'note': note.isEmpty ? null : note,
+      'imageUrl': selectedImageUrl,
+    };
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    nameController.removeListener(_onNameChanged);
+    _listeningSimulationTimer?.cancel();
+    scannerAnimController?.dispose();
+    cameraController?.dispose();
+    nameController.dispose();
+    quantityController.dispose();
+    priceController.dispose();
+    noteController.dispose();
+    voiceTextController.dispose();
+    barcodeController.dispose();
+    super.dispose();
+  }
+}
+
+class _ItemModeSnapshot {
+  _ItemModeSnapshot({
+    this.name = '',
+    this.quantity = '1',
+    this.price = '',
+    this.note = '',
+    this.selectedStore = StoreType.walmart,
+    this.selectedStoreName = 'Walmart',
+    this.imageUrl,
+    this.userCustomPhoto = false,
+    this.userClearedPhoto = false,
+    this.isAutoFetchedImage = false,
+    ProductCategoryInfo? categoryInfo,
+  }) : categoryInfo = categoryInfo ?? ProductIconResolver.resolve('');
+
+  String name;
+  String quantity;
+  String price;
+  String note;
+  StoreType selectedStore;
+  String selectedStoreName;
+  String? imageUrl;
+  bool userCustomPhoto;
+  bool userClearedPhoto;
+  bool isAutoFetchedImage;
+  ProductCategoryInfo categoryInfo;
+}

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../theme/app_fonts.dart';
 import '../../theme/app_spacing.dart';
 import 'app_text_field.dart';
 
@@ -44,7 +45,7 @@ class PriceField extends StatelessWidget {
         padding: const EdgeInsets.only(left: AppSpacing.md),
         child: Text(
           r'$',
-          style: TextStyle(
+          style: AppFonts.body(
             color: theme.colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w600,
           ),

@@ -50,8 +50,11 @@
   "settings": "Settings",
   "language": "App Language",
   "systemLanguage": "System default",
+  "systemLanguageDescription": "Use device system language",
   "russian": "Russian",
+  "russianLanguageDescription": "Russian interface language",
   "english": "English",
+  "englishLanguageDescription": "English interface language",
   "verifyEmailTitle": "Verify Email",
   "verifyEmailSubtitle": "We sent a 6-digit confirmation code to {email}",
   "@verifyEmailSubtitle": {
@@ -92,6 +95,15 @@
   "editItemTitle": "Edit Item",
   "addItemTitle": "Add Item",
   "allStores": "All Stores",
+  "allStoresDescription": "Show items from all stores",
+  "storeItemsCount": "{count, plural, =0{No items} one{1 item} other{{count} items}}",
+  "@storeItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "filter": "Filter",
   "filterStoresTooltip": "Filter stores",
   "filterByStore": "Filter by store",
@@ -390,5 +402,55 @@
   "weakPasswordError": "Password must be at least 6 characters",
   "wrongPasswordError": "Incorrect email or password",
   "userNotFoundError": "No account found with this email",
-  "authFailed": "Authentication failed. Please try again."
+  "authFailed": "Authentication failed. Please try again.",
+  "tagLabel": "Tag",
+  "noTagLabel": "No tag",
+  "tagSelectionComingSoon": "Tag selection coming soon",
+  "frequentlyBoughtLabel": "Frequently bought",
+  "productNotFound": "Product not found",
+  "barcodeSearchingBases": "Searching databases Kroger, Walmart and Open Food Facts...",
+  "barcodeNotFoundDetails": "Product not found in store catalogs. You can enter details manually.",
+  "customSource": "Custom",
+  "itemsFoundCount": "Found {count, plural, one{1 item} other{{count} items}}",
+  "@itemsFoundCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allWillBeAdded": "All will be added",
+  "addAllItemsButton": "Add all {count, plural, one{1 item} other{{count} items}}",
+  "@addAllItemsButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shoppingListsTitle": "Shopping Lists",
+  "createListTitle": "New List",
+  "listNameLabel": "List Name",
+  "listNameHint": "e.g., Weekly Groceries",
+  "listNameEmptyError": "Please enter a list name",
+  "createListButton": "Create List",
+  "deleteListAction": "Delete List",
+  "renameListAction": "Rename",
+  "deleteListConfirmTitle": "Delete list?",
+  "deleteListConfirmMessage": "All items inside this list will also be deleted.",
+  "emptyListsTitle": "No lists yet",
+  "emptyListsPrompt": "Tap the button at the bottom of the screen to create your first shopping list.",
+  "itemsCount": "{count, plural, one{{count} item} other{{count} items}}",
+  "@itemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "oldListName": "old",
+  "listCreated": "List created",
+  "listUpdated": "List updated",
+  "listDeleted": "List deleted",
+  "saveAction": "Save"
 }

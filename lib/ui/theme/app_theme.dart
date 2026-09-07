@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 import 'app_fonts.dart';
@@ -19,8 +20,6 @@ abstract class AppTheme {
       primary: AppColors.primary,
       onPrimary: AppColors.onPrimary,
       primaryContainer: AppColors.primaryContainer,
-      onPrimaryContainer: AppColors.onPrimaryContainer,
-      secondary: AppColors.secondary,
       onSecondary: AppColors.onSecondary,
       secondaryContainer: AppColors.secondaryContainer,
       onSecondaryContainer: AppColors.onSecondaryContainer,
@@ -59,7 +58,7 @@ abstract class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor:
           isDark ? const Color(0xFF121413) : AppColors.background,
-      textTheme: textTheme,
+      textTheme: GoogleFonts.nunitoTextTheme(textTheme),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -98,9 +97,9 @@ abstract class AppTheme {
           borderRadius: AppRadius.mediumBorder,
           borderSide: const BorderSide(color: AppColors.error, width: 1.5),
         ),
-        hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
-        helperStyle: TextStyle(color: colorScheme.onSurfaceVariant),
-        errorStyle: const TextStyle(color: AppColors.error),
+        hintStyle: AppFonts.body(color: colorScheme.onSurfaceVariant),
+        helperStyle: AppFonts.body(color: colorScheme.onSurfaceVariant),
+        errorStyle: AppFonts.body(color: AppColors.error),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -154,7 +153,7 @@ abstract class AppTheme {
           borderRadius: AppRadius.mediumBorder,
         ),
         backgroundColor: colorScheme.inverseSurface,
-        contentTextStyle: TextStyle(color: colorScheme.onInverseSurface),
+        contentTextStyle: AppFonts.body(color: colorScheme.onInverseSurface),
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.outlineVariant,

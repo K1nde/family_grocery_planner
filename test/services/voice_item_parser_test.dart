@@ -220,20 +220,24 @@ void main() {
   });
 
   group('BarcodeCatalogService Tests', () {
-    test('находит существующий штрихкод', () {
-      final info = BarcodeCatalogService.lookup('4600123456789');
+    test('сохраняет и находит товар в кеше', () async {
+      final service = BarcodeCatalogService();
+      const item = BarcodeProductInfo(
+        barcode: '111222333444',
+        name: 'Тестовый товар',
+        estimatedPrice: 50.0,
+      );
+      await service.saveCustomBarcode(item);
+
+      final info = BarcodeCatalogService.lookup('111222333444');
       expect(info, isNotNull);
-      expect(info!.name.contains('Молоко'), isTrue);
-      expect(info.estimatedPrice, 89.0);
+      expect(info!.name, 'Тестовый товар');
+      expect(info.estimatedPrice, 50.0);
     });
 
     test('возвращает null для неизвестного штрихкода', () {
-      final info = BarcodeCatalogService.lookup('9999999999999');
+      final info = BarcodeCatalogService.lookup('0000000000000');
       expect(info, isNull);
-    });
-
-    test('содержит список тестовых штрихкодов', () {
-      expect(BarcodeCatalogService.sampleBarcodes.isNotEmpty, isTrue);
     });
   });
 }

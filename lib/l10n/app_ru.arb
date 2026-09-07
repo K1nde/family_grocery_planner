@@ -50,8 +50,11 @@
   "settings": "Настройки",
   "language": "Язык приложения",
   "systemLanguage": "Системный",
+  "systemLanguageDescription": "Использовать язык системы устройства",
   "russian": "Русский",
+  "russianLanguageDescription": "Русский язык интерфейса",
   "english": "English",
+  "englishLanguageDescription": "English interface language",
   "verifyEmailTitle": "Подтверждение Email",
   "verifyEmailSubtitle": "Мы отправили 6-значный код подтверждения на адрес {email}",
   "@verifyEmailSubtitle": {
@@ -92,6 +95,15 @@
   "editItemTitle": "Редактировать товар",
   "addItemTitle": "Добавить товар",
   "allStores": "Все магазины",
+  "allStoresDescription": "Показать товары из всех магазинов",
+  "storeItemsCount": "{count, plural, =0{Нет товаров} one{1 товар} few{{count} товара} other{{count} товаров}}",
+  "@storeItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "filter": "Фильтр",
   "filterStoresTooltip": "Фильтр магазинов",
   "filterByStore": "Фильтр по магазинам",
@@ -390,5 +402,55 @@
   "weakPasswordError": "Пароль должен содержать минимум 6 символов",
   "wrongPasswordError": "Неверный email или пароль",
   "userNotFoundError": "Аккаунт с таким email не найден",
-  "authFailed": "Ошибка авторизации. Попробуйте еще раз."
+  "authFailed": "Ошибка авторизации. Попробуйте еще раз.",
+  "tagLabel": "Тег",
+  "noTagLabel": "Без тега",
+  "tagSelectionComingSoon": "Выбор тегов скоро появится",
+  "frequentlyBoughtLabel": "Часто покупаете",
+  "productNotFound": "Указанного товара нет",
+  "barcodeSearchingBases": "Поиск в базах Kroger, Walmart и Open Food Facts...",
+  "barcodeNotFoundDetails": "Товар не найден в каталогах магазинов. Вы можете ввести данные вручную.",
+  "customSource": "Свой товар",
+  "itemsFoundCount": "{count, plural, one{Найден 1 товар} few{Найдено {count} товара} other{Найдено {count} товаров}}",
+  "@itemsFoundCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allWillBeAdded": "Все будут добавлены",
+  "addAllItemsButton": "{count, plural, one{Добавить 1 товар} few{Добавить все {count} товара} other{Добавить все {count} товаров}}",
+  "@addAllItemsButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shoppingListsTitle": "Списки покупок",
+  "createListTitle": "Новый список",
+  "listNameLabel": "Название списка",
+  "listNameHint": "Например: Продукты на неделю",
+  "listNameEmptyError": "Введите название списка",
+  "createListButton": "Создать список",
+  "deleteListAction": "Удалить список",
+  "renameListAction": "Переименовать",
+  "deleteListConfirmTitle": "Удалить список?",
+  "deleteListConfirmMessage": "Все товары внутри этого списка также будут удалены.",
+  "emptyListsTitle": "Списков пока нет",
+  "emptyListsPrompt": "Нажмите кнопку внизу экрана, чтобы создать свой первый список покупок.",
+  "itemsCount": "{count, plural, one{{count} товар} few{{count} товара} other{{count} товаров}}",
+  "@itemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "oldListName": "old",
+  "listCreated": "Список создан",
+  "listUpdated": "Список обновлен",
+  "listDeleted": "Список удален",
+  "saveAction": "Сохранить"
 }

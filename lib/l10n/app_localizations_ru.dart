@@ -146,10 +146,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get systemLanguage => 'Системный';
 
   @override
+  String get systemLanguageDescription =>
+      'Использовать язык системы устройства';
+
+  @override
   String get russian => 'Русский';
 
   @override
+  String get russianLanguageDescription => 'Русский язык интерфейса';
+
+  @override
   String get english => 'English';
+
+  @override
+  String get englishLanguageDescription => 'English interface language';
 
   @override
   String get verifyEmailTitle => 'Подтверждение Email';
@@ -236,6 +246,22 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get allStores => 'Все магазины';
+
+  @override
+  String get allStoresDescription => 'Показать товары из всех магазинов';
+
+  @override
+  String storeItemsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count товаров',
+      few: '$count товара',
+      one: '1 товар',
+      zero: 'Нет товаров',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get filter => 'Фильтр';
@@ -872,4 +898,122 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get authFailed => 'Ошибка авторизации. Попробуйте еще раз.';
+
+  @override
+  String get tagLabel => 'Тег';
+
+  @override
+  String get noTagLabel => 'Без тега';
+
+  @override
+  String get tagSelectionComingSoon => 'Выбор тегов скоро появится';
+
+  @override
+  String get frequentlyBoughtLabel => 'Часто покупаете';
+
+  @override
+  String get productNotFound => 'Указанного товара нет';
+
+  @override
+  String get barcodeSearchingBases =>
+      'Поиск в базах Kroger, Walmart и Open Food Facts...';
+
+  @override
+  String get barcodeNotFoundDetails =>
+      'Товар не найден в каталогах магазинов. Вы можете ввести данные вручную.';
+
+  @override
+  String get customSource => 'Свой товар';
+
+  @override
+  String itemsFoundCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Найдено $count товаров',
+      few: 'Найдено $count товара',
+      one: 'Найден 1 товар',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get allWillBeAdded => 'Все будут добавлены';
+
+  @override
+  String addAllItemsButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добавить все $count товаров',
+      few: 'Добавить все $count товара',
+      one: 'Добавить 1 товар',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shoppingListsTitle => 'Списки покупок';
+
+  @override
+  String get createListTitle => 'Новый список';
+
+  @override
+  String get listNameLabel => 'Название списка';
+
+  @override
+  String get listNameHint => 'Например: Продукты на неделю';
+
+  @override
+  String get listNameEmptyError => 'Введите название списка';
+
+  @override
+  String get createListButton => 'Создать список';
+
+  @override
+  String get deleteListAction => 'Удалить список';
+
+  @override
+  String get renameListAction => 'Переименовать';
+
+  @override
+  String get deleteListConfirmTitle => 'Удалить список?';
+
+  @override
+  String get deleteListConfirmMessage =>
+      'Все товары внутри этого списка также будут удалены.';
+
+  @override
+  String get emptyListsTitle => 'Списков пока нет';
+
+  @override
+  String get emptyListsPrompt =>
+      'Нажмите кнопку внизу экрана, чтобы создать свой первый список покупок.';
+
+  @override
+  String itemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count товаров',
+      few: '$count товара',
+      one: '$count товар',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get oldListName => 'old';
+
+  @override
+  String get listCreated => 'Список создан';
+
+  @override
+  String get listUpdated => 'Список обновлен';
+
+  @override
+  String get listDeleted => 'Список удален';
+
+  @override
+  String get saveAction => 'Сохранить';
 }

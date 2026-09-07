@@ -87,7 +87,7 @@ class _JoinFamilyScreenState extends ConsumerState<JoinFamilyScreen> {
                     Expanded(
                       child: Text(
                         state.error!,
-                        style: const TextStyle(color: Colors.red),
+                        style: AppTextStyles.authError,
                       ),
                     ),
                   ],

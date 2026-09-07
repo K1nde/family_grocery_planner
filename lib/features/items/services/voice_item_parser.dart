@@ -836,6 +836,102 @@ Respond ONLY with a JSON object following this strict schema:
     return parseLocal(transcript);
   }
 
+  /// Парсинг одного или нескольких товаров из голосовой фразы с использованием Gemini AI.
+  /// При отсутствии сети, ключа или ошибках гарантированно переключается на встроенный офлайн-парсер.
+  static Future<List<ParsedItemData>> parseMultipleWithAi(
+    String transcript, {
+    String? apiKey,
+    http.Client? client,
+  }) async {
+    final clean = transcript.trim();
+    if (clean.isEmpty) return [];
+
+    if (apiKey == null || apiKey.isEmpty) {
+      return parseMultiple(clean);
+    }
+
+    final httpClient = client ?? http.Client();
+    final url = Uri.parse(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey',
+    );
+
+    final prompt = '''
+You are an expert grocery shopping list parser.
+Extract structured product data from this user voice transcript: "$clean".
+A user may dictate multiple products separated by words like "и", "также", commas, or spoken naturally.
+Respond ONLY with a JSON array of items following this strict schema:
+[
+  {
+    "name": "Standardized capitalized product name in nominative case (e.g. Молоко, Яблоки, Хлеб)",
+    "quantity": 1,
+    "unit": "unit of measurement if specified (e.g. шт, кг, л, пач) or null",
+    "estimatedPrice": 0.00,
+    "store": "walmart" | "kroger" | "other",
+    "note": "any extra attributes like fat %, organic, flavor or null"
+  }
+]
+''';
+
+    try {
+      final response = await httpClient
+          .post(
+            url,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'contents': [
+                {
+                  'parts': [
+                    {'text': prompt}
+                  ]
+                }
+              ],
+              'generationConfig': {
+                'response_mime_type': 'application/json',
+                'temperature': 0.1,
+              }
+            }),
+          )
+          .timeout(const Duration(seconds: 3));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final candidates = data['candidates'] as List?;
+        if (candidates != null && candidates.isNotEmpty) {
+          final content = candidates[0]['content'];
+          final parts = content['parts'] as List?;
+          if (parts != null && parts.isNotEmpty) {
+            final jsonStr = parts[0]['text'] as String;
+            final decoded = jsonDecode(jsonStr);
+            final List<dynamic> itemsList = decoded is List ? decoded : [decoded];
+            final result = <ParsedItemData>[];
+            for (final raw in itemsList) {
+              if (raw is Map<String, dynamic>) {
+                raw['rawTranscript'] = clean;
+                raw['isAiParsed'] = true;
+                raw['confidence'] = 0.99;
+                final item = ParsedItemData.fromMap(raw);
+                if (item.name.isNotEmpty) {
+                  result.add(item);
+                }
+              }
+            }
+            if (result.isNotEmpty) {
+              return result;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('AI Voice Multiple Parser fallback: $e');
+    } finally {
+      if (client == null) {
+        httpClient.close();
+      }
+    }
+
+    return parseMultiple(clean);
+  }
+
   // ---------------------------------------------------------------------------
   // Вспомогательные методы и словари
   // ---------------------------------------------------------------------------

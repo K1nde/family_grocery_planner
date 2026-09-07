@@ -91,6 +91,39 @@ class ItemsRepository {
         .handleError((_) => <ShoppingItem>[]);
   }
 
+  /// Стрим товаров конкретного списка семьи
+  Stream<List<ShoppingItem>> streamItemsByList({
+    required String familyId,
+    required String listId,
+  }) {
+    if (familyId.isEmpty || listId.isEmpty) return Stream.value([]);
+    return _itemsCol(familyId)
+        .where('listId', isEqualTo: listId)
+        .snapshots()
+        .map((snapshot) {
+          final items = snapshot.docs.map(_fromDoc).toList();
+          items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          return items;
+        });
+  }
+
+  /// Удаление всех товаров списка
+  Future<void> deleteItemsByListId({
+    required String familyId,
+    required String listId,
+  }) async {
+    try {
+      final query = await _itemsCol(familyId)
+          .where('listId', isEqualTo: listId)
+          .get();
+      final batch = _firestore.batch();
+      for (final doc in query.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+    } catch (_) {}
+  }
+
   /// Стрим товаров активного списка/семьи
   Stream<List<ShoppingItem>> streamItemsByListId(String listId) =>
       streamItemsByFamilyId(listId);

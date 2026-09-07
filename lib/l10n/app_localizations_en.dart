@@ -145,10 +145,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get systemLanguage => 'System default';
 
   @override
+  String get systemLanguageDescription => 'Use device system language';
+
+  @override
   String get russian => 'Russian';
 
   @override
+  String get russianLanguageDescription => 'Russian interface language';
+
+  @override
   String get english => 'English';
+
+  @override
+  String get englishLanguageDescription => 'English interface language';
 
   @override
   String get verifyEmailTitle => 'Verify Email';
@@ -235,6 +244,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get allStores => 'All Stores';
+
+  @override
+  String get allStoresDescription => 'Show items from all stores';
+
+  @override
+  String storeItemsCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+      zero: 'No items',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get filter => 'Filter';
@@ -876,4 +900,119 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authFailed => 'Authentication failed. Please try again.';
+
+  @override
+  String get tagLabel => 'Tag';
+
+  @override
+  String get noTagLabel => 'No tag';
+
+  @override
+  String get tagSelectionComingSoon => 'Tag selection coming soon';
+
+  @override
+  String get frequentlyBoughtLabel => 'Frequently bought';
+
+  @override
+  String get productNotFound => 'Product not found';
+
+  @override
+  String get barcodeSearchingBases =>
+      'Searching databases Kroger, Walmart and Open Food Facts...';
+
+  @override
+  String get barcodeNotFoundDetails =>
+      'Product not found in store catalogs. You can enter details manually.';
+
+  @override
+  String get customSource => 'Custom';
+
+  @override
+  String itemsFoundCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return 'Found $_temp0';
+  }
+
+  @override
+  String get allWillBeAdded => 'All will be added';
+
+  @override
+  String addAllItemsButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return 'Add all $_temp0';
+  }
+
+  @override
+  String get shoppingListsTitle => 'Shopping Lists';
+
+  @override
+  String get createListTitle => 'New List';
+
+  @override
+  String get listNameLabel => 'List Name';
+
+  @override
+  String get listNameHint => 'e.g., Weekly Groceries';
+
+  @override
+  String get listNameEmptyError => 'Please enter a list name';
+
+  @override
+  String get createListButton => 'Create List';
+
+  @override
+  String get deleteListAction => 'Delete List';
+
+  @override
+  String get renameListAction => 'Rename';
+
+  @override
+  String get deleteListConfirmTitle => 'Delete list?';
+
+  @override
+  String get deleteListConfirmMessage =>
+      'All items inside this list will also be deleted.';
+
+  @override
+  String get emptyListsTitle => 'No lists yet';
+
+  @override
+  String get emptyListsPrompt =>
+      'Tap the button at the bottom of the screen to create your first shopping list.';
+
+  @override
+  String itemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '$count item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get oldListName => 'old';
+
+  @override
+  String get listCreated => 'List created';
+
+  @override
+  String get listUpdated => 'List updated';
+
+  @override
+  String get listDeleted => 'List deleted';
+
+  @override
+  String get saveAction => 'Save';
 }
