@@ -7,11 +7,13 @@ import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../features/items/providers/item_suggestions_provider.dart';
 import '../../../features/stores/providers/stores_provider.dart';
+import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/chips/app_segmented_control.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/store_selector.dart';
+import '../../components/fields/tag_selector.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
@@ -165,60 +167,11 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
     );
   }
 
-  Widget _buildTagSelectorPlaceholder() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          context.l10n.tagLabel,
-          style: AppTextStyles.authFieldLabel,
-        ),
-        const SizedBox(height: 4),
-        InkWell(
-          borderRadius: AppRadius.mediumBorder,
-          onTap: () {
-            showAppSnackBar(
-              context,
-              context.l10n.tagSelectionComingSoon,
-            );
-          },
-          child: Container(
-            height: 42,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: AppRadius.mediumBorder,
-              border: Border.all(color: AppColors.divider),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.local_offer_outlined,
-                  size: 16,
-                  color: AppColors.textTertiary,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    context.l10n.noTagLabel,
-                    style: AppTextStyles.bodySecondary.copyWith(
-                      color: AppColors.textTertiary,
-                      fontSize: 13,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const Icon(
-                  Icons.add_rounded,
-                  color: AppColors.textTertiary,
-                  size: 18,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
+  Widget _buildTagSelector() {
+    return TagSelector(
+      selectedTag: _controller.selectedTag,
+      availableTags: ref.watch(customTagsProvider),
+      onChanged: (tag) => _controller.setSelectedTag(tag),
     );
   }
 
@@ -348,7 +301,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: _buildTagSelectorPlaceholder(),
+            child: _buildTagSelector(),
           ),
         ],
       ),

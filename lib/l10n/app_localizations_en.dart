@@ -1015,4 +1015,97 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get saveAction => 'Save';
+
+  @override
+  String get tagsSettings => 'Manage Tags';
+
+  @override
+  String get tagsSettingsSubtitle => 'Create and edit item tags';
+
+  @override
+  String get noCustomTagsTitle => 'No tags created yet';
+
+  @override
+  String get noCustomTagsSubtitle =>
+      'Create tags to group and quickly identify items';
+
+  @override
+  String get addCustomTag => 'Add Tag';
+
+  @override
+  String get editCustomTag => 'Edit Tag';
+
+  @override
+  String get tagNameLabel => 'Tag Name';
+
+  @override
+  String get tagNameHint => 'e.g. Urgent';
+
+  @override
+  String get tagColorLabel => 'Icon Color';
+
+  @override
+  String get tagPreviewLabel => 'Tag Preview';
+
+  @override
+  String get deleteCustomTag => 'Delete Tag';
+
+  @override
+  String deleteTagConfirm(String name) {
+    return 'Are you sure you want to delete tag \"$name\"?';
+  }
+
+  @override
+  String tagDeleted(String name) {
+    return 'Tag \"$name\" deleted';
+  }
+
+  @override
+  String tagAdded(String name) {
+    return 'Tag \"$name\" added';
+  }
+
+  @override
+  String tagUpdated(String name) {
+    return 'Tag \"$name\" updated';
+  }
+
+  @override
+  String get tagNameEmptyError => 'Enter tag name';
+
+  @override
+  String get tagNameTooLongError => 'Maximum 10 characters';
+
+  @override
+  String get tagAlreadyExists => 'A tag with this name already exists';
+
+  @override
+  String get selectTagTitle => 'Select Tag';
+
+  @override
+  String get createNewTagAction => 'Create new tag';
+
+  @override
+  String get manageTagsAction => 'Manage tags';
+
+  @override
+  String get filterItemsTitle => 'Filter items';
+
+  @override
+  String get filterTabStore => 'Store';
+
+  @override
+  String get filterTabAuthor => 'Author';
+
+  @override
+  String get filterTabTag => 'Tag';
+
+  @override
+  String get allAuthors => 'All authors';
+
+  @override
+  String get allTags => 'All tags';
+
+  @override
+  String get untagged => 'Without tag';
 }

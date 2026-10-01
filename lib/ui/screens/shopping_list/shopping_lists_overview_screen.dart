@@ -208,7 +208,9 @@ class _ShoppingListsOverviewScreenState
                           child: Padding(
                             padding: const EdgeInsets.all(24),
                             child: EmptyState(
-                              icon: Icons.checklist_rounded,
+                              // TODO: Заглушка для состояния 1 (Нет созданных списков)
+                              imageWidget: const Placeholder(fallbackHeight: 140, fallbackWidth: 140, color: Colors.grey),
+                              icon: null,
                               title: context.l10n.emptyListsTitle,
                               message: context.l10n.emptyListsPrompt,
                             ),
@@ -297,6 +299,19 @@ class _ShoppingListsOverviewScreenState
                                   );
                                 },
                                 childCount: activeLists.length,
+                              ),
+                            ),
+                          ),
+
+                        if (activeLists.isEmpty && purchasedLists.isNotEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 24.0),
+                              child: EmptyState(
+                                // TODO: Заглушка для состояния 4 (Все запланированные списки куплены)
+                                imageWidget: const Placeholder(fallbackHeight: 140, fallbackWidth: 140, color: Colors.grey),
+                                icon: null,
+                                title: context.l10n.allPurchasedDone,
                               ),
                             ),
                           ),

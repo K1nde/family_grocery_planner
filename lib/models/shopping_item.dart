@@ -18,6 +18,9 @@ class ShoppingItem {
     required this.addedBy,
     this.authorAvatarIndex,
     this.imageUrl,
+    this.tagId,
+    this.tagName,
+    this.tagColor,
     required this.updatedAt,
   });
 
@@ -65,6 +68,15 @@ class ShoppingItem {
   /// Ссылка на изображение или локальный путь к файлу.
   final String? imageUrl;
 
+  /// Идентификатор выбранного тега.
+  final String? tagId;
+
+  /// Название тега (до 10 символов).
+  final String? tagName;
+
+  /// Цвет тега в формате ARGB int.
+  final int? tagColor;
+
   /// Дата последнего обновления.
   final DateTime updatedAt;
 
@@ -95,6 +107,9 @@ class ShoppingItem {
       addedBy: map['addedBy'] as String? ?? '',
       authorAvatarIndex: (map['authorAvatarIndex'] as num?)?.toInt(),
       imageUrl: map['imageUrl'] as String?,
+      tagId: map['tagId'] as String?,
+      tagName: map['tagName'] as String?,
+      tagColor: (map['tagColor'] as num?)?.toInt(),
       updatedAt: parseFirestoreDate(map['updatedAt']),
     );
   }
@@ -116,6 +131,9 @@ class ShoppingItem {
       'addedBy': addedBy,
       'authorAvatarIndex': authorAvatarIndex,
       if (imageUrl != null) 'imageUrl': imageUrl,
+      if (tagId != null) 'tagId': tagId,
+      if (tagName != null) 'tagName': tagName,
+      if (tagColor != null) 'tagColor': tagColor,
       'updatedAt': toFirestoreDate(updatedAt),
     };
   }
@@ -142,6 +160,10 @@ class ShoppingItem {
     bool clearAuthorAvatarIndex = false,
     String? imageUrl,
     bool clearImageUrl = false,
+    String? tagId,
+    String? tagName,
+    int? tagColor,
+    bool clearTag = false,
     DateTime? updatedAt,
   }) {
     return ShoppingItem(
@@ -164,6 +186,9 @@ class ShoppingItem {
           ? null
           : (authorAvatarIndex ?? this.authorAvatarIndex),
       imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
+      tagId: clearTag ? null : (tagId ?? this.tagId),
+      tagName: clearTag ? null : (tagName ?? this.tagName),
+      tagColor: clearTag ? null : (tagColor ?? this.tagColor),
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }

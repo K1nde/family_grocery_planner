@@ -7,6 +7,7 @@
       "name": "family_grocery_planner",
       "version": "1.0.0+1",
       "dependencies": [
+        "animated_list_plus",
         "async",
         "cloud_firestore",
         "cupertino_icons",
@@ -83,6 +84,15 @@
         "stream_channel",
         "test_api",
         "vector_math"
+      ]
+    },
+    {
+      "name": "animated_list_plus",
+      "version": "0.5.2",
+      "dependencies": [
+        "async",
+        "flutter",
+        "meta"
       ]
     },
     {

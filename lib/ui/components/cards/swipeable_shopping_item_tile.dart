@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../models/shopping_item.dart';
@@ -36,6 +37,7 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
   late final AnimationController _controller;
   late Animation<double> _animation;
   double _dragExtent = 0.0;
+  bool _hasTriggeredHaptic = false;
   static const double _triggerThreshold = 80.0;
   static const double _maxDrag = 140.0;
 
@@ -61,6 +63,15 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
   void _onHorizontalDragUpdate(DragUpdateDetails details) {
     setState(() {
       _dragExtent += details.primaryDelta ?? 0.0;
+      
+      final bool isOverThreshold = _dragExtent.abs() >= _triggerThreshold;
+      if (isOverThreshold && !_hasTriggeredHaptic) {
+        HapticFeedback.mediumImpact();
+        _hasTriggeredHaptic = true;
+      } else if (!isOverThreshold && _hasTriggeredHaptic) {
+        _hasTriggeredHaptic = false;
+      }
+
       if (_dragExtent > _maxDrag) {
         _dragExtent = _maxDrag + (_dragExtent - _maxDrag) * 0.2;
       } else if (_dragExtent < -_maxDrag) {
@@ -70,12 +81,15 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
   }
 
   void _onHorizontalDragEnd(DragEndDetails details) {
+    _hasTriggeredHaptic = false;
     if (_dragExtent >= _triggerThreshold) {
       _animateBack(() {
+        HapticFeedback.lightImpact();
         widget.onToggle();
       });
     } else if (_dragExtent <= -_triggerThreshold) {
       _animateBack(() {
+        HapticFeedback.lightImpact();
         widget.onDelete();
       });
     } else {
@@ -197,6 +211,8 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
               name: item.name,
               store: _storeKeyToType(item.storeKey),
               storeName: item.storeKey,
+              tagName: item.tagName,
+              tagColor: item.tagColor,
               quantity: item.quantity,
               estimatedPrice: item.estimatedPrice,
               note: item.note,

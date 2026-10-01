@@ -1861,6 +1861,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get saveAction;
+
+  /// No description provided for @tagsSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Tags'**
+  String get tagsSettings;
+
+  /// No description provided for @tagsSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create and edit item tags'**
+  String get tagsSettingsSubtitle;
+
+  /// No description provided for @noCustomTagsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags created yet'**
+  String get noCustomTagsTitle;
+
+  /// No description provided for @noCustomTagsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create tags to group and quickly identify items'**
+  String get noCustomTagsSubtitle;
+
+  /// No description provided for @addCustomTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Tag'**
+  String get addCustomTag;
+
+  /// No description provided for @editCustomTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Tag'**
+  String get editCustomTag;
+
+  /// No description provided for @tagNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag Name'**
+  String get tagNameLabel;
+
+  /// No description provided for @tagNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Urgent'**
+  String get tagNameHint;
+
+  /// No description provided for @tagColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon Color'**
+  String get tagColorLabel;
+
+  /// No description provided for @tagPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag Preview'**
+  String get tagPreviewLabel;
+
+  /// No description provided for @deleteCustomTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Tag'**
+  String get deleteCustomTag;
+
+  /// No description provided for @deleteTagConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete tag \"{name}\"?'**
+  String deleteTagConfirm(String name);
+
+  /// No description provided for @tagDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag \"{name}\" deleted'**
+  String tagDeleted(String name);
+
+  /// No description provided for @tagAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag \"{name}\" added'**
+  String tagAdded(String name);
+
+  /// No description provided for @tagUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag \"{name}\" updated'**
+  String tagUpdated(String name);
+
+  /// No description provided for @tagNameEmptyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter tag name'**
+  String get tagNameEmptyError;
+
+  /// No description provided for @tagNameTooLongError.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum 10 characters'**
+  String get tagNameTooLongError;
+
+  /// No description provided for @tagAlreadyExists.
+  ///
+  /// In en, this message translates to:
+  /// **'A tag with this name already exists'**
+  String get tagAlreadyExists;
+
+  /// No description provided for @selectTagTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Tag'**
+  String get selectTagTitle;
+
+  /// No description provided for @createNewTagAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Create new tag'**
+  String get createNewTagAction;
+
+  /// No description provided for @manageTagsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage tags'**
+  String get manageTagsAction;
+
+  /// No description provided for @filterItemsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter items'**
+  String get filterItemsTitle;
+
+  /// No description provided for @filterTabStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Store'**
+  String get filterTabStore;
+
+  /// No description provided for @filterTabAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Author'**
+  String get filterTabAuthor;
+
+  /// No description provided for @filterTabTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get filterTabTag;
+
+  /// No description provided for @allAuthors.
+  ///
+  /// In en, this message translates to:
+  /// **'All authors'**
+  String get allAuthors;
+
+  /// No description provided for @allTags.
+  ///
+  /// In en, this message translates to:
+  /// **'All tags'**
+  String get allTags;
+
+  /// No description provided for @untagged.
+  ///
+  /// In en, this message translates to:
+  /// **'Without tag'**
+  String get untagged;
 }
 
 class _AppLocalizationsDelegate

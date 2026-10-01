@@ -8,16 +8,18 @@ import '../buttons/app_button.dart';
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
-    required this.icon,
+    this.icon,
+    this.imageWidget,
     required this.title,
-    required this.message,
+    this.message,
     this.actionLabel,
     this.onAction,
   });
 
-  final IconData icon;
+  final IconData? icon;
+  final Widget? imageWidget;
   final String title;
-  final String message;
+  final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -33,11 +35,14 @@ class EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 58,
-              color: AppColors.textPrimary,
-            ),
+            if (imageWidget != null)
+              imageWidget!
+            else if (icon != null)
+              Icon(
+                icon,
+                size: 58,
+                color: AppColors.textPrimary,
+              ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               title,
@@ -47,19 +52,21 @@ class EmptyState extends StatelessWidget {
                 color: AppColors.textPrimary,
               ),
             ),
-            const SizedBox(height: AppSpacing.xs),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: Text(
-                message,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.bodyPrimary.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textDark,
-                  height: 1.4,
+            if (message != null && message!.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
+                child: Text(
+                  message!,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodyPrimary.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textDark,
+                    height: 1.4,
+                  ),
                 ),
               ),
-            ),
+            ],
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: AppSpacing.xl),
               AppButton(

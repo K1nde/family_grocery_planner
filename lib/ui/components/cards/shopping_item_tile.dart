@@ -24,6 +24,8 @@ class ShoppingItemTile extends StatelessWidget {
     this.storeName,
     required this.quantity,
     required this.status,
+    this.tagName,
+    this.tagColor,
     this.estimatedPrice,
     this.note,
     this.addedBy,
@@ -37,6 +39,8 @@ class ShoppingItemTile extends StatelessWidget {
   final StoreType store;
   final String? storeName;
   final int quantity;
+  final String? tagName;
+  final int? tagColor;
   final double? estimatedPrice;
   final String? note;
   final ShoppingItemStatus status;
@@ -341,6 +345,34 @@ class ShoppingItemTile extends StatelessWidget {
                                     ],
                                   ),
                                 ),
+
+                              // Слот 4: Тег (если есть, после автора)
+                              if (tagName != null && tagName!.isNotEmpty) ...[
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.local_offer_outlined,
+                                        size: 13,
+                                        color: isPurchased ? metaColor : (tagColor != null ? Color(tagColor!) : metaColor),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Flexible(
+                                        child: Text(
+                                          tagName!,
+                                          style: isPurchased ? metaStyle : metaStyle.copyWith(
+                                            color: tagColor != null ? Color(tagColor!) : metaColor,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ],

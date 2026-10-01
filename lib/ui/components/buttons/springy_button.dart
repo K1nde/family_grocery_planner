@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Обертка для кнопок с пружинящей тактильной анимацией нажатия (Spring / Bounce)
 class SpringyButton extends StatefulWidget {
@@ -46,6 +47,7 @@ class _SpringyButtonState extends State<SpringyButton>
   void _onTapDown(TapDownDetails details) {
     if (widget.onTap == null) return;
     _controller.forward();
+    HapticFeedback.lightImpact();
   }
 
   void _onTapUp(TapUpDetails details) async {

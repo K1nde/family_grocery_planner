@@ -137,7 +137,7 @@
   "kick": "Remove",
   "memberKickedSuccess": "Member removed from family",
   "changeProfilePhoto": "Change profile photo",
-  "chooseFromGallery": "Choose from gallery",
+  "chooseFromGallery": "Choose from Gallery",
   "orChooseAvatar": "Or choose an avatar:",
   "avatarUpdatedSuccess": "Avatar updated successfully",
   "avatarSelectedSuccess": "Avatar selected",
@@ -225,7 +225,6 @@
   "faqDescription": "Find answers to frequently asked questions about shared grocery lists and family features.",
   "privacyPolicyDescription": "Your personal data is securely protected. We do not share your information with third parties.",
   "premiumFeatureComingSoon": "Premium subscription management will be available in the next update.",
-  "yourFamily": "Your family",
   "familySetupTitle": "Welcome to FamilyCart!",
   "familySetupSubtitle": "Shopping is better together. Create a new family or join an existing one.",
   "createTab": "Create",
@@ -334,7 +333,6 @@
   "addCustomStorePrompt": "Add stores you frequently visit to select them in item cards.",
   "storeNameEmptyError": "Enter store name",
   "storeIconLabel": "Icon or Logo",
-  "chooseFromGallery": "Choose from Gallery",
   "chooseBuiltinIcon": "Choose Icon",
   "removeStorePhoto": "Remove photo",
   "storePhotoAdded": "Photo selected",
@@ -452,5 +450,61 @@
   "listCreated": "List created",
   "listUpdated": "List updated",
   "listDeleted": "List deleted",
-  "saveAction": "Save"
+  "saveAction": "Save",
+  "tagsSettings": "Manage Tags",
+  "tagsSettingsSubtitle": "Create and edit item tags",
+  "noCustomTagsTitle": "No tags created yet",
+  "noCustomTagsSubtitle": "Create tags to group and quickly identify items",
+  "addCustomTag": "Add Tag",
+  "editCustomTag": "Edit Tag",
+  "tagNameLabel": "Tag Name",
+  "tagNameHint": "e.g. Urgent",
+  "tagColorLabel": "Icon Color",
+  "tagPreviewLabel": "Tag Preview",
+  "deleteCustomTag": "Delete Tag",
+  "deleteTagConfirm": "Are you sure you want to delete tag \"{name}\"?",
+  "@deleteTagConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tagDeleted": "Tag \"{name}\" deleted",
+  "@tagDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tagAdded": "Tag \"{name}\" added",
+  "@tagAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tagUpdated": "Tag \"{name}\" updated",
+  "@tagUpdated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tagNameEmptyError": "Enter tag name",
+  "tagNameTooLongError": "Maximum 10 characters",
+  "tagAlreadyExists": "A tag with this name already exists",
+  "selectTagTitle": "Select Tag",
+  "createNewTagAction": "Create new tag",
+  "manageTagsAction": "Manage tags",
+  "filterItemsTitle": "Filter items",
+  "filterTabStore": "Store",
+  "filterTabAuthor": "Author",
+  "filterTabTag": "Tag",
+  "allAuthors": "All authors",
+  "allTags": "All tags",
+  "untagged": "Without tag"
 }

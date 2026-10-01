@@ -11,6 +11,7 @@ import '../../../../features/items/services/barcode_catalog_service.dart';
 import '../../../../features/items/services/voice_item_parser.dart';
 import '../../../../features/items/utils/product_icon_resolver.dart';
 import '../../../../models/shopping_item.dart';
+import '../../../../features/tags/models/item_tag.dart';
 
 enum ItemInputMode {
   manual,
@@ -53,6 +54,14 @@ class ItemFormController extends ChangeNotifier {
       userCustomPhoto = true;
     }
 
+    if (item?.tagId != null && item!.tagId!.isNotEmpty) {
+      selectedTag = ItemTag(
+        id: item.tagId!,
+        name: item.tagName ?? '',
+        colorValue: item.tagColor ?? ItemTag.presetColorValues.first,
+      );
+    }
+
     _modeSnapshots[ItemInputMode.manual] = _ItemModeSnapshot(
       name: nameController.text,
       quantity: quantityController.text,
@@ -60,6 +69,7 @@ class ItemFormController extends ChangeNotifier {
       note: noteController.text,
       selectedStore: selectedStore,
       selectedStoreName: selectedStoreName,
+      selectedTag: selectedTag,
       imageUrl: selectedImageUrl,
       userCustomPhoto: userCustomPhoto,
       userClearedPhoto: userClearedPhoto,
@@ -95,6 +105,7 @@ class ItemFormController extends ChangeNotifier {
 
   late StoreType selectedStore;
   late String selectedStoreName;
+  ItemTag? selectedTag;
   String? selectedImageUrl;
   ItemInputMode currentMode = ItemInputMode.manual;
 
@@ -112,6 +123,7 @@ class ItemFormController extends ChangeNotifier {
       note: noteController.text,
       selectedStore: selectedStore,
       selectedStoreName: selectedStoreName,
+      selectedTag: selectedTag,
       imageUrl: selectedImageUrl,
       userCustomPhoto: userCustomPhoto,
       userClearedPhoto: userClearedPhoto,
@@ -128,6 +140,7 @@ class ItemFormController extends ChangeNotifier {
     noteController.text = s.note;
     selectedStore = s.selectedStore;
     selectedStoreName = s.selectedStoreName;
+    selectedTag = s.selectedTag;
     selectedImageUrl = s.imageUrl;
     userCustomPhoto = s.userCustomPhoto;
     userClearedPhoto = s.userClearedPhoto;
@@ -198,6 +211,11 @@ class ItemFormController extends ChangeNotifier {
   void setSelectedStoreName(String name) {
     selectedStoreName = name;
     selectedStore = storeKeyToType(name);
+    notifyListeners();
+  }
+
+  void setSelectedTag(ItemTag? tag) {
+    selectedTag = tag;
     notifyListeners();
   }
 
@@ -542,6 +560,9 @@ class ItemFormController extends ChangeNotifier {
       'storeKey': selectedStoreName.isNotEmpty
           ? selectedStoreName
           : selectedStore.name,
+      'tagId': selectedTag?.id,
+      'tagName': selectedTag?.name,
+      'tagColor': selectedTag?.colorValue,
       'price': price,
       'note': note.isEmpty ? null : note,
       'imageUrl': selectedImageUrl,
@@ -573,6 +594,7 @@ class _ItemModeSnapshot {
     this.note = '',
     this.selectedStore = StoreType.walmart,
     this.selectedStoreName = 'Walmart',
+    this.selectedTag,
     this.imageUrl,
     this.userCustomPhoto = false,
     this.userClearedPhoto = false,
@@ -586,6 +608,7 @@ class _ItemModeSnapshot {
   String note;
   StoreType selectedStore;
   String selectedStoreName;
+  ItemTag? selectedTag;
   String? imageUrl;
   bool userCustomPhoto;
   bool userClearedPhoto;

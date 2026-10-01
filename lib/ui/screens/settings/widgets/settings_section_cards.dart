@@ -11,6 +11,7 @@ import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../controllers/settings_controller.dart';
 import '../custom_stores_sheet.dart';
+import '../custom_tags_sheet.dart';
 import 'language_picker_sheet.dart';
 import 'notification_settings_sheet.dart';
 import 'settings_dialogs.dart';
@@ -230,8 +231,6 @@ class SettingsPreferencesCard extends ConsumerWidget {
               Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius:
-                      const BorderRadius.vertical(bottom: Radius.circular(16)),
                   onTap: () => CustomStoresSettingsSheet.show(context),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -284,6 +283,64 @@ class SettingsPreferencesCard extends ConsumerWidget {
                                     overflow: TextOverflow.ellipsis,
                                   );
                                 },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right,
+                          color: AppColors.textTertiary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              const Divider(height: 1, thickness: 1, color: AppColors.divider),
+
+              // 5. Настройка тегов
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius:
+                      const BorderRadius.vertical(bottom: Radius.circular(16)),
+                  onTap: () => CustomTagsSettingsSheet.show(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color:
+                                AppColors.primaryAccent.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.local_offer_outlined,
+                            color: AppColors.primaryShadow,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                context.l10n.tagsSettings,
+                                style: AppTextStyles.titleMedium.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                context.l10n.tagsSettingsSubtitle,
+                                style: AppTextStyles.bodySecondary,
                               ),
                             ],
                           ),

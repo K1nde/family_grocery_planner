@@ -225,7 +225,6 @@
   "faqDescription": "Здесь вы можете найти ответы на популярные вопросы по использованию приложения и совместным покупкам.",
   "privacyPolicyDescription": "Ваши данные надежно защищены. Мы не передаем вашу персональную информацию третьим лицам.",
   "premiumFeatureComingSoon": "Раздел управления премиум-подпиской будет доступен в следующем обновлении.",
-  "yourFamily": "Ваша семья",
   "familySetupTitle": "Добро пожаловать в FamilyCart!",
   "familySetupSubtitle": "Покупки лучше делать вместе. Создайте новую семью или присоединитесь к существующей",
   "createTab": "Создать",
@@ -334,7 +333,6 @@
   "addCustomStorePrompt": "Добавьте магазины, которые вы посещаете, чтобы быстро выбирать их в карточке товара.",
   "storeNameEmptyError": "Введите название магазина",
   "storeIconLabel": "Иконка или логотип",
-  "chooseFromGallery": "Выбрать из галереи",
   "chooseBuiltinIcon": "Выбрать иконку",
   "removeStorePhoto": "Удалить фото",
   "storePhotoAdded": "Фото выбрано",
@@ -452,5 +450,61 @@
   "listCreated": "Список создан",
   "listUpdated": "Список обновлен",
   "listDeleted": "Список удален",
-  "saveAction": "Сохранить"
+  "saveAction": "Сохранить",
+  "tagsSettings": "Управление тегами",
+  "tagsSettingsSubtitle": "Создание и редактирование тегов",
+  "noCustomTagsTitle": "Нет созданных тегов",
+  "noCustomTagsSubtitle": "Создавайте теги для удобной группировки товаров",
+  "addCustomTag": "Добавить тег",
+  "editCustomTag": "Редактировать тег",
+  "tagNameLabel": "Название тега",
+  "tagNameHint": "Например: Срочно",
+  "tagColorLabel": "Цвет иконки",
+  "tagPreviewLabel": "Превью тега",
+  "deleteCustomTag": "Удалить тег",
+  "deleteTagConfirm": "Вы уверены, что хотите удалить тег «{name}»?",
+  "@deleteTagConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tagDeleted": "Тег «{name}» удален",
+  "@tagDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tagAdded": "Тег «{name}» добавлен",
+  "@tagAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tagUpdated": "Тег «{name}» обновлен",
+  "@tagUpdated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tagNameEmptyError": "Введите название тега",
+  "tagNameTooLongError": "Не более 10 символов",
+  "tagAlreadyExists": "Тег с таким названием уже существует",
+  "selectTagTitle": "Выберите тег",
+  "createNewTagAction": "Создать новый тег",
+  "manageTagsAction": "Управление тегами",
+  "filterItemsTitle": "Фильтр товаров",
+  "filterTabStore": "Магазин",
+  "filterTabAuthor": "Автор",
+  "filterTabTag": "Тег",
+  "allAuthors": "Все авторы",
+  "allTags": "Все теги",
+  "untagged": "Без тега"
 }

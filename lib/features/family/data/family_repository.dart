@@ -140,6 +140,14 @@ class FamilyRepository {
     });
   }
 
+  /// Обновляет список пользовательских тегов семьи
+  Future<void> updateCustomTags(String familyId, List<String> customTags) async {
+    await _col.doc(familyId).update({
+      'customTags': customTags,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   /// Генерирует 6-символьный invite code.
   String _generateInviteCode() => generateInviteCode();
 }

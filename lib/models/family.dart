@@ -11,6 +11,7 @@ class Family {
   /// Поле оставлено для будущей поддержки нескольких списков.
   final String shoppingListId;
   final List<String> customStores;
+  final List<String> customTags;
 
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -22,6 +23,7 @@ class Family {
     required this.inviteCode,
     this.memberIds = const [],
     this.customStores = const [],
+    this.customTags = const [],
     String? shoppingListId,
     this.createdAt,
     this.updatedAt,
@@ -33,6 +35,7 @@ class Family {
     String? ownerId,
     List<String>? memberIds,
     List<String>? customStores,
+    List<String>? customTags,
     String? inviteCode,
     String? shoppingListId,
     DateTime? createdAt,
@@ -44,6 +47,7 @@ class Family {
       ownerId: ownerId ?? this.ownerId,
       memberIds: memberIds ?? this.memberIds,
       customStores: customStores ?? this.customStores,
+      customTags: customTags ?? this.customTags,
       inviteCode: inviteCode ?? this.inviteCode,
       shoppingListId: shoppingListId ?? this.shoppingListId,
       createdAt: createdAt ?? this.createdAt,
@@ -58,6 +62,7 @@ class Family {
       ownerId: data['ownerId'] as String? ?? '',
       memberIds: List<String>.from(data['memberIds'] as List? ?? []),
       customStores: List<String>.from(data['customStores'] as List? ?? []),
+      customTags: List<String>.from(data['customTags'] as List? ?? []),
       inviteCode: data['inviteCode'] as String? ?? '',
       shoppingListId: data['shoppingListId'] as String? ?? id,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
@@ -71,6 +76,7 @@ class Family {
       'ownerId': ownerId,
       'memberIds': memberIds,
       'customStores': customStores,
+      'customTags': customTags,
       'inviteCode': inviteCode,
       'shoppingListId': shoppingListId,
       'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : null,

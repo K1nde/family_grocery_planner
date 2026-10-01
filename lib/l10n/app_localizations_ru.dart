@@ -1016,4 +1016,97 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get saveAction => 'Сохранить';
+
+  @override
+  String get tagsSettings => 'Управление тегами';
+
+  @override
+  String get tagsSettingsSubtitle => 'Создание и редактирование тегов';
+
+  @override
+  String get noCustomTagsTitle => 'Нет созданных тегов';
+
+  @override
+  String get noCustomTagsSubtitle =>
+      'Создавайте теги для удобной группировки товаров';
+
+  @override
+  String get addCustomTag => 'Добавить тег';
+
+  @override
+  String get editCustomTag => 'Редактировать тег';
+
+  @override
+  String get tagNameLabel => 'Название тега';
+
+  @override
+  String get tagNameHint => 'Например: Срочно';
+
+  @override
+  String get tagColorLabel => 'Цвет иконки';
+
+  @override
+  String get tagPreviewLabel => 'Превью тега';
+
+  @override
+  String get deleteCustomTag => 'Удалить тег';
+
+  @override
+  String deleteTagConfirm(String name) {
+    return 'Вы уверены, что хотите удалить тег «$name»?';
+  }
+
+  @override
+  String tagDeleted(String name) {
+    return 'Тег «$name» удален';
+  }
+
+  @override
+  String tagAdded(String name) {
+    return 'Тег «$name» добавлен';
+  }
+
+  @override
+  String tagUpdated(String name) {
+    return 'Тег «$name» обновлен';
+  }
+
+  @override
+  String get tagNameEmptyError => 'Введите название тега';
+
+  @override
+  String get tagNameTooLongError => 'Не более 10 символов';
+
+  @override
+  String get tagAlreadyExists => 'Тег с таким названием уже существует';
+
+  @override
+  String get selectTagTitle => 'Выберите тег';
+
+  @override
+  String get createNewTagAction => 'Создать новый тег';
+
+  @override
+  String get manageTagsAction => 'Управление тегами';
+
+  @override
+  String get filterItemsTitle => 'Фильтр товаров';
+
+  @override
+  String get filterTabStore => 'Магазин';
+
+  @override
+  String get filterTabAuthor => 'Автор';
+
+  @override
+  String get filterTabTag => 'Тег';
+
+  @override
+  String get allAuthors => 'Все авторы';
+
+  @override
+  String get allTags => 'Все теги';
+
+  @override
+  String get untagged => 'Без тега';
 }

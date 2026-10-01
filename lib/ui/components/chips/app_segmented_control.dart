@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
@@ -93,7 +94,12 @@ class AppSegmentedControl<T> extends StatelessWidget {
                       child: Material(
                         color: Colors.transparent,
                         child: InkWell(
-                          onTap: () => onChanged(item.value),
+                          onTap: () {
+                            if (item.value != selectedValue) {
+                              HapticFeedback.selectionClick();
+                              onChanged(item.value);
+                            }
+                          },
                           borderRadius: BorderRadius.circular(radius - padding),
                           splashColor: Colors.transparent,
                           highlightColor: Colors.transparent,
