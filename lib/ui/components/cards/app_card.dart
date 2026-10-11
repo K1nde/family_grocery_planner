@@ -22,13 +22,7 @@ class AppCard extends StatelessWidget {
       color: AppColors.background,
       borderRadius: AppRadius.largeBorder,
       border: Border.all(color: AppColors.divider),
-      boxShadow: const [
-        BoxShadow(
-          color: AppColors.divider,
-          offset: Offset(0, 2),
-          blurRadius: 0,
-        ),
-      ],
+      
     );
 
     if (onTap == null) {

@@ -62,7 +62,7 @@ class StoreBadge extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: _background(),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(4),
         ),
         child: Text(
           label,
@@ -70,6 +70,7 @@ class StoreBadge extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: AppTextStyles.labelMedium.copyWith(
             fontWeight: FontWeight.w600,
+            fontSize: 11,
             color: _foreground(),
           ),
         ),

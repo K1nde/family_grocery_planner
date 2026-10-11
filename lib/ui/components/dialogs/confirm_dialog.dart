@@ -54,15 +54,7 @@ Future<bool?> showAppConfirmDialog(
               decoration: BoxDecoration(
                 color: isDestructive ? AppColors.error : AppColors.primaryAccent,
                 borderRadius: AppRadius.mediumBorder,
-                boxShadow: [
-                  BoxShadow(
-                    color: isDestructive
-                        ? AppColors.error.withValues(alpha: 0.4)
-                        : AppColors.primaryShadow,
-                    offset: const Offset(0, 2),
-                    blurRadius: 0,
-                  ),
-                ],
+                
               ),
               child: Text(
                 effectiveConfirm,

@@ -4,15 +4,15 @@ abstract class AppColors {
   AppColors._();
 
   // Primary & Buttons
-  static const Color primary = Color(0xFF4CAF50);
+  static const Color primary = Color(0xFF4A7C59);
   static const Color onPrimary = Color(0xFFFFFFFF);
   static const Color primaryContainer = Color(0xFFD9F2E5);
   static const Color onPrimaryContainer = Color(0xFF0B3C25);
-  static const Color primaryDark = Color(0xFF388E3C);
+  static const Color primaryDark = Color(0xFF355E42);
   
   // Custom CTA Brand Accent & Button Shadows
-  static const Color primaryAccent = Color(0xFF5FD63C);
-  static const Color primaryShadow = Color(0xFF439F01);
+  static const Color primaryAccent = Color(0xFF639A74);
+  static const Color primaryShadow = Color(0xFF2C4C3B);
   static const Color secondaryShadow = Color(0xFF2C557D);
   static const Color errorShadow = Color(0xFF991B1B);
 
@@ -23,7 +23,7 @@ abstract class AppColors {
   static const Color onSecondaryContainer = Color(0xFF0D3450);
 
   // Backgrounds & Surfaces
-  static const Color background = Color(0xFFF6F7F9); // Исправлено (было 0xF6F7F9FF)
+  static const Color background = Color(0xFFF8F8F6); // Исправлено (было 0xF6F7F9FF)
   static const Color surface = Color(0xFFFFFFFF);
   static const Color segmentBackground = Color(0xFFEAECEF);
 
@@ -33,7 +33,7 @@ abstract class AppColors {
   static const Color surfaceVariant = Color(0xFFF1F3F2);
   static const Color onSurfaceVariant = Color(0xFF374151);
   static const Color outline = Color(0xFFD7DAD8);
-  static const Color outlineVariant = Color(0xFFE3E6E4);
+  static const Color outlineVariant = Color(0xFFEBEBEA);
 
   // Semantic
   static const Color onError = Color(0xFFFFFFFF);
@@ -55,13 +55,13 @@ abstract class AppColors {
   static const Color disabledForeground = Color(0xFF9AA09D);
 
   // Text
-  static const Color textPrimary = Color(0xFF1A1A1A);
-  static const Color textSecondary = Color(0xFF4B5563);
+  static const Color textPrimary = Color(0xFF111111);
+  static const Color textSecondary = Color(0xFF737373);
   static const Color textTertiary = Color(0xFF6B7280);
   static const Color textDark = Color(0xFF374151);
 
   // Borders & dividers
-  static const Color divider = Color(0xFFE5E7EB);
+  static const Color divider = Color(0xFFEBEBEA);
   static const Color border = Color(0xFFD1D5DB);
 
   // States

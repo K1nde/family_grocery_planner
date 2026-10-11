@@ -38,13 +38,7 @@ class SocialAuthButton extends StatelessWidget {
             color: AppColors.background,
             borderRadius: AppRadius.mediumBorder,
             border: Border.all(color: AppColors.divider),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.divider,
-                offset: Offset(0, 3),
-                blurRadius: 0,
-              ),
-            ],
+            
           ),
           child: Padding(
             padding: padding,

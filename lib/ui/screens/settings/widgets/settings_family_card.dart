@@ -76,16 +76,10 @@ class SettingsFamilyCard extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.background,
+            color: AppColors.surface,
             borderRadius: AppRadius.largeBorder,
-            border: Border.all(color: AppColors.divider),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.divider,
-                offset: Offset(0, 2),
-                blurRadius: 0,
-              ),
-            ],
+            border: Border.all(color: AppColors.outlineVariant),
+            
           ),
           child: membersList.isEmpty
               ? Padding(

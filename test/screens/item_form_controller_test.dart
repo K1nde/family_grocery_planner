@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:family_grocery_planner/features/items/models/store_type.dart';
+import 'package:family_grocery_planner/features/tags/models/item_tag.dart';
 import 'package:family_grocery_planner/models/shopping_item.dart';
 import 'package:family_grocery_planner/ui/screens/item_form/controllers/item_form_controller.dart';
 
@@ -159,6 +160,51 @@ void main() {
       expect(controller.nameController.text, 'Картофель');
       expect(controller.quantityController.text, '5');
       expect(controller.priceController.text, '120.00');
+
+      controller.dispose();
+    });
+
+    test('инициализируется с переданными initialName, initialQuantity, initialStoreKey, initialTag', () {
+      final tag = ItemTag(id: 'tag_veg', name: 'Овощи', colorValue: 0xFF4CAF50);
+      final controller = ItemFormController(
+        initialName: 'Томаты',
+        initialQuantity: 4,
+        initialStoreKey: 'Kroger',
+        initialTag: tag,
+      );
+
+      expect(controller.nameController.text, 'Томаты');
+      expect(controller.quantityController.text, '4');
+      expect(controller.selectedStore, StoreType.kroger);
+      expect(controller.selectedStoreName, 'Kroger');
+      expect(controller.selectedTag, tag);
+
+      controller.dispose();
+    });
+
+    test('resetForNextItem очищает имя, цену, заметку и сбрасывает количество, сохраняя магазин и категорию', () {
+      final tag = ItemTag(id: 'tag_fruits', name: 'Фрукты', colorValue: 0xFFFF9800);
+      final controller = ItemFormController(
+        initialName: 'Бананы',
+        initialQuantity: 3,
+        initialStoreKey: 'kroger',
+        initialTag: tag,
+      );
+
+      controller.priceController.text = '1.99';
+      controller.noteController.text = 'Спелые';
+      controller.selectedImageUrl = 'https://example.com/banana.jpg';
+
+      controller.resetForNextItem();
+
+      expect(controller.nameController.text, isEmpty);
+      expect(controller.quantityController.text, '1');
+      expect(controller.priceController.text, isEmpty);
+      expect(controller.noteController.text, isEmpty);
+      expect(controller.selectedImageUrl, isNull);
+      // Магазин и тег сохранены для серийного ввода
+      expect(controller.selectedStore, StoreType.kroger);
+      expect(controller.selectedTag, tag);
 
       controller.dispose();
     });

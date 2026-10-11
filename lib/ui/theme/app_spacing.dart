@@ -10,7 +10,7 @@ abstract class AppSpacing {
   static const double xl = 24;
   static const double xxl = 32;
 
-  static const double screenPadding = 16;
+  static const double screenPadding = 20;
 
   /// Проверяет, является ли экран компактным (ширина <= 360dp, например Asus X008D 720p)
   static bool isCompact(BuildContext context) =>

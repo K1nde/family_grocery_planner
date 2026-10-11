@@ -14,7 +14,7 @@ abstract class AppFonts {
   static String? get headerFamily => GoogleFonts.nunito().fontFamily;
 
   /// Шрифт основного текста по умолчанию (Nunito)
-  static String? get bodyFamily => GoogleFonts.nunito().fontFamily;
+  static String? get bodyFamily => GoogleFonts.inter().fontFamily;
 
   /// Построитель стиля для заголовков (Nunito)
   static TextStyle header({
@@ -44,7 +44,7 @@ abstract class AppFonts {
     double? letterSpacing,
     TextDecoration? decoration,
   }) {
-    return GoogleFonts.nunito(
+    return GoogleFonts.inter(
       fontSize: fontSize ?? AppFontSizes.body,
       fontWeight: fontWeight,
       color: color,

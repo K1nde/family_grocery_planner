@@ -247,7 +247,9 @@
   "quantityLabel": "Quantity",
   "enterQuantityError": "Enter quantity",
   "quantityMinError": "Quantity must be at least 1",
+  "priceLabel": "Price",
   "priceOptionalLabel": "Estimated price (optional)",
+  "noteLabel": "Note",
   "noteOptionalLabel": "Note (optional)",
   "noteHint": "e.g. 2% fat, organic",
   "saveChangesButton": "Save changes",
@@ -506,5 +508,16 @@
   "filterTabTag": "Tag",
   "allAuthors": "All authors",
   "allTags": "All tags",
-  "untagged": "Without tag"
+  "untagged": "Without tag",
+  "addMoreItemsToggle": "Add another item",
+  "addMoreItemsSubtitle": "Keep form open after adding",
+  "addAndContinueButton": "Add and continue",
+  "itemAddedContinuously": "Added \"{name}\"",
+  "@itemAddedContinuously": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

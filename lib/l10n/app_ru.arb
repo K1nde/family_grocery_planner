@@ -247,7 +247,9 @@
   "quantityLabel": "Количество",
   "enterQuantityError": "Введите количество",
   "quantityMinError": "Количество должно быть не менее 1",
+  "priceLabel": "Цена",
   "priceOptionalLabel": "Примерная цена (необязательно)",
+  "noteLabel": "Заметка",
   "noteOptionalLabel": "Заметка (необязательно)",
   "noteHint": "Например, 2.5% жирности",
   "saveChangesButton": "Сохранить изменения",
@@ -506,5 +508,16 @@
   "filterTabTag": "Тег",
   "allAuthors": "Все авторы",
   "allTags": "Все теги",
-  "untagged": "Без тега"
+  "untagged": "Без тега",
+  "addMoreItemsToggle": "Создать ещё один товар",
+  "addMoreItemsSubtitle": "Не закрывать форму после добавления",
+  "addAndContinueButton": "Добавить и продолжить",
+  "itemAddedContinuously": "«{name}» добавлен",
+  "@itemAddedContinuously": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

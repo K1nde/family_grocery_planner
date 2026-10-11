@@ -25,15 +25,20 @@ enum ItemInputMode {
 class ItemFormController extends ChangeNotifier {
   ItemFormController({
     this.initialItem,
+    this.initialName,
+    this.initialQuantity,
+    this.initialStoreKey,
+    this.initialTag,
     TickerProvider? vsync,
   }) {
     final item = initialItem;
-    currentCategoryInfo = ProductIconResolver.resolve(item?.name);
-    nameController = TextEditingController(text: item?.name ?? '');
+    final effectiveName = item?.name ?? initialName ?? '';
+    currentCategoryInfo = ProductIconResolver.resolve(effectiveName.isNotEmpty ? effectiveName : null);
+    nameController = TextEditingController(text: effectiveName);
     nameController.addListener(_onNameChanged);
 
     quantityController = TextEditingController(
-      text: (item?.quantity ?? 1).toString(),
+      text: (item?.quantity ?? initialQuantity ?? 1).toString(),
     );
 
     priceController = TextEditingController(
@@ -46,9 +51,9 @@ class ItemFormController extends ChangeNotifier {
     voiceTextController = TextEditingController();
     barcodeController = TextEditingController();
 
-    final initialKey = item?.storeKey ?? 'walmart';
+    final initialKey = item?.storeKey ?? initialStoreKey ?? 'walmart';
     selectedStore = storeKeyToType(initialKey);
-    selectedStoreName = item?.storeKey ?? 'Walmart';
+    selectedStoreName = item?.storeKey ?? initialStoreKey ?? 'Walmart';
     selectedImageUrl = item?.imageUrl;
     if (selectedImageUrl != null && selectedImageUrl!.isNotEmpty) {
       userCustomPhoto = true;
@@ -60,6 +65,8 @@ class ItemFormController extends ChangeNotifier {
         name: item.tagName ?? '',
         colorValue: item.tagColor ?? ItemTag.presetColorValues.first,
       );
+    } else if (initialTag != null) {
+      selectedTag = initialTag;
     }
 
     _modeSnapshots[ItemInputMode.manual] = _ItemModeSnapshot(
@@ -93,6 +100,10 @@ class ItemFormController extends ChangeNotifier {
   }
 
   final ShoppingItem? initialItem;
+  final String? initialName;
+  final int? initialQuantity;
+  final String? initialStoreKey;
+  final ItemTag? initialTag;
   bool get isEditing => initialItem != null;
 
   late ProductCategoryInfo currentCategoryInfo;
@@ -567,6 +578,22 @@ class ItemFormController extends ChangeNotifier {
       'note': note.isEmpty ? null : note,
       'imageUrl': selectedImageUrl,
     };
+  }
+
+  /// Очищает поля формы для ввода следующего товара в режиме серийного ввода (Add more).
+  /// Сохраняет выбранный магазин и категорию для удобства добавления группы товаров.
+  void resetForNextItem() {
+    nameController.clear();
+    quantityController.text = '1';
+    priceController.clear();
+    noteController.clear();
+    voiceTextController.clear();
+    barcodeController.clear();
+    selectedImageUrl = null;
+    userCustomPhoto = false;
+    userClearedPhoto = false;
+    currentCategoryInfo = ProductIconResolver.resolve(null);
+    notifyListeners();
   }
 
   @override

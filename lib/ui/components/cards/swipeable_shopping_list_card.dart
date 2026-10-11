@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../models/shopping_list.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import 'shopping_list_card.dart';
@@ -119,17 +118,8 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
                         const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                     decoration: BoxDecoration(
                       color:
-                          isDone ? AppColors.secondary : AppColors.primaryAccent,
-                      borderRadius: AppRadius.mediumBorder,
-                      boxShadow: [
-                        BoxShadow(
-                          color: isDone
-                              ? AppColors.secondaryShadow
-                              : AppColors.primaryShadow,
-                          offset: const Offset(0, 3),
-                          blurRadius: 0,
-                        ),
-                      ],
+                          isDone ? AppColors.secondary : AppColors.primary,
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -156,16 +146,9 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
                         alignment: Alignment.centerRight,
                         padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.lg),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: AppColors.error,
-                          borderRadius: AppRadius.mediumBorder,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.errorShadow,
-                              offset: Offset(0, 3),
-                              blurRadius: 0,
-                            ),
-                          ],
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,

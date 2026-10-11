@@ -103,6 +103,7 @@ abstract class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          elevation: 0,
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
@@ -141,6 +142,11 @@ abstract class AppTheme {
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
+        disabledElevation: 0,
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
         shape: RoundedRectangleBorder(
@@ -155,6 +161,17 @@ abstract class AppTheme {
         backgroundColor: colorScheme.inverseSurface,
         contentTextStyle: AppFonts.body(color: colorScheme.onInverseSurface),
       ),
+      
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.background,
+        modalBackgroundColor: AppColors.background,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      cardTheme: const CardThemeData(elevation: 0),
+      dialogTheme: const DialogThemeData(elevation: 0),
       dividerTheme: const DividerThemeData(
         color: AppColors.outlineVariant,
         space: 1,

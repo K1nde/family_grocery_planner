@@ -65,7 +65,7 @@ class _CustomTagsSettingsSheetState extends ConsumerState<CustomTagsSettingsShee
       constraints: BoxConstraints(maxHeight: screenHeight * 0.85),
       decoration: const BoxDecoration(
         color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
         top: false,
@@ -74,11 +74,11 @@ class _CustomTagsSettingsSheetState extends ConsumerState<CustomTagsSettingsShee
           children: [
             const SizedBox(height: 10),
             Container(
-              width: 40,
-              height: 4,
+              width: 48,
+              height: 5,
               decoration: BoxDecoration(
-                color: AppColors.divider,
-                borderRadius: BorderRadius.circular(999),
+                color: AppColors.outlineVariant,
+                borderRadius: BorderRadius.circular(3),
               ),
             ),
             Padding(
@@ -116,7 +116,7 @@ class _CustomTagsSettingsSheetState extends ConsumerState<CustomTagsSettingsShee
                 ],
               ),
             ),
-            const Divider(height: 1, color: AppColors.divider),
+            const Divider(height: 1, color: AppColors.outlineVariant),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
@@ -126,9 +126,9 @@ class _CustomTagsSettingsSheetState extends ConsumerState<CustomTagsSettingsShee
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: AppColors.background,
+                        color: AppColors.surface,
                         borderRadius: AppRadius.largeBorder,
-                        border: Border.all(color: AppColors.divider),
+                        border: Border.all(color: AppColors.outlineVariant),
                       ),
                       child: Column(
                         children: [
@@ -161,16 +161,10 @@ class _CustomTagsSettingsSheetState extends ConsumerState<CustomTagsSettingsShee
                   else
                     Container(
                       decoration: BoxDecoration(
-                        color: AppColors.background,
+                        color: AppColors.surface,
                         borderRadius: AppRadius.largeBorder,
-                        border: Border.all(color: AppColors.divider),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: AppColors.divider,
-                            offset: Offset(0, 2),
-                            blurRadius: 0,
-                          ),
-                        ],
+                        border: Border.all(color: AppColors.outlineVariant),
+                        
                       ),
                       child: ListView.separated(
                         shrinkWrap: true,
@@ -200,13 +194,7 @@ class _CustomTagsSettingsSheetState extends ConsumerState<CustomTagsSettingsShee
                   decoration: BoxDecoration(
                     color: AppColors.primaryAccent,
                     borderRadius: AppRadius.mediumBorder,
-                    boxShadow: const [
-                      BoxShadow(
-                        color: AppColors.primaryShadow,
-                        offset: Offset(0, 3),
-                        blurRadius: 0,
-                      ),
-                    ],
+                    
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -375,7 +363,7 @@ class _TagFormSheetState extends ConsumerState<_TagFormSheet> {
       constraints: BoxConstraints(maxHeight: screenHeight * 0.90),
       decoration: const BoxDecoration(
         color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.only(bottom: bottomInset),
       child: SafeArea(
@@ -385,11 +373,11 @@ class _TagFormSheetState extends ConsumerState<_TagFormSheet> {
           children: [
             const SizedBox(height: 10),
             Container(
-              width: 40,
-              height: 4,
+              width: 48,
+              height: 5,
               decoration: BoxDecoration(
-                color: AppColors.divider,
-                borderRadius: BorderRadius.circular(999),
+                color: AppColors.outlineVariant,
+                borderRadius: BorderRadius.circular(3),
               ),
             ),
             Padding(
@@ -402,7 +390,7 @@ class _TagFormSheetState extends ConsumerState<_TagFormSheet> {
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: Color(_selectedColorValue).withValues(alpha: 0.15),
+                          color: AppColors.primaryAccent.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Icon(
@@ -428,7 +416,7 @@ class _TagFormSheetState extends ConsumerState<_TagFormSheet> {
                 ],
               ),
             ),
-            const Divider(height: 1, color: AppColors.divider),
+            const Divider(height: 1, color: AppColors.outlineVariant),
             Flexible(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -451,22 +439,22 @@ class _TagFormSheetState extends ConsumerState<_TagFormSheet> {
                         hintStyle: AppTextStyles.authFieldHint,
                         errorText: _errorText,
                         filled: true,
-                        fillColor: AppColors.background,
+                        fillColor: AppColors.surface,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.md,
                           vertical: 12,
                         ),
                         border: const OutlineInputBorder(
                           borderRadius: AppRadius.mediumBorder,
-                          borderSide: BorderSide(color: AppColors.divider),
+                          borderSide: BorderSide(color: AppColors.outlineVariant),
                         ),
                         enabledBorder: const OutlineInputBorder(
                           borderRadius: AppRadius.mediumBorder,
-                          borderSide: BorderSide(color: AppColors.divider),
+                          borderSide: BorderSide(color: AppColors.outlineVariant),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: AppRadius.mediumBorder,
-                          borderSide: BorderSide(color: Color(_selectedColorValue)),
+                          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
                         ),
                       ),
                       onChanged: (val) {
@@ -568,7 +556,7 @@ class _TagFormSheetState extends ConsumerState<_TagFormSheet> {
                         height: 48,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: Color(_selectedColorValue),
+                          color: AppColors.primary,
                           borderRadius: AppRadius.mediumBorder,
                         ),
                         child: Text(

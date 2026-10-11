@@ -66,18 +66,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(radius - padding),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 5,
-                        offset: const Offset(0, 2),
-                      ),
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.03),
-                        blurRadius: 1,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
+                    
                   ),
                 ),
               ),

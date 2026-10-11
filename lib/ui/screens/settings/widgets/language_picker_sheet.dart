@@ -63,7 +63,7 @@ void showLanguagePickerSheet(BuildContext context, WidgetRef ref) {
           return Container(
             decoration: const BoxDecoration(
               color: AppColors.background,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: SafeArea(
               top: false,
@@ -72,13 +72,13 @@ void showLanguagePickerSheet(BuildContext context, WidgetRef ref) {
                 children: [
                   const SizedBox(height: 10),
                   Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.divider,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
+              width: 48,
+              height: 5,
+              decoration: BoxDecoration(
+                color: AppColors.outlineVariant,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
                     child: Row(
@@ -115,7 +115,7 @@ void showLanguagePickerSheet(BuildContext context, WidgetRef ref) {
                       ],
                     ),
                   ),
-                  const Divider(height: 1, color: AppColors.divider),
+                  const Divider(height: 1, color: AppColors.outlineVariant),
                   Flexible(
                     child: ListView.separated(
                       shrinkWrap: true,

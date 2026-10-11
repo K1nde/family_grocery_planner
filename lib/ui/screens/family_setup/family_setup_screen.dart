@@ -339,13 +339,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                         constraints: const BoxConstraints(minHeight: 50),
                         decoration: const BoxDecoration(
                           borderRadius: AppRadius.mediumBorder,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primaryShadow,
-                              offset: Offset(0, 4),
-                              blurRadius: 0,
-                            ),
-                          ],
+                          
                         ),
                         child: ElevatedButton(
                           onPressed: isLoading ? null : _submit,

@@ -9,60 +9,65 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../controllers/item_form_controller.dart';
 
-/// Отображает шторку выбора фото товара (Камера / Галерея / Удалить).
+/// Отображает модальное окно выбора фото товара (Камера / Галерея / Удалить).
 void showItemImagePickerSheet(
   BuildContext context,
   ItemFormController controller,
 ) {
-  showModalBottomSheet<void>(
+  FocusScope.of(context).unfocus();
+  showDialog<void>(
     context: context,
-    backgroundColor: AppColors.background,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
     builder: (ctx) {
       final hasPhoto = controller.selectedImageUrl != null &&
           controller.selectedImageUrl!.isNotEmpty;
-      return SafeArea(
+      return Dialog(
+        backgroundColor: AppColors.surface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.outlineVariant, width: 1.0),
+        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.divider,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const SizedBox(width: 28),
                   Text(
                     context.l10n.itemPhotoModalTitle,
                     style: AppTextStyles.titleMedium.copyWith(
                       fontWeight: FontWeight.w700,
+                      fontSize: 16,
                     ),
                   ),
                   IconButton(
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
-                    icon: const Icon(Icons.close_rounded, size: 20),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: AppColors.textTertiary,
+                    ),
                     onPressed: () => Navigator.of(ctx).pop(),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
+              const Divider(color: AppColors.outlineVariant, height: 1),
+              const SizedBox(height: 8),
               ListTile(
+                dense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 leading: Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
                     color: AppColors.primaryAccent.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
@@ -70,18 +75,20 @@ void showItemImagePickerSheet(
                   child: const Icon(
                     Icons.camera_alt_rounded,
                     color: AppColors.primaryShadow,
-                    size: 20,
+                    size: 18,
                   ),
                 ),
                 title: Text(
                   context.l10n.takePhoto,
                   style: AppTextStyles.bodyPrimary.copyWith(
                     fontWeight: FontWeight.w600,
+                    fontSize: 14,
                   ),
                 ),
                 trailing: const Icon(
                   Icons.chevron_right,
                   color: AppColors.textTertiary,
+                  size: 18,
                 ),
                 onTap: () {
                   Navigator.of(ctx).pop();
@@ -91,10 +98,15 @@ void showItemImagePickerSheet(
                   );
                 },
               ),
-              const Divider(color: AppColors.divider, height: 1),
               ListTile(
+                dense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 leading: Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
                     color: AppColors.primaryAccent.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
@@ -102,18 +114,20 @@ void showItemImagePickerSheet(
                   child: const Icon(
                     Icons.photo_library_rounded,
                     color: AppColors.primaryShadow,
-                    size: 20,
+                    size: 18,
                   ),
                 ),
                 title: Text(
                   context.l10n.chooseFromGallery,
                   style: AppTextStyles.bodyPrimary.copyWith(
                     fontWeight: FontWeight.w600,
+                    fontSize: 14,
                   ),
                 ),
                 trailing: const Icon(
                   Icons.chevron_right,
                   color: AppColors.textTertiary,
+                  size: 18,
                 ),
                 onTap: () {
                   Navigator.of(ctx).pop();
@@ -124,10 +138,16 @@ void showItemImagePickerSheet(
                 },
               ),
               if (hasPhoto) ...[
-                const Divider(color: AppColors.divider, height: 1),
+                const Divider(color: AppColors.outlineVariant, height: 1),
                 ListTile(
+                  dense: true,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   leading: Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
                       color: AppColors.error.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
@@ -135,13 +155,14 @@ void showItemImagePickerSheet(
                     child: const Icon(
                       Icons.delete_outline_rounded,
                       color: AppColors.error,
-                      size: 20,
+                      size: 18,
                     ),
                   ),
                   title: Text(
                     context.l10n.removePhoto,
                     style: AppTextStyles.bodyPrimary.copyWith(
                       fontWeight: FontWeight.w600,
+                      fontSize: 14,
                       color: AppColors.error,
                     ),
                   ),

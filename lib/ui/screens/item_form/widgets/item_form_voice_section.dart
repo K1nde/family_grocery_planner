@@ -29,19 +29,13 @@ class ItemFormVoiceSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: AppColors.surface,
         borderRadius: AppRadius.largeBorder,
         border: Border.all(
           color: isListening ? AppColors.primaryAccent : AppColors.divider,
           width: isListening ? 1.5 : 1.0,
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.divider,
-            offset: Offset(0, 2),
-            blurRadius: 0,
-          ),
-        ],
+        
       ),
       child: Column(
         children: [
@@ -104,16 +98,7 @@ class ItemFormVoiceSection extends StatelessWidget {
                   shape: BoxShape.circle,
                   color:
                       isListening ? AppColors.error : AppColors.primaryAccent,
-                  boxShadow: [
-                    BoxShadow(
-                      color: (isListening
-                              ? AppColors.error
-                              : AppColors.primaryShadow)
-                          .withValues(alpha: 0.35),
-                      blurRadius: isListening ? 16 : 6,
-                      spreadRadius: isListening ? 4 : 0,
-                    ),
-                  ],
+                  
                 ),
                 child: Icon(
                   isListening ? Icons.stop_rounded : Icons.mic_rounded,
@@ -220,9 +205,9 @@ class ItemFormVoiceSection extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.background,
+                          color: AppColors.surface,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppColors.divider),
+                          border: Border.all(color: AppColors.outlineVariant),
                         ),
                         child: Row(
                           children: [

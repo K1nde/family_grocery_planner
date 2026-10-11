@@ -39,9 +39,9 @@ class SettingsPreferencesCard extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.background,
+            color: AppColors.surface,
             borderRadius: AppRadius.largeBorder,
-            border: Border.all(color: AppColors.divider),
+            border: Border.all(color: AppColors.outlineVariant),
             boxShadow: const [
               BoxShadow(
                 color: AppColors.divider,
@@ -67,19 +67,7 @@ class SettingsPreferencesCard extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color:
-                                AppColors.primaryAccent.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.notifications_outlined,
-                            color: AppColors.primaryShadow,
-                            size: 22,
-                          ),
-                        ),
+                        Icon(Icons.notifications_outlined, color: AppColors.textSecondary, size: 24),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -123,19 +111,7 @@ class SettingsPreferencesCard extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondaryContainer
-                                .withValues(alpha: 0.8),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.workspace_premium_outlined,
-                            color: AppColors.secondary,
-                            size: 22,
-                          ),
-                        ),
+                        Icon(Icons.workspace_premium_outlined, color: AppColors.textSecondary, size: 24),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -179,19 +155,7 @@ class SettingsPreferencesCard extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color:
-                                AppColors.primaryAccent.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.language_outlined,
-                            color: AppColors.primaryShadow,
-                            size: 22,
-                          ),
-                        ),
+                        Icon(Icons.language_outlined, color: AppColors.textSecondary, size: 24),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -239,19 +203,7 @@ class SettingsPreferencesCard extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color:
-                                AppColors.primaryAccent.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.storefront_outlined,
-                            color: AppColors.primaryShadow,
-                            size: 22,
-                          ),
-                        ),
+                        Icon(Icons.storefront_outlined, color: AppColors.textSecondary, size: 24),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -313,19 +265,7 @@ class SettingsPreferencesCard extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color:
-                                AppColors.primaryAccent.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.local_offer_outlined,
-                            color: AppColors.primaryShadow,
-                            size: 22,
-                          ),
-                        ),
+                        Icon(Icons.local_offer_outlined, color: AppColors.textSecondary, size: 24),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -383,9 +323,9 @@ class SettingsSupportCard extends ConsumerWidget {
         const SizedBox(height: AppSpacing.sm),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.background,
+            color: AppColors.surface,
             borderRadius: AppRadius.largeBorder,
-            border: Border.all(color: AppColors.divider),
+            border: Border.all(color: AppColors.outlineVariant),
             boxShadow: const [
               BoxShadow(
                 color: AppColors.divider,
@@ -414,19 +354,7 @@ class SettingsSupportCard extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondaryContainer
-                                .withValues(alpha: 0.8),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.help_outline_rounded,
-                            color: AppColors.secondary,
-                            size: 22,
-                          ),
-                        ),
+                        Icon(Icons.help_outline_rounded, color: AppColors.textSecondary, size: 24),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -464,19 +392,7 @@ class SettingsSupportCard extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color:
-                                AppColors.primaryAccent.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.privacy_tip_outlined,
-                            color: AppColors.primaryShadow,
-                            size: 22,
-                          ),
-                        ),
+                        Icon(Icons.privacy_tip_outlined, color: AppColors.textSecondary, size: 24),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -512,18 +428,7 @@ class SettingsSupportCard extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.error.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.logout_rounded,
-                            color: AppColors.error,
-                            size: 22,
-                          ),
-                        ),
+                        Icon(Icons.logout_rounded, color: AppColors.textSecondary, size: 24),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(

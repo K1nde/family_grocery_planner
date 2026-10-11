@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:animated_list_plus/animated_list_plus.dart';
 import 'package:animated_list_plus/transitions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,8 +11,11 @@ import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/data/family_activity_repository.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../features/items/providers/items_providers.dart';
+import '../../../features/items/utils/list_icon_resolver.dart';
 import '../../../features/stores/models/app_store.dart';
 import '../../../features/stores/providers/stores_provider.dart';
+import '../../../features/tags/models/item_tag.dart';
+import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../../models/shopping_list.dart';
 import '../../components/chips/app_segmented_control.dart';
@@ -19,6 +24,7 @@ import '../../components/cards/swipeable_shopping_item_tile.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/store_selector.dart';
+import '../../components/fields/tag_selector.dart';
 import '../../components/states/empty_state.dart';
 import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
@@ -27,6 +33,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../item_form/controllers/item_form_controller.dart';
 import '../item_form/item_form_screen.dart';
 import 'shopping_list_screen.dart';
 import 'widgets/create_list_sheet.dart';
@@ -46,11 +53,51 @@ class SingleShoppingListScreen extends ConsumerStatefulWidget {
 
 class _SingleShoppingListScreenState
     extends ConsumerState<SingleShoppingListScreen> {
+  late final TextEditingController _inlineAddController;
+  late final FocusNode _inlineAddFocusNode;
+  bool _hasInlineText = false;
+  bool _isInlineAddFocused = false;
+
+  int _quickQuantity = 1;
+  String? _quickStoreName;
+  ItemTag? _quickTag;
+
   Set<String>? _selectedStoreKeys;
   Set<String>? _selectedAuthors;
   Set<String>? _selectedTagIds;
   _FilterTab _lastActiveFilterTab = _FilterTab.store;
   GroupingMode _currentGrouping = GroupingMode.none;
+
+  @override
+  void initState() {
+    super.initState();
+    _inlineAddController = TextEditingController();
+    _inlineAddFocusNode = FocusNode();
+    _inlineAddController.addListener(_onInlineTextChanged);
+    _inlineAddFocusNode.addListener(_onInlineFocusChanged);
+  }
+
+  @override
+  void dispose() {
+    _inlineAddFocusNode.removeListener(_onInlineFocusChanged);
+    _inlineAddController.removeListener(_onInlineTextChanged);
+    _inlineAddController.dispose();
+    _inlineAddFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _onInlineFocusChanged() {
+    if (_isInlineAddFocused != _inlineAddFocusNode.hasFocus) {
+      setState(() => _isInlineAddFocused = _inlineAddFocusNode.hasFocus);
+    }
+  }
+
+  void _onInlineTextChanged() {
+    final hasText = _inlineAddController.text.trim().isNotEmpty;
+    if (hasText != _hasInlineText) {
+      setState(() => _hasInlineText = hasText);
+    }
+  }
 
   bool _isFiltered(List<AppStore> allStores) {
     if (_selectedStoreKeys != null && _selectedStoreKeys!.length < allStores.length) return true;
@@ -104,32 +151,20 @@ class _SingleShoppingListScreenState
         StoreType.walmart => 'walmart',
       };
 
-  int _countForStore(List<ShoppingItem> items, AppStore store) {
-    final targetId = store.id.toLowerCase();
-    return items.where((item) {
-      final itemKey = item.storeKey.trim().toLowerCase();
-      if (itemKey == targetId) return true;
-      if (targetId == 'other' &&
-          (itemKey == 'other' || itemKey == 'другой')) {
-        return true;
-      }
-      return false;
-    }).length;
-  }
-
   void _navigateBack() {
     ref.read(activeShoppingListProvider.notifier).clear();
   }
 
   Future<void> _renameCurrentList() async {
     final currentList = ref.read(activeShoppingListProvider) ?? widget.shoppingList;
-    final newName = await CreateListSheet.show(
+    final result = await CreateListSheet.show(
       context,
       initialName: currentList.name,
+      initialIcon: currentList.emoji,
     );
-    if (newName == null ||
-        newName.trim().isEmpty ||
-        newName == currentList.name ||
+    if (result == null ||
+        result.name.trim().isEmpty ||
+        (result.name == currentList.name && result.icon == currentList.emoji) ||
         !mounted) {
       return;
     }
@@ -139,9 +174,13 @@ class _SingleShoppingListScreenState
       await repo.updateList(
         familyId: currentList.familyId,
         listId: currentList.id,
-        name: newName.trim(),
+        name: result.name.trim(),
+        icon: result.icon,
       );
-      final updatedList = currentList.copyWith(name: newName.trim());
+      final updatedList = currentList.copyWith(
+        name: result.name.trim(),
+        emoji: result.icon,
+      );
       ref.read(activeShoppingListProvider.notifier).selectList(updatedList);
       if (mounted) {
         showAppSnackBar(context, context.l10n.listUpdated);
@@ -180,10 +219,9 @@ class _SingleShoppingListScreenState
     }
   }
 
-  Future<void> _addItem() async {
-    final result = await ItemFormScreen.show(context);
-
-    if (result == null) return;
+  Future<void> _quickAddText(String rawText) async {
+    final text = rawText.trim();
+    if (text.isEmpty) return;
 
     final repo = ref.read(itemsRepositoryProvider);
     final familyId = widget.shoppingList.familyId;
@@ -191,10 +229,151 @@ class _SingleShoppingListScreenState
     final userProfile = ref.read(authStateProvider).value;
     final authorName = resolveDisplayName(userProfile);
 
+    final defaultStoreKey = (_selectedStoreKeys != null && _selectedStoreKeys!.length == 1)
+        ? _selectedStoreKeys!.first
+        : 'walmart';
+
+    final effectiveStoreKey = _quickStoreName ?? defaultStoreKey;
+    final effectiveQuantity = _quickQuantity;
+    final effectiveTag = _quickTag;
+
+    final newItem = ShoppingItem(
+      id: '',
+      listId: listId,
+      familyId: familyId,
+      name: text,
+      quantity: effectiveQuantity,
+      storeKey: effectiveStoreKey,
+      tagId: effectiveTag?.id,
+      tagName: effectiveTag?.name,
+      tagColor: effectiveTag?.colorValue,
+      currency: 'USD',
+      isDone: false,
+      addedBy: authorName,
+      authorAvatarIndex: userProfile?.avatarIndex ?? 0,
+      updatedAt: DateTime.now(),
+    );
+
+    setState(() {
+      _quickQuantity = 1;
+      _quickStoreName = null;
+      _quickTag = null;
+    });
+
+    try {
+      final docId = await repo.addItem(newItem);
+      if (userProfile != null && familyId.isNotEmpty) {
+        ref.read(familyActivityRepositoryProvider).logItemAdded(
+              familyId: familyId,
+              item: newItem.copyWith(id: docId),
+              authorId: userProfile.uid,
+              authorName: authorName,
+              authorAvatarIndex: userProfile.avatarIndex ?? 0,
+            );
+      }
+      HapticFeedback.lightImpact();
+    } catch (e) {
+      if (mounted) {
+        showAppSnackBar(context, context.l10n.addItemFailed);
+      }
+    }
+  }
+
+  Future<void> _persistNewItemFromMap(Map<String, Object?> result) async {
+    final rawName = result['name'] as String? ?? '';
+    final name = rawName.trim();
+    if (name.isEmpty) return;
+
+    final repo = ref.read(itemsRepositoryProvider);
+    final familyId = widget.shoppingList.familyId;
+    final listId = widget.shoppingList.id;
+    final userProfile = ref.read(authStateProvider).value;
+    final authorName = resolveDisplayName(userProfile);
+
+    final newItem = ShoppingItem(
+      id: '',
+      listId: listId,
+      familyId: familyId,
+      name: name,
+      brand: null,
+      size: null,
+      quantity: (result['quantity'] as num?)?.toInt() ?? 1,
+      storeKey: (result['storeKey'] as String?) ??
+          _storeTypeToKey(result['store'] as StoreType? ?? StoreType.walmart),
+      tagId: result['tagId'] as String?,
+      tagName: result['tagName'] as String?,
+      tagColor: result['tagColor'] as int?,
+      estimatedPrice: (result['price'] as num?)?.toDouble(),
+      currency: 'USD',
+      note: result['note'] as String?,
+      imageUrl: result['imageUrl'] as String?,
+      isDone: false,
+      addedBy: authorName,
+      authorAvatarIndex: userProfile?.avatarIndex ?? 0,
+      updatedAt: DateTime.now(),
+    );
+
+    try {
+      final docId = await repo.addItem(newItem);
+      if (userProfile != null && familyId.isNotEmpty) {
+        ref.read(familyActivityRepositoryProvider).logItemAdded(
+              familyId: familyId,
+              item: newItem.copyWith(id: docId),
+              authorId: userProfile.uid,
+              authorName: authorName,
+              authorAvatarIndex: userProfile.avatarIndex ?? 0,
+            );
+      }
+    } catch (e) {
+      if (mounted) {
+        showAppSnackBar(context, context.l10n.addItemFailed);
+      }
+    }
+  }
+
+  Future<void> _addItem({
+    ItemInputMode mode = ItemInputMode.manual,
+    String? initialName,
+  }) async {
+    final result = await ItemFormScreen.show(
+      context,
+      initialMode: mode,
+      initialName: initialName,
+      initialQuantity: _quickQuantity > 1 ? _quickQuantity : null,
+      initialStoreKey: _quickStoreName,
+      initialTag: _quickTag,
+      onSaveAndContinue: (itemData) async {
+        await _persistNewItemFromMap(itemData);
+        _inlineAddController.clear();
+        if (mounted) {
+          setState(() {
+            _quickQuantity = 1;
+            _quickStoreName = null;
+            _quickTag = null;
+          });
+        }
+      },
+    );
+
+    if (result == null) return;
+
+    _inlineAddController.clear();
+    setState(() {
+      _quickQuantity = 1;
+      _quickStoreName = null;
+      _quickTag = null;
+    });
+
     // Multivariable item detection
     if (result['isMultiple'] == true && result['items'] is List) {
       final itemsList = result['items'] as List;
       final List<ShoppingItem> newItems = [];
+      final repo = ref.read(itemsRepositoryProvider);
+      final familyId = widget.shoppingList.familyId;
+      final listId = widget.shoppingList.id;
+      final userProfile = ref.read(authStateProvider).value;
+      final authorName = resolveDisplayName(userProfile);
+
       for (final rawItem in itemsList) {
         final itemMap = rawItem as Map<String, Object?>;
         final name = (itemMap['name'] as String?)?.trim() ?? '';
@@ -260,45 +439,7 @@ class _SingleShoppingListScreenState
       return;
     }
 
-    final newItem = ShoppingItem(
-      id: '',
-      listId: listId,
-      familyId: familyId,
-      name: result['name'] as String,
-      brand: null,
-      size: null,
-      quantity: result['quantity'] as int,
-      storeKey: (result['storeKey'] as String?) ??
-          _storeTypeToKey(result['store'] as StoreType),
-      tagId: result['tagId'] as String?,
-      tagName: result['tagName'] as String?,
-      tagColor: result['tagColor'] as int?,
-      estimatedPrice: result['price'] as double?,
-      currency: 'USD',
-      note: result['note'] as String?,
-      imageUrl: result['imageUrl'] as String?,
-      isDone: false,
-      addedBy: authorName,
-      authorAvatarIndex: userProfile?.avatarIndex ?? 0,
-      updatedAt: DateTime.now(),
-    );
-
-    try {
-      final docId = await repo.addItem(newItem);
-      if (userProfile != null && familyId.isNotEmpty) {
-        ref.read(familyActivityRepositoryProvider).logItemAdded(
-              familyId: familyId,
-              item: newItem.copyWith(id: docId),
-              authorId: userProfile.uid,
-              authorName: authorName,
-              authorAvatarIndex: userProfile.avatarIndex ?? 0,
-            );
-      }
-    } catch (e) {
-      if (mounted) {
-        showAppSnackBar(context, context.l10n.addItemFailed);
-      }
-    }
+    await _persistNewItemFromMap(result);
   }
 
   Future<void> _editItem(ShoppingItem item) async {
@@ -558,14 +699,13 @@ class _SingleShoppingListScreenState
             items: items,
             areItemsTheSame: (a, b) => a.id == b.id,
             itemBuilder: (context, animation, item, index) {
+              final isFirst = index == 0;
+              final isLast = index == items.length - 1;
               return SizeFadeTransition(
                 sizeFraction: 0.7,
                 curve: Curves.easeInOut,
                 animation: animation,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: _buildDismissibleItemTile(item),
-                ),
+                child: _buildDismissibleItemTile(item, isFirst, isLast),
               );
             },
           ),
@@ -639,14 +779,13 @@ class _SingleShoppingListScreenState
             items: groupItems,
             areItemsTheSame: (a, b) => a.id == b.id,
             itemBuilder: (context, animation, item, index) {
+              final isFirst = index == 0;
+              final isLast = index == groupItems.length - 1;
               return SizeFadeTransition(
                 sizeFraction: 0.7,
                 curve: Curves.easeInOut,
                 animation: animation,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: _buildDismissibleItemTile(item),
-                ),
+                child: _buildDismissibleItemTile(item, isFirst, isLast),
               );
             },
           ),
@@ -657,10 +796,12 @@ class _SingleShoppingListScreenState
     }).toList();
   }
 
-  Widget _buildDismissibleItemTile(ShoppingItem item) {
+  Widget _buildDismissibleItemTile(ShoppingItem item, bool isFirst, bool isLast) {
     return SwipeableShoppingItemTile(
       key: ValueKey(item.id),
       item: item,
+      isFirst: isFirst,
+      isLast: isLast,
       authorIcon: _resolveAuthorIcon(item),
       onToggle: () => _toggleItem(item),
       onDelete: () async {
@@ -772,13 +913,7 @@ class _SingleShoppingListScreenState
                       color: AppColors.background,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: AppColors.divider),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: AppColors.divider,
-                          offset: Offset(0, 2),
-                          blurRadius: 0,
-                        ),
-                      ],
+                      
                     ),
                     child: const Center(
                       child: Icon(
@@ -790,27 +925,38 @@ class _SingleShoppingListScreenState
                   ),
                 ),
                 leadingWidth: 52,
-                title: SpringyButton(
-                  scaleDown: 0.95,
-                  onTap: _renameCurrentList,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          (ref.watch(activeShoppingListProvider) ?? widget.shoppingList).name,
-                          style: AppTextStyles.headlineSmall,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                title: Builder(
+                  builder: (context) {
+                    final current = ref.watch(activeShoppingListProvider) ?? widget.shoppingList;
+                    return SpringyButton(
+                      scaleDown: 0.95,
+                      onTap: _renameCurrentList,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            ListIconResolver.resolve(current.emoji),
+                            size: 20,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              current.name,
+                              style: AppTextStyles.headlineSmall,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.edit_outlined,
+                            size: 16,
+                            color: AppColors.textTertiary,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      const Icon(
-                        Icons.edit_outlined,
-                        size: 16,
-                        color: AppColors.textTertiary,
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
                 centerTitle: true,
                 backgroundColor: AppColors.background,
@@ -837,15 +983,7 @@ class _SingleShoppingListScreenState
                                 : AppColors.divider,
                             width: isFiltered ? 1.5 : 1.0,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: isFiltered
-                                  ? AppColors.primaryShadow
-                                  : AppColors.divider,
-                              offset: const Offset(0, 2),
-                              blurRadius: 0,
-                            ),
-                          ],
+                          
                         ),
                         child: Center(
                           child: FunnelIcon(
@@ -876,15 +1014,7 @@ class _SingleShoppingListScreenState
                                 : AppColors.divider,
                             width: _currentGrouping != GroupingMode.none ? 1.5 : 1.0,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _currentGrouping != GroupingMode.none
-                                  ? AppColors.primaryShadow
-                                  : AppColors.divider,
-                              offset: const Offset(0, 2),
-                              blurRadius: 0,
-                            ),
-                          ],
+                          
                         ),
                         child: Center(
                           child: Icon(
@@ -1017,79 +1147,502 @@ class _SingleShoppingListScreenState
                       items: purchasedItems,
                       areItemsTheSame: (a, b) => a.id == b.id,
                       itemBuilder: (context, animation, item, index) {
+                        final isFirst = index == 0;
+                        final isLast = index == purchasedItems.length - 1;
                         return SizeFadeTransition(
                           sizeFraction: 0.7,
                           curve: Curves.easeInOut,
                           animation: animation,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 12.0),
-                            child: _buildDismissibleItemTile(item),
-                          ),
+                          child: _buildDismissibleItemTile(item, isFirst, isLast),
                         );
                       },
                     ),
                   ),
                 ],
 
-                // Bottom padding for floating add button
+                // Bottom padding for smart action bar
                 const SliverToBoxAdapter(
-                  child: SizedBox(height: 80),
+                  child: SizedBox(height: 90),
                 ),
               ],
             ],
           ),
         ),
 
-        // Floating add button
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: Container(
-            color: Colors.transparent,
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenPadding,
-              8,
-              AppSpacing.screenPadding,
-              12,
+        // Smart Inline Action Bar (Notion Style)
+        _buildSmartActionBar(context),
+      ],
+    );
+  }
+
+  Widget _buildSmartActionBar(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomPadding = MediaQuery.of(context).viewPadding.bottom;
+    final showQuickChips = _isInlineAddFocused ||
+        _hasInlineText ||
+        _quickQuantity > 1 ||
+        _quickTag != null ||
+        _quickStoreName != null;
+
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppColors.background.withValues(alpha: 0.0),
+              AppColors.background.withValues(alpha: 0.85),
+              AppColors.background,
+            ],
+            stops: const [0.0, 0.45, 1.0],
+          ),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          bottomInset > 0
+              ? bottomInset + 8
+              : math.max(12.0, bottomPadding + 6),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Панель быстрых атрибутов (чипы) над строкой ввода
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              child: showQuickChips
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _buildQuickAttributeChips(context),
+                    )
+                  : const SizedBox.shrink(),
             ),
-            child: SpringyButton(
-              onTap: _addItem,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 50),
-                decoration: const BoxDecoration(
-                  borderRadius: AppRadius.mediumBorder,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primaryShadow,
-                      offset: Offset(0, 4),
-                      blurRadius: 0,
+
+            // Основная строка ввода (48 px)
+            Container(
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.outlineVariant, width: 1.0),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.02),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Левая акцентная иконка добавления
+                  Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Center(
+                      child: Icon(
+                        Icons.add_rounded,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+
+                  // Поле ввода: высота ровно 28 px, идеально отцентрировано
+                  Expanded(
+                    child: Center(
+                      child: SizedBox(
+                        height: 28,
+                        child: TextField(
+                          controller: _inlineAddController,
+                          focusNode: _inlineAddFocusNode,
+                          textInputAction: TextInputAction.done,
+                          textAlignVertical: TextAlignVertical.center,
+                          cursorHeight: 19,
+                          cursorWidth: 1.8,
+                          cursorRadius: const Radius.circular(1),
+                          cursorColor: AppColors.textPrimary,
+                          style: AppTextStyles.bodyPrimary.copyWith(
+                            fontSize: 15.0,
+                            color: AppColors.textPrimary,
+                            height: 1.3,
+                          ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            contentPadding:
+                                const EdgeInsets.symmetric(vertical: 4),
+                            hintText: context.l10n.addItemButton,
+                            hintStyle: AppTextStyles.bodySecondary.copyWith(
+                              color: AppColors.textTertiary,
+                              fontSize: 15.0,
+                              height: 1.3,
+                            ),
+                            border: InputBorder.none,
+                          ),
+                          onSubmitted: (val) {
+                            if (val.trim().isNotEmpty) {
+                              _quickAddText(val);
+                              _inlineAddController.clear();
+                              _inlineAddFocusNode.requestFocus();
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Правый блок действий
+                  if (_hasInlineText) ...[
+                    // Кнопка разворота в полную форму с уже введенным текстом и параметрами
+                    _buildActionIconButton(
+                      icon: Icons.open_in_new_rounded,
+                      tooltip: 'Детали',
+                      onTap: () => _addItem(
+                        mode: ItemInputMode.manual,
+                        initialName: _inlineAddController.text,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+
+                    // Кнопка быстрого добавления в спокойном Notion-стиле (темный круг)
+                    SpringyButton(
+                      scaleDown: 0.90,
+                      onTap: () {
+                        final text = _inlineAddController.text;
+                        if (text.trim().isNotEmpty) {
+                          _quickAddText(text);
+                          _inlineAddController.clear();
+                          _inlineAddFocusNode.requestFocus();
+                        }
+                      },
+                      child: SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: Center(
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: const BoxDecoration(
+                              color: AppColors.textPrimary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                Icons.arrow_upward_rounded,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    // Полная форма добавления товара в стиле Notion
+                    _buildActionIconButton(
+                      icon: Icons.open_in_full_rounded,
+                      tooltip: context.l10n.addItemTitle,
+                      onTap: () => _addItem(mode: ItemInputMode.manual),
                     ),
                   ],
-                ),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryAccent,
-                    borderRadius: AppRadius.mediumBorder,
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickAttributeChips(BuildContext context) {
+    final isRussian =
+        Localizations.localeOf(context).languageCode.startsWith('ru');
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: [
+          // 1. Чип количества [ -  N шт  + ]
+          Container(
+            height: 28,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: _quickQuantity > 1
+                    ? AppColors.primary
+                    : AppColors.outlineVariant,
+                width: 1.0,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SpringyButton(
+                  scaleDown: 0.85,
+                  onTap: _quickQuantity > 1
+                      ? () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _quickQuantity--);
+                        }
+                      : null,
+                  child: Container(
+                    width: 26,
+                    height: 28,
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.remove_rounded,
+                      size: 14,
+                      color: _quickQuantity > 1
+                          ? AppColors.textPrimary
+                          : AppColors.textTertiary,
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.add, color: Colors.white, size: 20),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        context.l10n.addItemButton,
-                        style: AppTextStyles.authButtonLabel,
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    '$_quickQuantity ${isRussian ? 'шт' : 'pcs'}',
+                    style: AppTextStyles.bodySecondary.copyWith(
+                      fontSize: 12.0,
+                      fontWeight:
+                          _quickQuantity > 1 ? FontWeight.w700 : FontWeight.w500,
+                      color: _quickQuantity > 1
+                          ? AppColors.primary
+                          : AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                SpringyButton(
+                  scaleDown: 0.85,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _quickQuantity++);
+                  },
+                  child: Container(
+                    width: 26,
+                    height: 28,
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.add_rounded,
+                      size: 14,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          // 2. Чип выбора магазина
+          SpringyButton(
+            scaleDown: 0.92,
+            onTap: () {
+              final customStores = ref.read(customStoresProvider);
+              StoreSelector.showStorePicker(
+                context,
+                currentStore: _quickStoreName != null
+                    ? ItemFormController.storeKeyToType(_quickStoreName!)
+                    : StoreType.walmart,
+                currentStoreName: _quickStoreName,
+                customStores: customStores,
+                onSelect: (type) {
+                  setState(() => _quickStoreName = type.name);
+                },
+                onSelectName: (name) {
+                  setState(() => _quickStoreName = name);
+                },
+              );
+            },
+            child: Container(
+              height: 28,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: _quickStoreName != null
+                    ? AppColors.primary.withValues(alpha: 0.10)
+                    : AppColors.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: _quickStoreName != null
+                      ? AppColors.primary
+                      : AppColors.outlineVariant,
+                  width: 1.0,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.storefront_outlined,
+                    size: 14,
+                    color: _quickStoreName != null
+                        ? AppColors.primary
+                        : AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    _quickStoreName ?? (isRussian ? 'Магазин' : 'Store'),
+                    style: AppTextStyles.bodySecondary.copyWith(
+                      fontSize: 12.0,
+                      fontWeight: _quickStoreName != null
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                      color: _quickStoreName != null
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  if (_quickStoreName != null)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _quickStoreName = null);
+                      },
+                      child: const Padding(
+                        padding: EdgeInsets.only(left: 2),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 13,
+                          color: AppColors.primary,
+                        ),
                       ),
-                    ],
-                  ),
-                ),
+                    )
+                  else
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 14,
+                      color: AppColors.textTertiary,
+                    ),
+                ],
               ),
             ),
           ),
+          const SizedBox(width: 8),
+
+          // 3. Чип выбора тега / категории
+          SpringyButton(
+            scaleDown: 0.92,
+            onTap: () {
+              final tags = ref.read(customTagsProvider);
+              TagSelector.showTagPicker(
+                context,
+                currentTag: _quickTag,
+                availableTags: tags,
+                onSelect: (tag) => setState(() => _quickTag = tag),
+              );
+            },
+            child: Container(
+              height: 28,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: _quickTag != null
+                    ? Color(_quickTag!.colorValue).withValues(alpha: 0.12)
+                    : AppColors.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: _quickTag != null
+                      ? Color(_quickTag!.colorValue)
+                      : AppColors.outlineVariant,
+                  width: 1.0,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.local_offer_outlined,
+                    size: 13,
+                    color: _quickTag != null
+                        ? Color(_quickTag!.colorValue)
+                        : AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    _quickTag?.name ?? (isRussian ? 'Категория' : 'Category'),
+                    style: AppTextStyles.bodySecondary.copyWith(
+                      fontSize: 12.0,
+                      fontWeight: _quickTag != null
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                      color: _quickTag != null
+                          ? Color(_quickTag!.colorValue)
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  if (_quickTag != null)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _quickTag = null);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 2),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 13,
+                          color: Color(_quickTag!.colorValue),
+                        ),
+                      ),
+                    )
+                  else
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 14,
+                      color: AppColors.textTertiary,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionIconButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return SpringyButton(
+      scaleDown: 0.88,
+      onTap: onTap,
+      child: SizedBox(
+        width: 32,
+        height: 32,
+        child: Center(
+          child: Icon(
+            icon,
+            size: 19,
+            color: AppColors.textSecondary,
+          ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -1381,13 +1934,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                         decoration: BoxDecoration(
                           color: AppColors.primaryAccent,
                           borderRadius: AppRadius.mediumBorder,
-                          boxShadow: const [
-                            BoxShadow(
-                              color: AppColors.primaryShadow,
-                              offset: Offset(0, 3),
-                              blurRadius: 0,
-                            ),
-                          ],
+                          
                         ),
                         child: Text(
                           context.l10n.applyFilter,

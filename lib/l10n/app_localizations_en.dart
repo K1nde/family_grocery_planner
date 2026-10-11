@@ -596,7 +596,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quantityMinError => 'Quantity must be at least 1';
 
   @override
+  String get priceLabel => 'Price';
+
+  @override
   String get priceOptionalLabel => 'Estimated price (optional)';
+
+  @override
+  String get noteLabel => 'Note';
 
   @override
   String get noteOptionalLabel => 'Note (optional)';
@@ -1108,4 +1114,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get untagged => 'Without tag';
+
+  @override
+  String get addMoreItemsToggle => 'Add another item';
+
+  @override
+  String get addMoreItemsSubtitle => 'Keep form open after adding';
+
+  @override
+  String get addAndContinueButton => 'Add and continue';
+
+  @override
+  String itemAddedContinuously(String name) {
+    return 'Added \"$name\"';
+  }
 }

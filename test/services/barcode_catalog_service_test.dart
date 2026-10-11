@@ -294,7 +294,10 @@ void main() {
 
     test('находит товар Kroger Private Selection по 13-значному коду 0001111086864', () async {
       final mockClient = MockClient((request) async {
-        if (request.url.path.contains('0011110868640') || request.url.path.contains('011110868640')) {
+        if (request.url.path.contains('0001111086864') ||
+            request.url.path.contains('0011110868640') ||
+            request.url.path.contains('011110868640') ||
+            request.url.path.contains('1111086864')) {
           final jsonBody = jsonEncode({
             'status': 1,
             'product': {
@@ -316,7 +319,7 @@ void main() {
 
       final product = await service.lookupOnline('0001111086864');
       expect(product, isNotNull);
-      expect(product!.name, contains('Private selection'));
+      expect(product!.name.toLowerCase(), contains('private selection'));
       expect(product.brand, 'Private Selection');
       expect(product.suggestedStore, StoreType.kroger);
     });

@@ -78,6 +78,7 @@ class ShoppingListsRepository {
     required String familyId,
     required String name,
     required String userId,
+    String icon = 'cart',
   }) async {
     final col = _listsCol(familyId);
     final docRef = col.doc();
@@ -87,6 +88,7 @@ class ShoppingListsRepository {
       'id': docRef.id,
       'familyId': familyId,
       'name': name.trim(),
+      'emoji': icon,
       'createdBy': userId,
       'createdAt': now,
       'updatedAt': now,
@@ -95,16 +97,21 @@ class ShoppingListsRepository {
     return docRef.id;
   }
 
-  /// Обновление названия списка
+  /// Обновление названия и/или иконки списка
   Future<void> updateList({
     required String familyId,
     required String listId,
     required String name,
+    String? icon,
   }) async {
-    await _listsCol(familyId).doc(listId).update({
+    final updateData = <String, dynamic>{
       'name': name.trim(),
       'updatedAt': FieldValue.serverTimestamp(),
-    });
+    };
+    if (icon != null) {
+      updateData['emoji'] = icon;
+    }
+    await _listsCol(familyId).doc(listId).update(updateData);
   }
 
   /// Пометить список и все его товары как купленные/активные

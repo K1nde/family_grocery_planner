@@ -600,7 +600,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get quantityMinError => 'Количество должно быть не менее 1';
 
   @override
+  String get priceLabel => 'Цена';
+
+  @override
   String get priceOptionalLabel => 'Примерная цена (необязательно)';
+
+  @override
+  String get noteLabel => 'Заметка';
 
   @override
   String get noteOptionalLabel => 'Заметка (необязательно)';
@@ -1109,4 +1115,18 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get untagged => 'Без тега';
+
+  @override
+  String get addMoreItemsToggle => 'Создать ещё один товар';
+
+  @override
+  String get addMoreItemsSubtitle => 'Не закрывать форму после добавления';
+
+  @override
+  String get addAndContinueButton => 'Добавить и продолжить';
+
+  @override
+  String itemAddedContinuously(String name) {
+    return '«$name» добавлен';
+  }
 }

@@ -23,16 +23,10 @@ class ItemFormScannerSection extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: AppColors.surface,
         borderRadius: AppRadius.largeBorder,
-        border: Border.all(color: AppColors.divider),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.divider,
-            offset: Offset(0, 2),
-            blurRadius: 0,
-          ),
-        ],
+        border: Border.all(color: AppColors.outlineVariant),
+        
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,14 +130,7 @@ class ItemFormScannerSection extends StatelessWidget {
                               height: 2,
                               decoration: BoxDecoration(
                                 color: AppColors.error,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color:
-                                        AppColors.error.withValues(alpha: 0.8),
-                                    blurRadius: 8,
-                                    spreadRadius: 2,
-                                  ),
-                                ],
+                                
                               ),
                             ),
                           );
@@ -237,7 +224,7 @@ class ItemFormScannerSection extends StatelessWidget {
                           return Container(
                             width: 46,
                             height: 46,
-                            color: AppColors.segmentBackground,
+                            color: AppColors.surfaceVariant,
                             child: const Center(
                               child: SizedBox(
                                 width: 14,
@@ -253,7 +240,7 @@ class ItemFormScannerSection extends StatelessWidget {
                         errorBuilder: (_, _, _) => Container(
                           width: 46,
                           height: 46,
-                          color: AppColors.segmentBackground,
+                          color: AppColors.surfaceVariant,
                           child: const Icon(
                             Icons.shopping_bag_outlined,
                             size: 22,
@@ -322,7 +309,7 @@ class ItemFormScannerSection extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.segmentBackground,
+                                color: AppColors.surfaceVariant,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(

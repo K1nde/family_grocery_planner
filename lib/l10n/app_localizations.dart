@@ -1160,11 +1160,23 @@ abstract class AppLocalizations {
   /// **'Quantity must be at least 1'**
   String get quantityMinError;
 
+  /// No description provided for @priceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Price'**
+  String get priceLabel;
+
   /// No description provided for @priceOptionalLabel.
   ///
   /// In en, this message translates to:
   /// **'Estimated price (optional)'**
   String get priceOptionalLabel;
+
+  /// No description provided for @noteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get noteLabel;
 
   /// No description provided for @noteOptionalLabel.
   ///
@@ -2029,6 +2041,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Without tag'**
   String get untagged;
+
+  /// No description provided for @addMoreItemsToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add another item'**
+  String get addMoreItemsToggle;
+
+  /// No description provided for @addMoreItemsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep form open after adding'**
+  String get addMoreItemsSubtitle;
+
+  /// No description provided for @addAndContinueButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Add and continue'**
+  String get addAndContinueButton;
+
+  /// No description provided for @itemAddedContinuously.
+  ///
+  /// In en, this message translates to:
+  /// **'Added \"{name}\"'**
+  String itemAddedContinuously(String name);
 }
 
 class _AppLocalizationsDelegate

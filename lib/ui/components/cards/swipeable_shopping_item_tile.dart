@@ -5,7 +5,6 @@ import '../../../core/localization/app_localizations_ext.dart';
 import '../../../models/shopping_item.dart';
 import '../../theme/app_avatars.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../fields/store_selector.dart';
@@ -15,6 +14,8 @@ class SwipeableShoppingItemTile extends StatefulWidget {
   const SwipeableShoppingItemTile({
     super.key,
     required this.item,
+    this.isFirst = false,
+    this.isLast = false,
     required this.onToggle,
     required this.onDelete,
     required this.onTap,
@@ -22,6 +23,8 @@ class SwipeableShoppingItemTile extends StatefulWidget {
   });
 
   final ShoppingItem item;
+  final bool isFirst;
+  final bool isLast;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
   final VoidCallback onTap;
@@ -137,16 +140,11 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
                     decoration: BoxDecoration(
                       color:
                           isDone ? AppColors.secondary : AppColors.primaryAccent,
-                      borderRadius: AppRadius.mediumBorder,
-                      boxShadow: [
-                        BoxShadow(
-                          color: isDone
-                              ? AppColors.secondaryShadow
-                              : AppColors.primaryShadow,
-                          offset: const Offset(0, 3),
-                          blurRadius: 0,
-                        ),
-                      ],
+                      borderRadius: BorderRadius.vertical(
+                        top: widget.isFirst ? const Radius.circular(14) : Radius.zero,
+                        bottom: widget.isLast ? const Radius.circular(14) : Radius.zero,
+                      ),
+                      
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -173,16 +171,13 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
                         alignment: Alignment.centerRight,
                         padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.lg),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: AppColors.error,
-                          borderRadius: AppRadius.mediumBorder,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.errorShadow,
-                              offset: Offset(0, 3),
-                              blurRadius: 0,
-                            ),
-                          ],
+                          borderRadius: BorderRadius.vertical(
+                        top: widget.isFirst ? const Radius.circular(14) : Radius.zero,
+                        bottom: widget.isLast ? const Radius.circular(14) : Radius.zero,
+                      ),
+                          
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -223,7 +218,10 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
               authorIcon: widget.authorIcon ??
                   AppAvatars.getAvatarIcon(item.authorAvatarIndex),
               imageUrl: item.imageUrl,
+              isFirst: widget.isFirst,
+              isLast: widget.isLast,
               onTap: widget.onTap,
+              onToggle: widget.onToggle,
             ),
           ),
         ],

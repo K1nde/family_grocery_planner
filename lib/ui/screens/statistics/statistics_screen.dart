@@ -1118,18 +1118,7 @@ class _InteractiveDayRowState extends State<_InteractiveDayRow> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryAccent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.calendar_today_outlined,
-                    size: 14,
-                    color: AppColors.primaryShadow,
-                  ),
-                ),
+                const Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.textSecondary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text.rich(

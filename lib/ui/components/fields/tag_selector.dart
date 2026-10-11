@@ -4,7 +4,6 @@ import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/tags/models/item_tag.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 
 class TagSelector extends StatelessWidget {
@@ -35,7 +34,7 @@ class TagSelector extends StatelessWidget {
         return Container(
           decoration: const BoxDecoration(
             color: AppColors.background,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: SafeArea(
             top: false,
@@ -44,11 +43,11 @@ class TagSelector extends StatelessWidget {
               children: [
                 const SizedBox(height: 10),
                 Container(
-                  width: 40,
-                  height: 4,
+                  width: 48,
+                  height: 5,
                   decoration: BoxDecoration(
-                    color: AppColors.divider,
-                    borderRadius: BorderRadius.circular(999),
+                    color: AppColors.outlineVariant,
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
                 Padding(
@@ -86,7 +85,7 @@ class TagSelector extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Divider(height: 1, color: AppColors.divider),
+                const Divider(height: 1, color: AppColors.outlineVariant),
                 Flexible(
                   child: ListView.separated(
                     shrinkWrap: true,
@@ -150,12 +149,12 @@ class TagSelector extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected
               ? AppColors.primaryAccent.withValues(alpha: 0.08)
-              : AppColors.background,
+              : AppColors.surface,
           borderRadius: AppRadius.mediumBorder,
           border: Border.all(
             color: isSelected
                 ? AppColors.primaryAccent
-                : AppColors.divider,
+                : AppColors.outlineVariant,
             width: isSelected ? 1.5 : 1.0,
           ),
         ),
@@ -222,9 +221,9 @@ class TagSelector extends StatelessWidget {
             height: 44,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: AppColors.background,
+              color: AppColors.surface,
               borderRadius: AppRadius.mediumBorder,
-              border: Border.all(color: AppColors.divider),
+              border: Border.all(color: AppColors.outlineVariant),
             ),
             child: Row(
               children: [

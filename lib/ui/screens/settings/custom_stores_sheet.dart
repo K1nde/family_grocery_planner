@@ -72,7 +72,7 @@ class _CustomStoresSettingsSheetState
       constraints: BoxConstraints(maxHeight: screenHeight * 0.85),
       decoration: const BoxDecoration(
         color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
         top: false,
@@ -82,11 +82,11 @@ class _CustomStoresSettingsSheetState
             const SizedBox(height: 10),
             // Верхний индикатор перетаскивания (drag handle)
             Container(
-              width: 40,
-              height: 4,
+              width: 48,
+              height: 5,
               decoration: BoxDecoration(
-                color: AppColors.divider,
-                borderRadius: BorderRadius.circular(999),
+                color: AppColors.outlineVariant,
+                borderRadius: BorderRadius.circular(3),
               ),
             ),
 
@@ -126,7 +126,7 @@ class _CustomStoresSettingsSheetState
                 ],
               ),
             ),
-            const Divider(height: 1, color: AppColors.divider),
+            const Divider(height: 1, color: AppColors.outlineVariant),
 
             // Скроллируемый контент
             Flexible(
@@ -150,14 +150,8 @@ class _CustomStoresSettingsSheetState
                     decoration: BoxDecoration(
                       color: AppColors.background,
                       borderRadius: AppRadius.largeBorder,
-                      border: Border.all(color: AppColors.divider),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: AppColors.divider,
-                          offset: Offset(0, 2),
-                          blurRadius: 0,
-                        ),
-                      ],
+                      border: Border.all(color: AppColors.outlineVariant),
+                      
                     ),
                     child: Column(
                       children: [
@@ -166,13 +160,13 @@ class _CustomStoresSettingsSheetState
                           name: 'Walmart',
                           subtitle: context.l10n.walmartDescription,
                         ),
-                        const Divider(height: 1, color: AppColors.divider),
+                        const Divider(height: 1, color: AppColors.outlineVariant),
                         _buildDefaultStoreTile(
                           logo: const KrogerLogo(size: 24),
                           name: 'Kroger',
                           subtitle: context.l10n.krogerDescription,
                         ),
-                        const Divider(height: 1, color: AppColors.divider),
+                        const Divider(height: 1, color: AppColors.outlineVariant),
                         _buildDefaultStoreTile(
                           logo: const OtherStoreLogo(size: 24),
                           name: context.l10n.storeOther,
@@ -223,9 +217,9 @@ class _CustomStoresSettingsSheetState
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: AppColors.background,
+                        color: AppColors.surface,
                         borderRadius: AppRadius.largeBorder,
-                        border: Border.all(color: AppColors.divider),
+                        border: Border.all(color: AppColors.outlineVariant),
                       ),
                       child: Column(
                         children: [
@@ -258,16 +252,10 @@ class _CustomStoresSettingsSheetState
                   else
                     Container(
                       decoration: BoxDecoration(
-                        color: AppColors.background,
+                        color: AppColors.surface,
                         borderRadius: AppRadius.largeBorder,
-                        border: Border.all(color: AppColors.divider),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: AppColors.divider,
-                            offset: Offset(0, 2),
-                            blurRadius: 0,
-                          ),
-                        ],
+                        border: Border.all(color: AppColors.outlineVariant),
+                        
                       ),
                       child: ListView.separated(
                         shrinkWrap: true,
@@ -299,13 +287,7 @@ class _CustomStoresSettingsSheetState
                   decoration: BoxDecoration(
                     color: AppColors.primaryAccent,
                     borderRadius: AppRadius.mediumBorder,
-                    boxShadow: const [
-                      BoxShadow(
-                        color: AppColors.primaryShadow,
-                        offset: Offset(0, 3),
-                        blurRadius: 0,
-                      ),
-                    ],
+                    
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -591,7 +573,7 @@ class _StoreFormSheetState extends ConsumerState<_StoreFormSheet> {
       constraints: BoxConstraints(maxHeight: screenHeight * 0.90),
       decoration: const BoxDecoration(
         color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.only(bottom: bottomInset),
       child: SafeArea(
@@ -602,11 +584,11 @@ class _StoreFormSheetState extends ConsumerState<_StoreFormSheet> {
             const SizedBox(height: 10),
             // Индикатор перетаскивания (drag handle)
             Container(
-              width: 40,
-              height: 4,
+              width: 48,
+              height: 5,
               decoration: BoxDecoration(
-                color: AppColors.divider,
-                borderRadius: BorderRadius.circular(999),
+                color: AppColors.outlineVariant,
+                borderRadius: BorderRadius.circular(3),
               ),
             ),
 
@@ -651,7 +633,7 @@ class _StoreFormSheetState extends ConsumerState<_StoreFormSheet> {
                 ],
               ),
             ),
-            const Divider(height: 1, color: AppColors.divider),
+            const Divider(height: 1, color: AppColors.outlineVariant),
 
             // Тело шторки
             Flexible(
@@ -677,18 +659,18 @@ class _StoreFormSheetState extends ConsumerState<_StoreFormSheet> {
                         hintStyle: AppTextStyles.authFieldHint,
                         errorText: _errorText,
                         filled: true,
-                        fillColor: AppColors.background,
+                        fillColor: AppColors.surface,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.md,
                           vertical: 12,
                         ),
                         border: const OutlineInputBorder(
                           borderRadius: AppRadius.mediumBorder,
-                          borderSide: BorderSide(color: AppColors.divider),
+                          borderSide: BorderSide(color: AppColors.outlineVariant),
                         ),
                         enabledBorder: const OutlineInputBorder(
                           borderRadius: AppRadius.mediumBorder,
-                          borderSide: BorderSide(color: AppColors.divider),
+                          borderSide: BorderSide(color: AppColors.outlineVariant),
                         ),
                         focusedBorder: const OutlineInputBorder(
                           borderRadius: AppRadius.mediumBorder,
@@ -750,7 +732,7 @@ class _StoreFormSheetState extends ConsumerState<_StoreFormSheet> {
                                 horizontal: 12,
                                 vertical: 12,
                               ),
-                              side: const BorderSide(color: AppColors.divider),
+                              side: const BorderSide(color: AppColors.outlineVariant),
                               shape: const RoundedRectangleBorder(
                                 borderRadius: AppRadius.smallBorder,
                               ),
@@ -830,16 +812,7 @@ class _StoreFormSheetState extends ConsumerState<_StoreFormSheet> {
                                     : AppColors.divider,
                                 width: isSelected ? 1.8 : 1.0,
                               ),
-                              boxShadow: isSelected
-                                  ? [
-                                      BoxShadow(
-                                        color: AppColors.primaryShadow
-                                            .withValues(alpha: 0.3),
-                                        offset: const Offset(0, 2),
-                                        blurRadius: 4,
-                                      ),
-                                    ]
-                                  : null,
+                              
                             ),
                             child: Center(
                               child: Icon(
@@ -863,15 +836,9 @@ class _StoreFormSheetState extends ConsumerState<_StoreFormSheet> {
                         height: 48,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: AppColors.primaryAccent,
+                          color: AppColors.primary,
                           borderRadius: AppRadius.mediumBorder,
-                          boxShadow: const [
-                            BoxShadow(
-                              color: AppColors.primaryShadow,
-                              offset: Offset(0, 3),
-                              blurRadius: 0,
-                            ),
-                          ],
+                          
                         ),
                         child: Text(
                           _isEditing

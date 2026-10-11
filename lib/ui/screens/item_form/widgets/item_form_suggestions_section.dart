@@ -119,13 +119,7 @@ class _SuggestionChip extends StatelessWidget {
             color: suggestion.categoryInfo.color.withValues(alpha: 0.35),
             width: 1.0,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: suggestion.categoryInfo.color.withValues(alpha: 0.08),
-              offset: const Offset(0, 1),
-              blurRadius: 3,
-            ),
-          ],
+          
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,

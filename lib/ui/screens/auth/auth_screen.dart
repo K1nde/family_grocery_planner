@@ -418,13 +418,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           constraints: const BoxConstraints(minHeight: 44),
                           decoration: const BoxDecoration(
                             borderRadius: AppRadius.mediumBorder,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primaryShadow,
-                                offset: Offset(0, 4),
-                                blurRadius: 0,
-                              ),
-                            ],
+                            
                           ),
                           child: Container(
                             decoration: const BoxDecoration(

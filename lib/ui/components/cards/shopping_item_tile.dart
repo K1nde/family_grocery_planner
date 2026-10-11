@@ -6,7 +6,6 @@ import '../../../core/localization/app_localizations_ext.dart';
 import '../../../core/utils/string_utils.dart';
 import '../../../features/items/utils/product_icon_resolver.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
 import '../chips/store_badge.dart';
 import '../fields/store_selector.dart';
@@ -33,9 +32,14 @@ class ShoppingItemTile extends StatelessWidget {
     this.purchasedBy,
     this.imageUrl,
     this.onTap,
+    this.isFirst = false,
+    this.isLast = false,
+    this.onToggle,
   });
 
   final String name;
+  final bool isFirst;
+  final bool isLast;
   final StoreType store;
   final String? storeName;
   final int quantity;
@@ -49,339 +53,272 @@ class ShoppingItemTile extends StatelessWidget {
   final String? purchasedBy;
   final String? imageUrl;
   final VoidCallback? onTap;
+  final VoidCallback? onToggle;
 
 
-  Widget _buildImageBlock(BuildContext context, bool isPurchased) {
+  Widget _buildProductGlyph(BuildContext context, bool isPurchased) {
     final img = imageUrl?.trim();
     if (img != null && img.isNotEmpty) {
       final secureUrl =
           img.startsWith('http://') ? 'https://${img.substring(7)}' : img;
       if (secureUrl.startsWith('https://')) {
-        return Container(
-          color: isPurchased
-              ? const Color(0xFFF3F4F6)
-              : const Color(0xFFF8FAFC),
-          padding: const EdgeInsets.all(6),
-          child: Center(
-            child: Image.network(
-              secureUrl,
-              fit: BoxFit.contain,
-              loadingBuilder: (context, child, progress) {
-                if (progress == null) return child;
-                return const Center(
-                  child: SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.primaryAccent,
-                    ),
-                  ),
-                );
-              },
-              errorBuilder: (context, error, stackTrace) =>
-                  _buildPlaceholder(isPurchased),
-            ),
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(7),
+          child: Image.network(
+            secureUrl,
+            width: 32,
+            height: 32,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => _buildPlaceholderGlyph(isPurchased),
           ),
         );
       }
       final file = File(img);
       if (file.existsSync()) {
-        return Container(
-          color: isPurchased
-              ? const Color(0xFFF3F4F6)
-              : const Color(0xFFF8FAFC),
-          padding: const EdgeInsets.all(6),
-          child: Center(
-            child: Image.file(
-              file,
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) =>
-                  _buildPlaceholder(isPurchased),
-            ),
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(7),
+          child: Image.file(
+            file,
+            width: 32,
+            height: 32,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => _buildPlaceholderGlyph(isPurchased),
           ),
         );
       }
     }
-    return _buildPlaceholder(isPurchased);
+    return _buildPlaceholderGlyph(isPurchased);
   }
 
-  Widget _buildPlaceholder(bool isPurchased) {
+  Widget _buildPlaceholderGlyph(bool isPurchased) {
     final iconInfo = ProductIconResolver.resolve(name);
 
     return Container(
-      color: isPurchased
-          ? iconInfo.backgroundColor.withValues(alpha: 0.35)
-          : iconInfo.backgroundColor,
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: isPurchased
+            ? AppColors.surfaceVariant
+            : iconInfo.backgroundColor.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(7),
+      ),
       child: Center(
-        child: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: isPurchased
-                ? Colors.white.withValues(alpha: 0.5)
-                : Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: isPurchased
-                ? null
-                : [
-                    BoxShadow(
-                      color: iconInfo.color.withValues(alpha: 0.15),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-          ),
-          child: Center(
-            child: FaIcon(
-              iconInfo.icon,
-              size: 17,
-              color: isPurchased
-                  ? iconInfo.color.withValues(alpha: 0.5)
-                  : iconInfo.color,
-            ),
-          ),
+        child: FaIcon(
+          iconInfo.icon,
+          size: 14,
+          color: isPurchased ? AppColors.textTertiary : iconInfo.color,
         ),
       ),
+    );
+  }
+
+  Widget _buildTagChip(bool isPurchased) {
+    final color = tagColor != null ? Color(tagColor!) : AppColors.textSecondary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: isPurchased
+            ? AppColors.surfaceVariant
+            : color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        tagName!,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.labelMedium.copyWith(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: isPurchased ? AppColors.textTertiary : color,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuantityChip(BuildContext context, bool isPurchased) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceVariant,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        '$quantity ${context.l10n.qtySuffix}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.labelMedium.copyWith(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: isPurchased ? AppColors.textTertiary : AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAuthorChip(bool isPurchased) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          authorIcon ?? Icons.face_rounded,
+          size: 11,
+          color: isPurchased ? AppColors.textTertiary : AppColors.textSecondary,
+        ),
+        const SizedBox(width: 3),
+        Text(
+          addedBy!,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.bodySecondary.copyWith(
+            fontSize: 11,
+            color: isPurchased ? AppColors.textTertiary : AppColors.textSecondary,
+          ),
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final isPurchased = status == ShoppingItemStatus.purchased;
-
     final price = estimatedPrice;
     final lineTotal = price == null ? null : price * quantity;
 
-    // Нижняя кромка (3D-тень снизу карточки):
-    // «нужно купить» -> цвет кнопки «вернуть в список» (AppColors.secondaryShadow)
-    // «куплено» -> цвет кнопки «куплено» (AppColors.primaryShadow)
-    final bottomEdgeColor =
-        isPurchased ? AppColors.primaryShadow : AppColors.secondaryShadow;
-
-    // Контрастное разделение:
-    // «Нужно купить» -> глубокий насыщенный темный цвет надписей (0xFF0A0F1D / 0xFF334155)
-    // «Куплено» -> явно осветленный оттенок (0xFF8891A0 / 0xFFA2AAB7)
     final titleColor =
-        isPurchased ? const Color(0xFF8891A0) : const Color(0xFF0A0F1D);
+        isPurchased ? AppColors.textTertiary : AppColors.textPrimary;
     final priceColor =
-        isPurchased ? const Color(0xFF8891A0) : const Color(0xFF0A0F1D);
+        isPurchased ? AppColors.textTertiary : AppColors.textPrimary;
     final noteColor =
-        isPurchased ? const Color(0xFFA2AAB7) : const Color(0xFF334155);
-    final metaColor =
-        isPurchased ? const Color(0xFFA2AAB7) : const Color(0xFF334155);
-    final metaStyle = AppTextStyles.bodySecondary.copyWith(
-      color: metaColor,
-      fontWeight: isPurchased ? FontWeight.w500 : FontWeight.w600,
-    );
+        isPurchased ? AppColors.textTertiary : AppColors.textSecondary;
 
     return Container(
       constraints: const BoxConstraints(
-        minHeight: 74,
-        maxHeight: 96,
+        minHeight: 54,
       ),
       decoration: BoxDecoration(
-        color: isPurchased
-            ? const Color(0xFFF9FAFB)
-            : AppColors.background,
-        borderRadius: AppRadius.mediumBorder,
-        border: Border.all(
-          color: isPurchased
-              ? AppColors.divider.withValues(alpha: 0.7)
-              : AppColors.divider,
-          width: 1.0,
+        color: isPurchased ? const Color(0xFFFAFAFA) : AppColors.surface,
+        borderRadius: BorderRadius.vertical(
+          top: isFirst ? const Radius.circular(14) : Radius.zero,
+          bottom: isLast ? const Radius.circular(14) : Radius.zero,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: bottomEdgeColor,
-            offset: const Offset(0, 3),
-            blurRadius: 0,
-          ),
-        ],
+        border: Border(
+          top: isFirst
+              ? const BorderSide(color: AppColors.outlineVariant)
+              : BorderSide.none,
+          bottom: const BorderSide(color: AppColors.outlineVariant),
+          left: const BorderSide(color: AppColors.outlineVariant),
+          right: const BorderSide(color: AppColors.outlineVariant),
+        ),
       ),
       child: ClipRRect(
-        borderRadius: AppRadius.mediumBorder,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Левый блок с изображением товара (фиксированная ширина, не раздувает высоту карточки)
-              SizedBox(
-                width: 76,
-                child: _buildImageBlock(context, isPurchased),
-              ),
+        borderRadius: BorderRadius.vertical(
+          top: isFirst ? const Radius.circular(14) : Radius.zero,
+          bottom: isLast ? const Radius.circular(14) : Radius.zero,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Компактный Notion-стиль глиф товара
+                  _buildProductGlyph(context, isPurchased),
+                  const SizedBox(width: 12),
 
-              // Вертикальная разделительная линия между картинкой и описанием
-              VerticalDivider(
-                width: 1,
-                thickness: 1,
-                color: isPurchased
-                    ? AppColors.divider.withValues(alpha: 0.7)
-                    : AppColors.divider,
-              ),
-
-              // Правый блок с описанием товара
-              Expanded(
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: onTap,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        mainAxisSize: MainAxisSize.max,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.titleMedium.copyWith(
-                                    fontWeight: isPurchased
-                                        ? FontWeight.w600
-                                        : FontWeight.w700,
-                                    color: titleColor,
-                                    fontSize: 14,
-                                    height: 1.2,
-                                  ),
+                  // Основной контент: Название, Заметка, Чипы свойств
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Верхняя строка: Название и Цена
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.titleMedium.copyWith(
+                                  fontWeight: isPurchased
+                                      ? FontWeight.w400
+                                      : FontWeight.w600,
+                                  decoration: isPurchased
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                  color: titleColor,
+                                  fontSize: 15,
+                                  height: 1.25,
                                 ),
-                              ),
-                              if (price != null) ...[
-                                const SizedBox(width: 6),
-                                Text(
-                                  formatUsd(lineTotal ?? price),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.titleSmall.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: priceColor,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          if (note != null && note!.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              note!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.bodySecondary.copyWith(
-                                color: noteColor,
-                                fontSize: 12,
                               ),
                             ),
-                          ],
-                          const SizedBox(height: 4),
-
-                          // Нижний ряд с компактными фиксированными слотами (Магазин, Количество, Автор)
-                          Row(
-                            children: [
-                              // Слот 1: Магазин (компактная фиксированная ширина)
-                              SizedBox(
-                                width: 68,
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: StoreBadge(
-                                    store: store,
-                                    storeName: storeName,
-                                    muted: isPurchased,
-                                  ),
+                            if (price != null) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                formatUsd(lineTotal ?? price),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.titleSmall.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: priceColor,
+                                  fontSize: 13,
                                 ),
                               ),
-                              const SizedBox(width: 4),
-
-                              // Слот 2: Количество (компактная фиксированная ширина, без лишних зазоров)
-                              SizedBox(
-                                width: 64,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.inventory_2_outlined,
-                                      size: 13,
-                                      color: metaColor,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Flexible(
-                                      child: Text(
-                                        '$quantity ${context.l10n.qtySuffix}',
-                                        style: metaStyle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-
-                              // Слот 3: Автор (расположен сразу справа от количества)
-                              if (addedBy != null && addedBy!.isNotEmpty)
-                                Expanded(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        authorIcon ?? Icons.face_rounded,
-                                        size: 13,
-                                        color: metaColor,
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Flexible(
-                                        child: Text(
-                                          addedBy!,
-                                          style: metaStyle,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                              // Слот 4: Тег (если есть, после автора)
-                              if (tagName != null && tagName!.isNotEmpty) ...[
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.local_offer_outlined,
-                                        size: 13,
-                                        color: isPurchased ? metaColor : (tagColor != null ? Color(tagColor!) : metaColor),
-                                      ),
-                                      const SizedBox(width: 2),
-                                      Flexible(
-                                        child: Text(
-                                          tagName!,
-                                          style: isPurchased ? metaStyle : metaStyle.copyWith(
-                                            color: tagColor != null ? Color(tagColor!) : metaColor,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
                             ],
+                          ],
+                        ),
+
+                        // Заметка (если есть)
+                        if (note != null && note!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            note!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodySecondary.copyWith(
+                              color: noteColor,
+                              fontSize: 12,
+                            ),
                           ),
                         ],
-                      ),
+
+                        const SizedBox(height: 5),
+
+                        // Нижняя строка свойств (Properties: Магазин, Категория, Количество, Автор)
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            // Чип магазина
+                            StoreBadge(
+                              store: store,
+                              storeName: storeName,
+                              muted: isPurchased,
+                            ),
+
+                            // Чип тега / категории
+                            if (tagName != null && tagName!.isNotEmpty)
+                              _buildTagChip(isPurchased),
+
+                            // Чип количества
+                            _buildQuantityChip(context, isPurchased),
+
+                            // Автор (если указан)
+                            if (addedBy != null && addedBy!.trim().isNotEmpty)
+                              _buildAuthorChip(isPurchased),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

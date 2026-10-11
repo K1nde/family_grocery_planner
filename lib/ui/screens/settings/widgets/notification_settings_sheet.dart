@@ -24,7 +24,7 @@ void showNotificationSettingsSheet(
             ),
             decoration: const BoxDecoration(
               color: AppColors.background,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: SafeArea(
               top: false,
@@ -33,13 +33,13 @@ void showNotificationSettingsSheet(
                 children: [
                   const SizedBox(height: 10),
                   Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.divider,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
+              width: 48,
+              height: 5,
+              decoration: BoxDecoration(
+                color: AppColors.outlineVariant,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
                     child: Row(
@@ -76,7 +76,7 @@ void showNotificationSettingsSheet(
                       ],
                     ),
                   ),
-                  const Divider(height: 1, color: AppColors.divider),
+                  const Divider(height: 1, color: AppColors.outlineVariant),
                   Flexible(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.symmetric(
@@ -93,7 +93,7 @@ void showNotificationSettingsSheet(
                             value: controller.notifyItemAdded,
                             onChanged: controller.setNotifyItemAdded,
                           ),
-                          const Divider(height: 1, color: AppColors.divider),
+                          const Divider(height: 1, color: AppColors.outlineVariant),
                           _buildNotificationOptionTile(
                             icon: Icons.remove_shopping_cart_rounded,
                             title: context.l10n.notifyItemDeleted,
@@ -101,7 +101,7 @@ void showNotificationSettingsSheet(
                             value: controller.notifyItemDeleted,
                             onChanged: controller.setNotifyItemDeleted,
                           ),
-                          const Divider(height: 1, color: AppColors.divider),
+                          const Divider(height: 1, color: AppColors.outlineVariant),
                           _buildNotificationOptionTile(
                             icon: Icons.edit_note_rounded,
                             title: context.l10n.notifyItemEdited,
@@ -109,7 +109,7 @@ void showNotificationSettingsSheet(
                             value: controller.notifyItemEdited,
                             onChanged: controller.setNotifyItemEdited,
                           ),
-                          const Divider(height: 1, color: AppColors.divider),
+                          const Divider(height: 1, color: AppColors.outlineVariant),
                           _buildNotificationOptionTile(
                             icon: Icons.check_circle_outline_rounded,
                             title: context.l10n.notifyItemStatusChanged,
@@ -118,7 +118,7 @@ void showNotificationSettingsSheet(
                             value: controller.notifyItemStatusChanged,
                             onChanged: controller.setNotifyItemStatusChanged,
                           ),
-                          const Divider(height: 1, color: AppColors.divider),
+                          const Divider(height: 1, color: AppColors.outlineVariant),
                           _buildNotificationOptionTile(
                             icon: Icons.group_add_outlined,
                             title: context.l10n.notifyUserJoinedFamily,

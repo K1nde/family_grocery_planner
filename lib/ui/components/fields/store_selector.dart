@@ -43,13 +43,7 @@ class WalmartLogo extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF0071DC),
         borderRadius: BorderRadius.circular(size * 0.22),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0071DC).withValues(alpha: 0.3),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
+        
       ),
       padding: EdgeInsets.all(size * 0.12),
       child: Center(
@@ -87,13 +81,7 @@ class KrogerLogo extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF0C479D),
         borderRadius: BorderRadius.circular(size * 0.22),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0C479D).withValues(alpha: 0.3),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
+        
       ),
       padding: EdgeInsets.all(size * 0.12),
       child: Center(
@@ -295,7 +283,7 @@ class StoreSelector extends StatelessWidget {
         return Container(
           decoration: const BoxDecoration(
             color: AppColors.background,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: SafeArea(
             top: false,
@@ -304,11 +292,11 @@ class StoreSelector extends StatelessWidget {
               children: [
                 const SizedBox(height: 10),
                 Container(
-                  width: 40,
-                  height: 4,
+                  width: 48,
+                  height: 5,
                   decoration: BoxDecoration(
-                    color: AppColors.divider,
-                    borderRadius: BorderRadius.circular(999),
+                    color: AppColors.outlineVariant,
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
                 Padding(
@@ -347,7 +335,7 @@ class StoreSelector extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Divider(height: 1, color: AppColors.divider),
+                const Divider(height: 1, color: AppColors.outlineVariant),
                 Flexible(
                   child: ListView.separated(
                     shrinkWrap: true,
@@ -383,12 +371,12 @@ class StoreSelector extends StatelessWidget {
                             color: isSelected
                                 ? AppColors.primaryAccent
                                     .withValues(alpha: 0.08)
-                                : AppColors.background,
+                                : AppColors.surface,
                             borderRadius: AppRadius.mediumBorder,
                             border: Border.all(
                               color: isSelected
                                   ? AppColors.primaryAccent
-                                  : AppColors.divider,
+                                  : AppColors.outlineVariant,
                               width: isSelected ? 1.5 : 1.0,
                             ),
                           ),
@@ -499,12 +487,12 @@ class StoreSelector extends StatelessWidget {
             height: 44,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              color: AppColors.background,
+              color: AppColors.surface,
               borderRadius: AppRadius.mediumBorder,
               border: Border.all(
                 color: errorText != null
                     ? AppColors.error
-                    : AppColors.divider,
+                    : AppColors.outlineVariant,
               ),
             ),
             child: Row(

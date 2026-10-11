@@ -5,6 +5,7 @@ class ShoppingList {
     required this.id,
     required this.familyId,
     required this.name,
+    this.emoji = '🛒',
     required this.createdBy,
     this.isDone = false,
     required this.createdAt,
@@ -18,6 +19,9 @@ class ShoppingList {
 
   /// Название списка.
   final String name;
+
+  /// Эмодзи-аватар списка.
+  final String emoji;
 
   /// UID пользователя, создавшего список.
   final String createdBy;
@@ -33,6 +37,7 @@ class ShoppingList {
       id: map['id'] as String? ?? '',
       familyId: map['familyId'] as String? ?? '',
       name: map['name'] as String? ?? 'Shopping List',
+      emoji: map['emoji'] as String? ?? '🛒',
       createdBy: map['createdBy'] as String? ?? '',
       isDone: map['isDone'] as bool? ?? false,
       createdAt: parseFirestoreDate(map['createdAt']),
@@ -45,6 +50,7 @@ class ShoppingList {
       'id': id,
       'familyId': familyId,
       'name': name,
+      'emoji': emoji,
       'createdBy': createdBy,
       'isDone': isDone,
       'createdAt': toFirestoreDate(createdAt),
@@ -56,6 +62,7 @@ class ShoppingList {
     String? id,
     String? familyId,
     String? name,
+    String? emoji,
     String? createdBy,
     bool? isDone,
     DateTime? createdAt,
@@ -65,6 +72,7 @@ class ShoppingList {
       id: id ?? this.id,
       familyId: familyId ?? this.familyId,
       name: name ?? this.name,
+      emoji: emoji ?? this.emoji,
       createdBy: createdBy ?? this.createdBy,
       isDone: isDone ?? this.isDone,
       createdAt: createdAt ?? this.createdAt,
@@ -80,11 +88,12 @@ class ShoppingList {
           id == other.id &&
           familyId == other.familyId &&
           name == other.name &&
+          emoji == other.emoji &&
           createdBy == other.createdBy &&
           isDone == other.isDone &&
           createdAt == other.createdAt &&
           updatedAt == other.updatedAt;
 
   @override
-  int get hashCode => Object.hash(id, familyId, name, createdBy, isDone, createdAt, updatedAt);
+  int get hashCode => Object.hash(id, familyId, name, emoji, createdBy, isDone, createdAt, updatedAt);
 }
