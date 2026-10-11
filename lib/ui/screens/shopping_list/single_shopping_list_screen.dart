@@ -6,6 +6,7 @@ import 'package:animated_list_plus/transitions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/utils/author_resolver.dart';
 import '../../../core/utils/user_display_name.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/data/family_activity_repository.dart';
@@ -18,7 +19,6 @@ import '../../../features/tags/models/item_tag.dart';
 import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../../models/shopping_list.dart';
-import '../../components/chips/app_segmented_control.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/cards/swipeable_shopping_item_tile.dart';
 import '../../components/dialogs/confirm_dialog.dart';
@@ -30,13 +30,11 @@ import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
 import '../../theme/app_avatars.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../item_form/controllers/item_form_controller.dart';
 import '../item_form/item_form_screen.dart';
-import 'shopping_list_screen.dart';
-import 'widgets/create_list_sheet.dart';
+import 'widgets/notion_edit_list_dialog.dart';
 
 class SingleShoppingListScreen extends ConsumerStatefulWidget {
   const SingleShoppingListScreen({
@@ -58,6 +56,10 @@ class _SingleShoppingListScreenState
   bool _hasInlineText = false;
   bool _isInlineAddFocused = false;
 
+  bool _isEditingListName = false;
+  late final TextEditingController _listNameController;
+  late final FocusNode _listNameFocusNode;
+
   int _quickQuantity = 1;
   String? _quickStoreName;
   ItemTag? _quickTag;
@@ -65,8 +67,8 @@ class _SingleShoppingListScreenState
   Set<String>? _selectedStoreKeys;
   Set<String>? _selectedAuthors;
   Set<String>? _selectedTagIds;
-  _FilterTab _lastActiveFilterTab = _FilterTab.store;
   GroupingMode _currentGrouping = GroupingMode.none;
+  final GlobalKey _filterButtonKey = GlobalKey();
 
   @override
   void initState() {
@@ -75,10 +77,18 @@ class _SingleShoppingListScreenState
     _inlineAddFocusNode = FocusNode();
     _inlineAddController.addListener(_onInlineTextChanged);
     _inlineAddFocusNode.addListener(_onInlineFocusChanged);
+
+    _listNameController =
+        TextEditingController(text: widget.shoppingList.name);
+    _listNameFocusNode = FocusNode();
+    _listNameFocusNode.addListener(_onListNameFocusChanged);
   }
 
   @override
   void dispose() {
+    _listNameFocusNode.removeListener(_onListNameFocusChanged);
+    _listNameController.dispose();
+    _listNameFocusNode.dispose();
     _inlineAddFocusNode.removeListener(_onInlineFocusChanged);
     _inlineAddController.removeListener(_onInlineTextChanged);
     _inlineAddController.dispose();
@@ -100,9 +110,9 @@ class _SingleShoppingListScreenState
   }
 
   bool _isFiltered(List<AppStore> allStores) {
-    if (_selectedStoreKeys != null && _selectedStoreKeys!.length < allStores.length) return true;
-    if (_selectedAuthors != null) return true;
-    if (_selectedTagIds != null) return true;
+    if (_selectedStoreKeys != null && _selectedStoreKeys!.isNotEmpty) return true;
+    if (_selectedAuthors != null && _selectedAuthors!.isNotEmpty) return true;
+    if (_selectedTagIds != null && _selectedTagIds!.isNotEmpty) return true;
     return false;
   }
 
@@ -112,7 +122,7 @@ class _SingleShoppingListScreenState
   ) {
     var filtered = List.of(items);
 
-    if (_selectedStoreKeys != null && _selectedStoreKeys!.length < allStores.length) {
+    if (_selectedStoreKeys != null && _selectedStoreKeys!.isNotEmpty) {
       filtered = filtered.where((item) {
         final key = item.storeKey.trim().toLowerCase();
         if (_selectedStoreKeys!.contains(key)) return true;
@@ -124,11 +134,11 @@ class _SingleShoppingListScreenState
       }).toList();
     }
 
-    if (_selectedAuthors != null) {
+    if (_selectedAuthors != null && _selectedAuthors!.isNotEmpty) {
       filtered = filtered.where((item) => _selectedAuthors!.contains(item.addedBy)).toList();
     }
 
-    if (_selectedTagIds != null) {
+    if (_selectedTagIds != null && _selectedTagIds!.isNotEmpty) {
       filtered = filtered.where((item) {
         final tagKey = (item.tagId == null || item.tagId!.isEmpty) ? '' : item.tagId!;
         return _selectedTagIds!.contains(tagKey);
@@ -155,17 +165,21 @@ class _SingleShoppingListScreenState
     ref.read(activeShoppingListProvider.notifier).clear();
   }
 
-  Future<void> _renameCurrentList() async {
-    final currentList = ref.read(activeShoppingListProvider) ?? widget.shoppingList;
-    final result = await CreateListSheet.show(
-      context,
-      initialName: currentList.name,
-      initialIcon: currentList.emoji,
-    );
-    if (result == null ||
-        result.name.trim().isEmpty ||
-        (result.name == currentList.name && result.icon == currentList.emoji) ||
-        !mounted) {
+  void _onListNameFocusChanged() {
+    if (!_listNameFocusNode.hasFocus && _isEditingListName) {
+      _saveEditedListName();
+    }
+  }
+
+  Future<void> _saveEditedListName() async {
+    final currentList =
+        ref.read(activeShoppingListProvider) ?? widget.shoppingList;
+    final newName = _listNameController.text.trim();
+    if (newName.isEmpty || newName == currentList.name) {
+      _listNameController.text = currentList.name;
+      if (mounted) {
+        setState(() => _isEditingListName = false);
+      }
       return;
     }
 
@@ -174,22 +188,45 @@ class _SingleShoppingListScreenState
       await repo.updateList(
         familyId: currentList.familyId,
         listId: currentList.id,
-        name: result.name.trim(),
-        icon: result.icon,
+        name: newName,
+        icon: currentList.emoji,
       );
-      final updatedList = currentList.copyWith(
-        name: result.name.trim(),
-        emoji: result.icon,
-      );
+      final updatedList = currentList.copyWith(name: newName);
       ref.read(activeShoppingListProvider.notifier).selectList(updatedList);
       if (mounted) {
+        setState(() => _isEditingListName = false);
         showAppSnackBar(context, context.l10n.listUpdated);
       }
     } catch (_) {
       if (mounted) {
+        _listNameController.text = currentList.name;
+        setState(() => _isEditingListName = false);
         showAppSnackBar(context, context.l10n.addItemFailed);
       }
     }
+  }
+
+  Future<void> _showListIconPicker(ShoppingList currentList) async {
+    final selectedIcon = await NotionIconPickerDialog.show(
+      context,
+      initialIcon: currentList.emoji,
+    );
+    if (selectedIcon == null || selectedIcon == currentList.emoji || !mounted) return;
+
+    final repo = ref.read(shoppingListsRepositoryProvider);
+    try {
+      await repo.updateList(
+        familyId: currentList.familyId,
+        listId: currentList.id,
+        name: currentList.name,
+        icon: selectedIcon,
+      );
+      final updatedList = currentList.copyWith(emoji: selectedIcon);
+      ref.read(activeShoppingListProvider.notifier).selectList(updatedList);
+      if (mounted) {
+        showAppSnackBar(context, context.l10n.listUpdated);
+      }
+    } catch (_) {}
   }
 
   Future<void> _toggleItem(ShoppingItem item) async {
@@ -496,195 +533,471 @@ class _SingleShoppingListScreenState
     }
   }
 
-  void _showGroupingDialog() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.large)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.screenPadding),
-            child: Column(
+  Widget _buildNotionFilterAndGroupBar(
+    BuildContext context,
+    List<ShoppingItem> items,
+    List<AppStore> allStores, {
+    double totalListPrice = 0.0,
+  }) {
+    final isRussian =
+        Localizations.localeOf(context).languageCode.startsWith('ru');
+
+    // 1. Grouping label
+    final groupingLabel = switch (_currentGrouping) {
+      GroupingMode.none => isRussian ? 'Без групп' : 'No groups',
+      GroupingMode.tag => isRussian ? 'По тегам' : 'By tags',
+      GroupingMode.store => isRussian ? 'По магазинам' : 'By stores',
+    };
+
+    // 2. Active filters count
+    int activeFiltersCount = 0;
+    if (_selectedStoreKeys != null && _selectedStoreKeys!.isNotEmpty) {
+      activeFiltersCount += _selectedStoreKeys!.length;
+    }
+    if (_selectedTagIds != null && _selectedTagIds!.isNotEmpty) {
+      activeFiltersCount += _selectedTagIds!.length;
+    }
+    if (_selectedAuthors != null && _selectedAuthors!.isNotEmpty) {
+      activeFiltersCount += _selectedAuthors!.length;
+    }
+    final hasActiveFilters = activeFiltersCount > 0;
+
+    final filtersLabel = hasActiveFilters
+        ? context.l10n.filterCountLabel(activeFiltersCount)
+        : context.l10n.filter;
+
+    return Container(
+      height: 38,
+      margin: const EdgeInsets.only(top: 8, bottom: 4),
+      padding:
+          const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
+      child: Row(
+        children: [
+          // 1. Grouping dropdown pill
+          _buildNotionDropdownPill<GroupingMode>(
+            icon: _currentGrouping != GroupingMode.none
+                ? Icons.grid_view_rounded
+                : Icons.format_list_bulleted_rounded,
+            label: groupingLabel,
+            isActive: _currentGrouping != GroupingMode.none,
+            itemBuilder: (ctx) => [
+              _buildNotionMenuItem(
+                value: GroupingMode.none,
+                title: isRussian ? 'Без группировки' : 'No grouping',
+                icon: Icons.format_list_bulleted_rounded,
+                isSelected: _currentGrouping == GroupingMode.none,
+              ),
+              _buildNotionMenuItem(
+                value: GroupingMode.tag,
+                title: isRussian ? 'По тегам' : 'By tags',
+                icon: Icons.local_offer_outlined,
+                isSelected: _currentGrouping == GroupingMode.tag,
+              ),
+              _buildNotionMenuItem(
+                value: GroupingMode.store,
+                title: isRussian ? 'По магазинам' : 'By stores',
+                icon: Icons.storefront_outlined,
+                isSelected: _currentGrouping == GroupingMode.store,
+              ),
+            ],
+            onSelected: (mode) => setState(() => _currentGrouping = mode),
+            onClear: _currentGrouping != GroupingMode.none
+                ? () => setState(() => _currentGrouping = GroupingMode.none)
+                : null,
+          ),
+          const SizedBox(width: 8),
+
+          // 2. Filter pill (opens Notion Anchored Popover)
+          Container(
+            key: _filterButtonKey,
+            height: 32,
+            decoration: BoxDecoration(
+              color: hasActiveFilters
+                  ? AppColors.primary.withValues(alpha: 0.12)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: hasActiveFilters
+                    ? AppColors.primary
+                    : AppColors.outlineVariant,
+                width: 1.0,
+              ),
+            ),
+            child: Row(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Группировка списка',
-                  style: AppTextStyles.headlineSmall.copyWith(
-                    fontWeight: FontWeight.w700,
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () =>
+                      _showNotionFilterPopover(context, items, allStores),
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      left: 9,
+                      right: hasActiveFilters ? 3 : 8,
+                      top: 5,
+                      bottom: 5,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.tune_rounded,
+                          size: 14,
+                          color: hasActiveFilters
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          filtersLabel,
+                          style: AppTextStyles.labelMedium.copyWith(
+                            color: hasActiveFilters
+                                ? AppColors.primary
+                                : AppColors.textPrimary,
+                            fontWeight: hasActiveFilters
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 14,
+                          color: hasActiveFilters
+                              ? AppColors.primary
+                              : AppColors.textTertiary,
+                        ),
+                      ],
+                    ),
                   ),
-                  textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: AppSpacing.lg),
-                _buildGroupingOption(
-                  icon: Icons.list_rounded,
-                  title: 'Без группировки',
-                  mode: GroupingMode.none,
-                  ctx: ctx,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                _buildGroupingOption(
-                  icon: Icons.style_outlined,
-                  title: 'По тегам',
-                  mode: GroupingMode.tag,
-                  ctx: ctx,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                _buildGroupingOption(
-                  icon: Icons.storefront_outlined,
-                  title: 'По магазинам',
-                  mode: GroupingMode.store,
-                  ctx: ctx,
-                ),
-                const SizedBox(height: AppSpacing.sm),
+                if (hasActiveFilters)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _selectedStoreKeys = null;
+                        _selectedTagIds = null;
+                        _selectedAuthors = null;
+                      });
+                    },
+                    child: const Padding(
+                      padding: EdgeInsets.only(left: 2, right: 8),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
+          if (totalListPrice > 0) ...[
+            const Spacer(),
+            Tooltip(
+              message: context.l10n.estimatedTotal,
+              child: Container(
+                height: 28,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: AppColors.outlineVariant,
+                    width: 1.0,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.functions_rounded,
+                      size: 13,
+                      color: AppColors.textTertiary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '≈ \$${totalListPrice.toStringAsFixed(2)}',
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _showNotionFilterPopover(
+    BuildContext context,
+    List<ShoppingItem> items,
+    List<AppStore> allStores,
+  ) {
+    final renderBox =
+        _filterButtonKey.currentContext?.findRenderObject() as RenderBox?;
+    final buttonOffset =
+        renderBox?.localToGlobal(Offset.zero) ?? const Offset(120, 100);
+    final buttonSize = renderBox?.size ?? const Size(100, 32);
+
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Filters',
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 140),
+      transitionBuilder: (ctx, anim1, anim2, child) {
+        return FadeTransition(
+          opacity: anim1,
+          child: ScaleTransition(
+            alignment: Alignment.topLeft,
+            scale: Tween<double>(begin: 0.95, end: 1.0).animate(
+              CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic),
+            ),
+            child: child,
+          ),
+        );
+      },
+      pageBuilder: (ctx, anim1, anim2) {
+        final screenWidth = MediaQuery.of(ctx).size.width;
+        final screenHeight = MediaQuery.of(ctx).size.height;
+        const popoverWidth = 280.0;
+        final left = math.max(
+          12.0,
+          math.min(buttonOffset.dx, screenWidth - popoverWidth - 12.0),
+        );
+        final top = buttonOffset.dy + buttonSize.height + 4;
+        final maxHeight = math.max(220.0, screenHeight - top - 32.0);
+
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(ctx).pop(),
+              ),
+            ),
+            Positioned(
+              left: left,
+              top: top,
+              width: math.min(popoverWidth, screenWidth - 24.0),
+              child: _NotionFilterPopover(
+                items: items,
+                allStores: allStores,
+                maxHeight: maxHeight,
+                selectedStores: _selectedStoreKeys,
+                selectedTags: _selectedTagIds,
+                selectedAuthors: _selectedAuthors,
+                onStoresChanged: (stores) {
+                  setState(() => _selectedStoreKeys = stores);
+                },
+                onTagsChanged: (tags) {
+                  setState(() => _selectedTagIds = tags);
+                },
+                onAuthorsChanged: (authors) {
+                  setState(() => _selectedAuthors = authors);
+                },
+                onResetAll: () {
+                  setState(() {
+                    _selectedStoreKeys = null;
+                    _selectedTagIds = null;
+                    _selectedAuthors = null;
+                  });
+                },
+              ),
+            ),
+          ],
         );
       },
     );
   }
 
-  Widget _buildGroupingOption({
+  Widget _buildNotionDropdownPill<T>({
     required IconData icon,
-    required String title,
-    required GroupingMode mode,
-    required BuildContext ctx,
+    required String label,
+    required bool isActive,
+    required List<PopupMenuEntry<T>> Function(BuildContext) itemBuilder,
+    required ValueChanged<T> onSelected,
+    VoidCallback? onClear,
   }) {
-    final isSelected = _currentGrouping == mode;
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _currentGrouping = mode;
-        });
-        Navigator.pop(ctx);
-      },
-      borderRadius: AppRadius.mediumBorder,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.md),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryShadow.withValues(alpha: 0.1) : Colors.transparent,
-          borderRadius: AppRadius.mediumBorder,
-          border: Border.all(
-            color: isSelected ? AppColors.primaryShadow : AppColors.divider,
-            width: isSelected ? 1.5 : 1.0,
-          ),
+    return Container(
+      height: 32,
+      decoration: BoxDecoration(
+        color: isActive
+            ? AppColors.primary.withValues(alpha: 0.12)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: isActive ? AppColors.primary : AppColors.outlineVariant,
+          width: 1.0,
         ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              color: isSelected ? AppColors.primaryShadow : AppColors.textSecondary,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Theme(
+            data: Theme.of(context).copyWith(
+              splashColor: Colors.transparent,
+              highlightColor: Colors.transparent,
             ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                title,
-                style: AppTextStyles.bodyPrimary.copyWith(
-                  color: isSelected ? AppColors.primaryShadow : AppColors.textPrimary,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            child: PopupMenuButton<T>(
+              tooltip: '',
+              elevation: 6,
+              shadowColor: Colors.black.withValues(alpha: 0.18),
+              color: AppColors.background,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: const BorderSide(
+                  color: AppColors.outlineVariant,
+                  width: 1.0,
+                ),
+              ),
+              position: PopupMenuPosition.under,
+              padding: EdgeInsets.zero,
+              itemBuilder: itemBuilder,
+              onSelected: onSelected,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: 9,
+                  right: onClear != null ? 3 : 8,
+                  top: 5,
+                  bottom: 5,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 14,
+                      color: isActive
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      label,
+                      style: AppTextStyles.labelMedium.copyWith(
+                        color: isActive
+                            ? AppColors.primary
+                            : AppColors.textPrimary,
+                        fontWeight:
+                            isActive ? FontWeight.w700 : FontWeight.w500,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 14,
+                      color: isActive
+                          ? AppColors.primary
+                          : AppColors.textTertiary,
+                    ),
+                  ],
                 ),
               ),
             ),
-            if (isSelected)
-              const Icon(
-                Icons.check_circle_rounded,
-                color: AppColors.primaryShadow,
+          ),
+          if (onClear != null)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onClear();
+              },
+              child: const Padding(
+                padding: EdgeInsets.only(left: 2, right: 8),
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 14,
+                  color: AppColors.primary,
+                ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
 
-  Future<void> _showFilterDialog(
-    BuildContext context,
-    List<ShoppingItem> allItems,
-    List<AppStore> allStores,
-  ) async {
-    final result = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _FilterSheet(
-        allItems: allItems,
-        allStores: allStores,
-        initialStores: _selectedStoreKeys,
-        initialAuthors: _selectedAuthors,
-        initialTags: _selectedTagIds,
-        initialTab: _lastActiveFilterTab,
+  PopupMenuItem<T> _buildNotionMenuItem<T>({
+    required T value,
+    required String title,
+    IconData? icon,
+    Widget? leading,
+    int? count,
+    required bool isSelected,
+  }) {
+    return PopupMenuItem<T>(
+      value: value,
+      height: 38,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          if (leading != null) ...[
+            leading,
+            const SizedBox(width: 10),
+          ] else if (icon != null) ...[
+            Icon(
+              icon,
+              size: 16,
+              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Text(
+              title,
+              style: AppTextStyles.bodyPrimary.copyWith(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? AppColors.primary : AppColors.textPrimary,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (count != null) ...[
+            const SizedBox(width: 6),
+            Text(
+              '($count)',
+              style: AppTextStyles.bodySecondary.copyWith(
+                fontSize: 11.5,
+                color: AppColors.textTertiary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+          if (isSelected) ...[
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.check_rounded,
+              size: 16,
+              color: AppColors.primary,
+            ),
+          ],
+        ],
       ),
     );
-
-    if (result != null && mounted) {
-      setState(() {
-        _lastActiveFilterTab = result['activeTab'] as _FilterTab;
-        
-        final stores = result['stores'] as Set<String>;
-        if (stores.length == allStores.length) {
-          _selectedStoreKeys = null;
-        } else {
-          _selectedStoreKeys = stores;
-        }
-
-        final authors = result['authors'] as Set<String>;
-        final allAuthorsCount = allItems.map((e) => e.addedBy).where((e) => e.isNotEmpty).toSet().length;
-        if (authors.length == allAuthorsCount) {
-          _selectedAuthors = null;
-        } else {
-          _selectedAuthors = authors;
-        }
-
-        final tags = result['tags'] as Set<String>;
-        final allTagsCount = allItems.map((e) => e.tagId ?? '').toSet().length;
-        if (tags.length == allTagsCount) {
-          _selectedTagIds = null;
-        } else {
-          _selectedTagIds = tags;
-        }
-      });
-    }
   }
 
   IconData _resolveAuthorIcon(ShoppingItem item) {
     final currentUser = ref.watch(authStateProvider).value;
     final familyMembers =
         ref.watch(familyMembersStreamProvider).value ?? const [];
-
-    final currentDisplayName = resolveDisplayName(currentUser);
-
-    // 1. Current user
-    if (currentUser != null &&
-        (item.addedBy == currentDisplayName ||
-            item.addedBy == currentUser.email ||
-            item.addedBy == currentUser.uid ||
-            item.addedBy == 'User')) {
-      return AppAvatars.getAvatarIcon(currentUser.avatarIndex);
-    }
-
-    // 2. Family member
-    for (final member in familyMembers) {
-      final mDisplayName = member['displayName'] as String?;
-      final mEmail = member['email'] as String? ?? '';
-      final mUid = member['uid'] as String? ?? '';
-      final memberName = (mDisplayName != null && mDisplayName.isNotEmpty)
-          ? mDisplayName
-          : (mEmail.isNotEmpty ? mEmail.split('@').first : '');
-
-      if (item.addedBy == memberName ||
-          item.addedBy == mEmail ||
-          item.addedBy == mUid) {
-        final avatarIdx = (member['avatarIndex'] as num?)?.toInt();
-        return AppAvatars.getAvatarIcon(avatarIdx);
-      }
-    }
-
-    // 3. Fallback
-    return AppAvatars.getAvatarIcon(
-        item.authorAvatarIndex ?? currentUser?.avatarIndex);
+    final avatarIndex = resolveItemAuthorAvatarIndex(
+      item: item,
+      currentUser: currentUser,
+      familyMembers: familyMembers,
+    );
+    return AppAvatars.getAvatarIcon(avatarIndex);
   }
 
 
@@ -927,11 +1240,15 @@ class _SingleShoppingListScreenState
                 leadingWidth: 52,
                 title: Builder(
                   builder: (context) {
-                    final current = ref.watch(activeShoppingListProvider) ?? widget.shoppingList;
-                    return SpringyButton(
-                      scaleDown: 0.95,
-                      onTap: _renameCurrentList,
-                      child: Row(
+                    final current = ref.watch(activeShoppingListProvider) ??
+                        widget.shoppingList;
+                    if (!_isEditingListName &&
+                        _listNameController.text != current.name) {
+                      _listNameController.text = current.name;
+                    }
+
+                    if (_isEditingListName) {
+                      return Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
@@ -941,20 +1258,115 @@ class _SingleShoppingListScreenState
                           ),
                           const SizedBox(width: 8),
                           Flexible(
+                            child: TextField(
+                              controller: _listNameController,
+                              focusNode: _listNameFocusNode,
+                              autofocus: true,
+                              style: AppTextStyles.headlineSmall,
+                              textAlign: TextAlign.center,
+                              textCapitalization: TextCapitalization.sentences,
+                              decoration: const InputDecoration(
+                                isDense: true,
+                                contentPadding:
+                                    EdgeInsets.symmetric(vertical: 4),
+                                filled: false,
+                                fillColor: Colors.transparent,
+                                border: UnderlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.primary,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                enabledBorder: UnderlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.primary,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                focusedBorder: UnderlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: AppColors.primary,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                              onSubmitted: (_) => _saveEditedListName(),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            icon: const Icon(
+                              Icons.check_rounded,
+                              size: 20,
+                              color: AppColors.primary,
+                            ),
+                            onPressed: _saveEditedListName,
+                          ),
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SpringyButton(
+                          scaleDown: 0.90,
+                          onTap: () => _showListIconPicker(current),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4.0),
+                            child: Icon(
+                              ListIconResolver.resolve(current.emoji),
+                              size: 20,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: GestureDetector(
+                            onTap: () {
+                              setState(() => _isEditingListName = true);
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                _listNameFocusNode.requestFocus();
+                                _listNameController.selection = TextSelection(
+                                  baseOffset: 0,
+                                  extentOffset:
+                                      _listNameController.text.length,
+                                );
+                              });
+                            },
                             child: Text(
                               current.name,
                               style: AppTextStyles.headlineSmall,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          const Icon(
+                        ),
+                        const SizedBox(width: 4),
+                        GestureDetector(
+                          onTap: () {
+                            setState(() => _isEditingListName = true);
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              _listNameFocusNode.requestFocus();
+                              _listNameController.selection = TextSelection(
+                                baseOffset: 0,
+                                extentOffset:
+                                    _listNameController.text.length,
+                              );
+                            });
+                          },
+                          child: const Icon(
                             Icons.edit_outlined,
-                            size: 16,
+                            size: 15,
                             color: AppColors.textTertiary,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -965,70 +1377,6 @@ class _SingleShoppingListScreenState
                 scrolledUnderElevation: 0,
                 floating: false,
                 snap: false,
-                actions: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 14),
-                    child: SpringyButton(
-                      scaleDown: 0.88,
-                      onTap: () => _showFilterDialog(context, items, allStores),
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isFiltered
-                                ? AppColors.primaryShadow
-                                : AppColors.divider,
-                            width: isFiltered ? 1.5 : 1.0,
-                          ),
-                          
-                        ),
-                        child: Center(
-                          child: FunnelIcon(
-                            size: 18,
-                            strokeWidth: isFiltered ? 2.0 : 1.6,
-                            color: isFiltered
-                                ? AppColors.primaryShadow
-                                : AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 14),
-                    child: SpringyButton(
-                      scaleDown: 0.88,
-                      onTap: _showGroupingDialog,
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: _currentGrouping != GroupingMode.none
-                                ? AppColors.primaryShadow
-                                : AppColors.divider,
-                            width: _currentGrouping != GroupingMode.none ? 1.5 : 1.0,
-                          ),
-                          
-                        ),
-                        child: Center(
-                          child: Icon(
-                            Icons.grid_view_rounded,
-                            size: 18,
-                            color: _currentGrouping != GroupingMode.none
-                                ? AppColors.primaryShadow
-                                : AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
                 bottom: const PreferredSize(
                   preferredSize: Size.fromHeight(1.0),
                   child: Divider(
@@ -1036,6 +1384,16 @@ class _SingleShoppingListScreenState
                     thickness: 1.0,
                     color: AppColors.divider,
                   ),
+                ),
+              ),
+
+              // Notion Filter & Group Toolbar
+              SliverToBoxAdapter(
+                child: _buildNotionFilterAndGroupBar(
+                  context,
+                  items,
+                  allStores,
+                  totalListPrice: pendingTotal + purchasedTotal,
                 ),
               ),
 
@@ -1064,26 +1422,41 @@ class _SingleShoppingListScreenState
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.screenPadding,
                       16,
-                      AppSpacing.screenPadding + AppSpacing.md + 1.0,
+                      AppSpacing.screenPadding,
                       8,
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '${context.l10n.toBuySection} (${pendingItems.length})',
-                          style: AppTextStyles.authFieldLabel.copyWith(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              context.l10n.toBuySection,
+                              style: AppTextStyles.bodyPrimary.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '(${pendingItems.length})',
+                              style: AppTextStyles.bodySecondary.copyWith(
+                                color: AppColors.textTertiary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
                         if (pendingTotal > 0)
                           Text(
-                            '\$${pendingTotal.toStringAsFixed(2)}',
-                            style: AppTextStyles.titleSmall.copyWith(
-                              color: AppColors.secondaryShadow,
-                              fontWeight: FontWeight.w700,
+                            '≈ \$${pendingTotal.toStringAsFixed(2)}',
+                            style: AppTextStyles.bodySecondary.copyWith(
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
                             ),
                           ),
                       ],
@@ -1113,26 +1486,41 @@ class _SingleShoppingListScreenState
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.screenPadding,
                         16,
-                        AppSpacing.screenPadding + AppSpacing.md + 1.0,
+                        AppSpacing.screenPadding,
                         8,
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            '${context.l10n.purchasedSection} (${purchasedItems.length})',
-                            style: AppTextStyles.authFieldLabel.copyWith(
-                              color: AppColors.textSecondary,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.5,
-                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                context.l10n.purchasedSection,
+                                style: AppTextStyles.bodyPrimary.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                '(${purchasedItems.length})',
+                                style: AppTextStyles.bodySecondary.copyWith(
+                                  color: AppColors.textTertiary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ),
                           if (purchasedTotal > 0)
                             Text(
-                              '\$${purchasedTotal.toStringAsFixed(2)}',
-                              style: AppTextStyles.titleSmall.copyWith(
-                                color: AppColors.primaryShadow,
-                                fontWeight: FontWeight.w700,
+                              '≈ \$${purchasedTotal.toStringAsFixed(2)}',
+                              style: AppTextStyles.bodySecondary.copyWith(
+                                color: AppColors.textTertiary,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 12.5,
                               ),
                             ),
                         ],
@@ -1646,7 +2034,6 @@ class _SingleShoppingListScreenState
     );
   }
 }
-enum _FilterTab { store, author, tag }
 
 enum GroupingMode { none, tag, store }
 
@@ -1665,47 +2052,45 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
   final int itemCount;
 
   @override
-  double get minExtent => 48.0;
+  double get minExtent => 38.0;
   @override
-  double get maxExtent => 48.0;
+  double get maxExtent => 38.0;
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
       color: AppColors.background,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding, vertical: 8.0),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.screenPadding,
+        vertical: 8.0,
+      ),
       alignment: Alignment.centerLeft,
       child: Row(
         children: [
           Container(
-            width: 12,
-            height: 12,
+            width: 8,
+            height: 8,
             decoration: BoxDecoration(
               color: color,
               shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 8),
           Text(
             title,
             style: AppTextStyles.bodyPrimary.copyWith(
               fontWeight: FontWeight.w700,
+              fontSize: 14,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              itemCount.toString(),
-              style: AppTextStyles.labelMedium.copyWith(
-                color: color,
-                fontWeight: FontWeight.w700,
-              ),
+          const SizedBox(width: 6),
+          Text(
+            '($itemCount)',
+            style: AppTextStyles.bodySecondary.copyWith(
+              color: AppColors.textTertiary,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],
@@ -1716,237 +2101,446 @@ class _GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(covariant _GroupHeaderDelegate oldDelegate) {
     return title != oldDelegate.title ||
-           color != oldDelegate.color ||
-           itemCount != oldDelegate.itemCount;
+        color != oldDelegate.color ||
+        itemCount != oldDelegate.itemCount;
   }
 }
 
-class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({
-    required this.allItems,
+class _NotionFilterPopover extends ConsumerStatefulWidget {
+  const _NotionFilterPopover({
+    required this.items,
     required this.allStores,
-    this.initialStores,
-    this.initialAuthors,
-    this.initialTags,
-    this.initialTab = _FilterTab.store,
+    required this.maxHeight,
+    this.selectedStores,
+    this.selectedTags,
+    this.selectedAuthors,
+    required this.onStoresChanged,
+    required this.onTagsChanged,
+    required this.onAuthorsChanged,
+    required this.onResetAll,
   });
 
-  final List<ShoppingItem> allItems;
+  final List<ShoppingItem> items;
   final List<AppStore> allStores;
-  final Set<String>? initialStores;
-  final Set<String>? initialAuthors;
-  final Set<String>? initialTags;
-  final _FilterTab initialTab;
+  final double maxHeight;
+  final Set<String>? selectedStores;
+  final Set<String>? selectedTags;
+  final Set<String>? selectedAuthors;
+  final ValueChanged<Set<String>?> onStoresChanged;
+  final ValueChanged<Set<String>?> onTagsChanged;
+  final ValueChanged<Set<String>?> onAuthorsChanged;
+  final VoidCallback onResetAll;
 
   @override
-  State<_FilterSheet> createState() => _FilterSheetState();
+  ConsumerState<_NotionFilterPopover> createState() =>
+      _NotionFilterPopoverState();
 }
 
-class _FilterSheetState extends State<_FilterSheet> {
-  late _FilterTab _currentTab;
+class _FilterStoreItem {
+  final String key;
+  final String name;
+  final String? iconName;
+  final int count;
 
-  late Set<String> _tempStores;
-  late Set<String> _tempAuthors;
-  late Set<String> _tempTags;
+  const _FilterStoreItem({
+    required this.key,
+    required this.name,
+    this.iconName,
+    required this.count,
+  });
+}
 
-  late List<String> _allAuthors;
-  late List<Map<String, dynamic>> _allTags;
+class _NotionFilterPopoverState extends ConsumerState<_NotionFilterPopover> {
+  late Set<String>? _stores;
+  late Set<String>? _tags;
+  late Set<String>? _authors;
 
   @override
   void initState() {
     super.initState();
-    _currentTab = widget.initialTab;
-    
-    _allAuthors = widget.allItems
-        .map((e) => e.addedBy)
-        .where((e) => e.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
-
-    final Map<String, Map<String, dynamic>> tagMap = {};
-    bool hasUntagged = false;
-    for (final item in widget.allItems) {
-      if (item.tagId != null && item.tagId!.isNotEmpty) {
-        tagMap[item.tagId!] = {
-          'id': item.tagId!,
-          'name': item.tagName ?? '',
-          'color': item.tagColor ?? 0xFF10B981,
-        };
-      } else {
-        hasUntagged = true;
-      }
-    }
-    _allTags = tagMap.values.toList()
-      ..sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
-    if (hasUntagged) {
-      _allTags.insert(0, {'id': '', 'name': '', 'color': 0xFF9CA3AF});
-    }
-
-    _tempStores = widget.initialStores != null
-        ? Set.from(widget.initialStores!)
-        : widget.allStores.map((s) => s.id.toLowerCase()).toSet();
-    
-    _tempAuthors = widget.initialAuthors != null
-        ? Set.from(widget.initialAuthors!)
-        : _allAuthors.toSet();
-
-    _tempTags = widget.initialTags != null
-        ? Set.from(widget.initialTags!)
-        : _allTags.map((e) => e['id'] as String).toSet();
+    _stores = widget.selectedStores != null
+        ? Set<String>.from(widget.selectedStores!)
+        : null;
+    _tags = widget.selectedTags != null
+        ? Set<String>.from(widget.selectedTags!)
+        : null;
+    _authors = widget.selectedAuthors != null
+        ? Set<String>.from(widget.selectedAuthors!)
+        : null;
   }
 
-  void _resetFilter() {
+  void _toggleStore(String key) {
+    HapticFeedback.selectionClick();
     setState(() {
-      _tempStores = widget.allStores.map((s) => s.id.toLowerCase()).toSet();
-      _tempAuthors = _allAuthors.toSet();
-      _tempTags = _allTags.map((e) => e['id'] as String).toSet();
+      final current =
+          _stores != null ? Set<String>.from(_stores!) : <String>{};
+      if (current.contains(key)) {
+        current.remove(key);
+      } else {
+        current.add(key);
+      }
+      _stores = current.isEmpty ? null : current;
     });
+    widget.onStoresChanged(_stores);
   }
 
-  void _applyFilter() {
-    final stores = _tempStores.isEmpty ? widget.allStores.map((s) => s.id.toLowerCase()).toSet() : _tempStores;
-    final authors = _tempAuthors.isEmpty ? _allAuthors.toSet() : _tempAuthors;
-    final tags = _tempTags.isEmpty ? _allTags.map((e) => e['id'] as String).toSet() : _tempTags;
+  void _clearStores() {
+    HapticFeedback.selectionClick();
+    setState(() => _stores = null);
+    widget.onStoresChanged(null);
+  }
 
-    Navigator.of(context).pop({
-      'stores': stores,
-      'authors': authors,
-      'tags': tags,
-      'activeTab': _currentTab,
+  void _toggleTag(String tagId) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      final current =
+          _tags != null ? Set<String>.from(_tags!) : <String>{};
+      if (current.contains(tagId)) {
+        current.remove(tagId);
+      } else {
+        current.add(tagId);
+      }
+      _tags = current.isEmpty ? null : current;
     });
+    widget.onTagsChanged(_tags);
+  }
+
+  void _clearTags() {
+    HapticFeedback.selectionClick();
+    setState(() => _tags = null);
+    widget.onTagsChanged(null);
+  }
+
+  void _toggleAuthor(String author) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      final current =
+          _authors != null ? Set<String>.from(_authors!) : <String>{};
+      if (current.contains(author)) {
+        current.remove(author);
+      } else {
+        current.add(author);
+      }
+      _authors = current.isEmpty ? null : current;
+    });
+    widget.onAuthorsChanged(_authors);
+  }
+
+  void _clearAuthors() {
+    HapticFeedback.selectionClick();
+    setState(() => _authors = null);
+    widget.onAuthorsChanged(null);
+  }
+
+  void _resetAll() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _stores = null;
+      _tags = null;
+      _authors = null;
+    });
+    widget.onResetAll();
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final screenHeight = MediaQuery.of(context).size.height;
+    final hasActive = (_stores != null && _stores!.isNotEmpty) ||
+        (_tags != null && _tags!.isNotEmpty) ||
+        (_authors != null && _authors!.isNotEmpty);
 
-    return Container(
-      constraints: BoxConstraints(maxHeight: screenHeight * 0.90),
-      padding: EdgeInsets.only(bottom: bottomInset),
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: SafeArea(
-        top: false,
+    // 1. Available Stores (ONLY stores that actually exist on items in this list!)
+    final storeCountMap = <String, int>{};
+    for (final item in widget.items) {
+      final key = item.storeKey.trim().toLowerCase();
+      final canonicalKey = (key == 'другой') ? 'other' : key;
+      storeCountMap[canonicalKey] = (storeCountMap[canonicalKey] ?? 0) + 1;
+    }
+
+    final availableStores = <_FilterStoreItem>[];
+    final handledStoreKeys = <String>{};
+
+    for (final store in widget.allStores) {
+      final key = store.id.trim().toLowerCase();
+      final canonicalKey = (key == 'другой') ? 'other' : key;
+      final count = storeCountMap[canonicalKey] ?? 0;
+      if (count > 0 && !handledStoreKeys.contains(canonicalKey)) {
+        availableStores.add(_FilterStoreItem(
+          key: canonicalKey,
+          name: store.name,
+          iconName: store.iconName,
+          count: count,
+        ));
+        handledStoreKeys.add(canonicalKey);
+      }
+    }
+
+    for (final item in widget.items) {
+      final rawKey = item.storeKey.trim();
+      final key = rawKey.toLowerCase();
+      final canonicalKey = (key == 'другой') ? 'other' : key;
+      if (rawKey.isNotEmpty && !handledStoreKeys.contains(canonicalKey)) {
+        final count = storeCountMap[canonicalKey] ?? 0;
+        if (count > 0) {
+          availableStores.add(_FilterStoreItem(
+            key: canonicalKey,
+            name: rawKey,
+            iconName: 'store',
+            count: count,
+          ));
+          handledStoreKeys.add(canonicalKey);
+        }
+      }
+    }
+
+    // 2. Available Tags (ONLY tags that actually exist on items in this list!)
+    final allTags = ref.watch(customTagsProvider);
+    final allTagsMap = {for (final t in allTags) t.id: t};
+
+    final tagCountMap = <String, int>{};
+    final customTagMap = <String, ItemTag>{};
+
+    for (final item in widget.items) {
+      final tagId = item.tagId?.trim();
+      if (tagId != null && tagId.isNotEmpty) {
+        tagCountMap[tagId] = (tagCountMap[tagId] ?? 0) + 1;
+        if (!allTagsMap.containsKey(tagId) && !customTagMap.containsKey(tagId)) {
+          customTagMap[tagId] = ItemTag(
+            id: tagId,
+            name: item.tagName ?? tagId,
+            colorValue: item.tagColor ?? ItemTag.presetColorValues.first,
+          );
+        }
+      }
+    }
+
+    final availableTags = <ItemTag>[];
+    for (final tagId in tagCountMap.keys) {
+      final tag = allTagsMap[tagId] ?? customTagMap[tagId];
+      if (tag != null) {
+        availableTags.add(tag);
+      }
+    }
+    availableTags.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+    final noTagCount = widget.items
+        .where((i) => i.tagId == null || i.tagId!.trim().isEmpty)
+        .length;
+
+    // 3. Available Authors (ONLY authors who have items in this list!)
+    final authorCounts = <String, int>{};
+    for (final item in widget.items) {
+      final name = item.addedBy.trim();
+      if (name.isNotEmpty) {
+        authorCounts[name] = (authorCounts[name] ?? 0) + 1;
+      }
+    }
+    final authorsList = authorCounts.keys.toList()..sort();
+
+    final hasStoresSection = availableStores.isNotEmpty;
+    final hasTagsSection = availableTags.isNotEmpty || (noTagCount > 0 && availableTags.isNotEmpty);
+    final hasAuthorsSection = authorsList.isNotEmpty;
+
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        constraints: BoxConstraints(maxHeight: widget.maxHeight),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.outlineVariant, width: 1.0),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.12),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.divider,
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
+            // Popover Header
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryAccent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.filter_list_rounded,
-                          size: 16,
-                          color: AppColors.primaryShadow,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        context.l10n.filterItemsTitle,
-                        style: AppTextStyles.titleMedium.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: AppSegmentedControl<_FilterTab>(
-                selectedValue: _currentTab,
-                onChanged: (val) => setState(() => _currentTab = val),
-                items: [
-                  AppSegmentItem(value: _FilterTab.store, label: context.l10n.filterTabStore),
-                  AppSegmentItem(value: _FilterTab.author, label: context.l10n.filterTabAuthor),
-                  AppSegmentItem(value: _FilterTab.tag, label: context.l10n.filterTabTag),
-                ],
-              ),
-            ),
-            const Divider(height: 1, color: AppColors.divider),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                children: _buildCurrentTabContent(),
-              ),
-            ),
-            const Divider(height: 1, color: AppColors.divider),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
               child: Row(
                 children: [
-                  Expanded(
-                    child: SpringyButton(
-                      onTap: _resetFilter,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppColors.segmentBackground,
-                          borderRadius: AppRadius.mediumBorder,
-                          border: Border.all(color: AppColors.divider),
+                  const Icon(
+                    Icons.tune_rounded,
+                    size: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    context.l10n.filter,
+                    style: AppTextStyles.labelMedium.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (hasActive)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _resetAll,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 2,
                         ),
                         child: Text(
-                          context.l10n.resetFilter,
-                          style: AppTextStyles.bodyPrimary.copyWith(
-                            color: AppColors.textSecondary,
+                          context.l10n.filterResetAll,
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: AppColors.error,
                             fontWeight: FontWeight.w600,
+                            fontSize: 11,
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SpringyButton(
-                      onTap: _applyFilter,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryAccent,
-                          borderRadius: AppRadius.mediumBorder,
-                          
-                        ),
-                        child: Text(
-                          context.l10n.applyFilter,
-                          style: AppTextStyles.bodyPrimary.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 ],
+              ),
+            ),
+
+            const Divider(
+              height: 1,
+              thickness: 1,
+              color: AppColors.outlineVariant,
+            ),
+
+            // Scrollable Sections
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // SECTION 1: STORES
+                    if (hasStoresSection) ...[
+                      _buildSectionHeader(
+                        title: context.l10n.filterSectionStores,
+                        activeCount: _stores?.length ?? 0,
+                        onClear: _stores != null ? _clearStores : null,
+                      ),
+                      for (final store in availableStores)
+                        _buildItemRow(
+                          title: store.name,
+                          count: store.count,
+                          isChecked: _stores != null && _stores!.contains(store.key),
+                          leading: Icon(
+                            StoreIcons.getIcon(store.iconName),
+                            size: 14,
+                            color: (_stores != null && _stores!.contains(store.key))
+                                ? AppColors.primary
+                                : AppColors.textSecondary,
+                          ),
+                          onTap: () => _toggleStore(store.key),
+                        ),
+                    ],
+
+                    // SECTION 2: TAGS
+                    if (hasTagsSection) ...[
+                      if (hasStoresSection)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 4),
+                          child: Divider(
+                            height: 1,
+                            thickness: 1,
+                            indent: 10,
+                            endIndent: 10,
+                            color: AppColors.outlineVariant,
+                          ),
+                        ),
+                      _buildSectionHeader(
+                        title: context.l10n.filterSectionTags,
+                        activeCount: _tags?.length ?? 0,
+                        onClear: _tags != null ? _clearTags : null,
+                      ),
+                      for (final tag in availableTags) ...[
+                        () {
+                          final isChecked =
+                              _tags != null && _tags!.contains(tag.id);
+                          final count = tagCountMap[tag.id] ?? 0;
+                          return _buildItemRow(
+                            title: tag.name,
+                            count: count,
+                            isChecked: isChecked,
+                            leading: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: tag.color,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            onTap: () => _toggleTag(tag.id),
+                          );
+                        }(),
+                      ],
+                      if (noTagCount > 0)
+                        _buildItemRow(
+                          title: context.l10n.filterNoTag,
+                          count: noTagCount,
+                          isChecked: _tags != null && _tags!.contains(''),
+                          leading: const Icon(
+                            Icons.label_off_outlined,
+                            size: 14,
+                            color: AppColors.textTertiary,
+                          ),
+                          onTap: () => _toggleTag(''),
+                        ),
+                    ],
+
+                    // SECTION 3: AUTHORS
+                    if (hasAuthorsSection) ...[
+                      if (hasStoresSection || hasTagsSection)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 4),
+                          child: Divider(
+                            height: 1,
+                            thickness: 1,
+                            indent: 10,
+                            endIndent: 10,
+                            color: AppColors.outlineVariant,
+                          ),
+                        ),
+                      _buildSectionHeader(
+                        title: context.l10n.filterSectionAuthors,
+                        activeCount: _authors?.length ?? 0,
+                        onClear: _authors != null ? _clearAuthors : null,
+                      ),
+                      for (final author in authorsList) ...[
+                        () {
+                          final isChecked =
+                              _authors != null && _authors!.contains(author);
+                          final count = authorCounts[author] ?? 0;
+                          return _buildItemRow(
+                            title: author,
+                            count: count,
+                            isChecked: isChecked,
+                            leading: const Icon(
+                              Icons.person_outline_rounded,
+                              size: 14,
+                              color: AppColors.textSecondary,
+                            ),
+                            onTap: () => _toggleAuthor(author),
+                          );
+                        }(),
+                      ],
+                    ],
+
+                    if (!hasStoresSection && !hasTagsSection && !hasAuthorsSection)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        child: Text(
+                          context.l10n.filterEmptyOptions,
+                          style: AppTextStyles.bodySecondary.copyWith(fontSize: 12),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -1955,459 +2549,123 @@ class _FilterSheetState extends State<_FilterSheet> {
     );
   }
 
-  List<Widget> _buildCurrentTabContent() {
-    switch (_currentTab) {
-      case _FilterTab.store:
-        return _buildStoresList();
-      case _FilterTab.author:
-        return _buildAuthorsList();
-      case _FilterTab.tag:
-        return _buildTagsList();
-    }
+  Widget _buildSectionHeader({
+    required String title,
+    required int activeCount,
+    VoidCallback? onClear,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 10, 4),
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: AppColors.textTertiary,
+            ),
+          ),
+          if (activeCount > 0) ...[
+            const SizedBox(width: 4),
+            Text(
+              '($activeCount)',
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+          const Spacer(),
+          if (onClear != null)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onClear,
+              child: Text(
+                context.l10n.filterResetSection,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textTertiary,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
-  List<Widget> _buildStoresList() {
-    final isAllSelected = _tempStores.length == widget.allStores.length;
-    return [
-      InkWell(
-        borderRadius: AppRadius.mediumBorder,
-        onTap: () {
-          setState(() {
-            if (isAllSelected) {
-              _tempStores.clear();
-            } else {
-              _tempStores = widget.allStores.map((s) => s.id.toLowerCase()).toSet();
-            }
-          });
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: isAllSelected
-                ? AppColors.primaryAccent.withValues(alpha: 0.08)
-                : AppColors.background,
-            borderRadius: AppRadius.mediumBorder,
-            border: Border.all(
-              color: isAllSelected ? AppColors.primaryAccent : AppColors.divider,
-              width: isAllSelected ? 1.5 : 1.0,
+  Widget _buildItemRow({
+    required String title,
+    required int count,
+    required bool isChecked,
+    required Widget leading,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      splashColor: Colors.transparent,
+      highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        child: Row(
+          children: [
+            _buildNotionCheckbox(isChecked),
+            const SizedBox(width: 8),
+            leading,
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                title,
+                style: AppTextStyles.bodyPrimary.copyWith(
+                  fontWeight: isChecked ? FontWeight.w600 : FontWeight.w400,
+                  color: isChecked
+                      ? AppColors.textPrimary
+                      : AppColors.textSecondary,
+                  fontSize: 13,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isAllSelected
-                      ? AppColors.primaryAccent.withValues(alpha: 0.15)
-                      : AppColors.segmentBackground,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: isAllSelected ? AppColors.primaryAccent : AppColors.divider,
-                  ),
-                ),
-                child: Icon(
-                  Icons.storefront_rounded,
-                  size: 18,
-                  color: isAllSelected ? AppColors.primaryShadow : AppColors.textSecondary,
-                ),
+            const SizedBox(width: 4),
+            Text(
+              '($count)',
+              style: AppTextStyles.bodySecondary.copyWith(
+                fontSize: 11,
+                color: AppColors.textTertiary,
+                fontWeight: FontWeight.w500,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  context.l10n.allStores, // or context.l10n.allStores
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: isAllSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isAllSelected ? AppColors.textPrimary : AppColors.textSecondary,
-                  ),
-                ),
-              ),
-              if (isAllSelected)
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.primaryShadow,
-                  size: 22,
-                ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-      const SizedBox(height: 12),
-      ...widget.allStores.map((store) {
-        final storeKey = store.id.toLowerCase();
-        final isChecked = _tempStores.contains(storeKey);
-        final count = widget.allItems.where((i) {
-          final k = i.storeKey.trim().toLowerCase();
-          return k == storeKey || ((k == 'other' || k == 'другой') && storeKey == 'other');
-        }).length;
-        if (count == 0) return const SizedBox.shrink();
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: InkWell(
-            borderRadius: AppRadius.mediumBorder,
-            onTap: () {
-              setState(() {
-                if (isChecked) {
-                  _tempStores.remove(storeKey);
-                } else {
-                  _tempStores.add(storeKey);
-                }
-              });
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: isChecked ? AppColors.primaryAccent.withValues(alpha: 0.05) : AppColors.background,
-                borderRadius: AppRadius.mediumBorder,
-                border: Border.all(
-                  color: isChecked ? AppColors.primaryAccent.withValues(alpha: 0.3) : Colors.transparent,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.segmentBackground,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      store.iconData,
-                      size: 16,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          store.name,
-                          style: AppTextStyles.titleMedium.copyWith(
-                            fontWeight: isChecked ? FontWeight.w600 : FontWeight.w500,
-                          ),
-                        ),
-                        Text(
-                          context.l10n.storeItemsCount(count), // or context.l10n.storeItemsCount(count)
-                          style: AppTextStyles.bodySecondary.copyWith(
-                            color: AppColors.textTertiary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (isChecked)
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      color: AppColors.primaryShadow,
-                      size: 22,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      }),
-    ];
+    );
   }
 
-  List<Widget> _buildAuthorsList() {
-    final isAllSelected = _tempAuthors.length == _allAuthors.length;
-    return [
-      InkWell(
-        borderRadius: AppRadius.mediumBorder,
-        onTap: () {
-          setState(() {
-            if (isAllSelected) {
-              _tempAuthors.clear();
-            } else {
-              _tempAuthors = _allAuthors.toSet();
-            }
-          });
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: isAllSelected
-                ? AppColors.primaryAccent.withValues(alpha: 0.08)
-                : AppColors.background,
-            borderRadius: AppRadius.mediumBorder,
-            border: Border.all(
-              color: isAllSelected ? AppColors.primaryAccent : AppColors.divider,
-              width: isAllSelected ? 1.5 : 1.0,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isAllSelected
-                      ? AppColors.primaryAccent.withValues(alpha: 0.15)
-                      : AppColors.segmentBackground,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: isAllSelected ? AppColors.primaryAccent : AppColors.divider,
-                  ),
-                ),
-                child: Icon(
-                  Icons.group_rounded,
-                  size: 18,
-                  color: isAllSelected ? AppColors.primaryShadow : AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  context.l10n.allAuthors,
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: isAllSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isAllSelected ? AppColors.textPrimary : AppColors.textSecondary,
-                  ),
-                ),
-              ),
-              if (isAllSelected)
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.primaryShadow,
-                  size: 22,
-                ),
-            ],
-          ),
+  Widget _buildNotionCheckbox(bool isChecked) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      width: 16,
+      height: 16,
+      decoration: BoxDecoration(
+        color: isChecked ? AppColors.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(3.5),
+        border: Border.all(
+          color: isChecked ? AppColors.primary : AppColors.outlineVariant,
+          width: 1.2,
         ),
       ),
-      const SizedBox(height: 12),
-      ..._allAuthors.map((author) {
-        final isChecked = _tempAuthors.contains(author);
-        final count = widget.allItems.where((i) => i.addedBy == author).length;
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: InkWell(
-            borderRadius: AppRadius.mediumBorder,
-            onTap: () {
-              setState(() {
-                if (isChecked) {
-                  _tempAuthors.remove(author);
-                } else {
-                  _tempAuthors.add(author);
-                }
-              });
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: isChecked ? AppColors.primaryAccent.withValues(alpha: 0.05) : AppColors.background,
-                borderRadius: AppRadius.mediumBorder,
-                border: Border.all(
-                  color: isChecked ? AppColors.primaryAccent.withValues(alpha: 0.3) : Colors.transparent,
-                ),
+      child: isChecked
+          ? const Center(
+              child: Icon(
+                Icons.check_rounded,
+                size: 12,
+                color: Colors.white,
               ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.segmentBackground,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.person_rounded,
-                      size: 16,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          author,
-                          style: AppTextStyles.titleMedium.copyWith(
-                            fontWeight: isChecked ? FontWeight.w600 : FontWeight.w500,
-                          ),
-                        ),
-                        Text(
-                          context.l10n.storeItemsCount(count),
-                          style: AppTextStyles.bodySecondary.copyWith(
-                            color: AppColors.textTertiary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (isChecked)
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      color: AppColors.primaryShadow,
-                      size: 22,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      }),
-    ];
-  }
-
-  List<Widget> _buildTagsList() {
-    final isAllSelected = _tempTags.length == _allTags.length;
-    return [
-      InkWell(
-        borderRadius: AppRadius.mediumBorder,
-        onTap: () {
-          setState(() {
-            if (isAllSelected) {
-              _tempTags.clear();
-            } else {
-              _tempTags = _allTags.map((e) => e['id'] as String).toSet();
-            }
-          });
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: isAllSelected
-                ? AppColors.primaryAccent.withValues(alpha: 0.08)
-                : AppColors.background,
-            borderRadius: AppRadius.mediumBorder,
-            border: Border.all(
-              color: isAllSelected ? AppColors.primaryAccent : AppColors.divider,
-              width: isAllSelected ? 1.5 : 1.0,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isAllSelected
-                      ? AppColors.primaryAccent.withValues(alpha: 0.15)
-                      : AppColors.segmentBackground,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: isAllSelected ? AppColors.primaryAccent : AppColors.divider,
-                  ),
-                ),
-                child: Icon(
-                  Icons.local_offer_rounded,
-                  size: 18,
-                  color: isAllSelected ? AppColors.primaryShadow : AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  context.l10n.allTags,
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: isAllSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isAllSelected ? AppColors.textPrimary : AppColors.textSecondary,
-                  ),
-                ),
-              ),
-              if (isAllSelected)
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.primaryShadow,
-                  size: 22,
-                ),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 12),
-      ..._allTags.map((tag) {
-        final tagId = tag['id'] as String;
-        final isChecked = _tempTags.contains(tagId);
-        final count = widget.allItems.where((i) => (i.tagId ?? '') == tagId).length;
-        if (count == 0) return const SizedBox.shrink();
-
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: InkWell(
-            borderRadius: AppRadius.mediumBorder,
-            onTap: () {
-              setState(() {
-                if (isChecked) {
-                  _tempTags.remove(tagId);
-                } else {
-                  _tempTags.add(tagId);
-                }
-              });
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: isChecked ? AppColors.primaryAccent.withValues(alpha: 0.05) : AppColors.background,
-                borderRadius: AppRadius.mediumBorder,
-                border: Border.all(
-                  color: isChecked ? AppColors.primaryAccent.withValues(alpha: 0.3) : Colors.transparent,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Color(tag['color'] as int).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      Icons.local_offer_outlined,
-                      size: 16,
-                      color: Color(tag['color'] as int),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tag['id'] == '' ? context.l10n.untagged : tag['name'] as String,
-                          style: AppTextStyles.titleMedium.copyWith(
-                            fontWeight: isChecked ? FontWeight.w600 : FontWeight.w500,
-                          ),
-                        ),
-                        Text(
-                          context.l10n.storeItemsCount(count),
-                          style: AppTextStyles.bodySecondary.copyWith(
-                            color: AppColors.textTertiary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (isChecked)
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      color: AppColors.primaryShadow,
-                      size: 22,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-      }),
-    ];
+            )
+          : null,
+    );
   }
 }

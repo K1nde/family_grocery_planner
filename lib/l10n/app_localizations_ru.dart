@@ -1129,4 +1129,326 @@ class AppLocalizationsRu extends AppLocalizations {
   String itemAddedContinuously(String name) {
     return '«$name» добавлен';
   }
+
+  @override
+  String get changeListIconAction => 'Изменить иконку';
+
+  @override
+  String listProgressBought(int purchased, int total) {
+    return '$purchased из $total куплено';
+  }
+
+  @override
+  String get listIconTitle => 'Иконка списка';
+
+  @override
+  String get newListPlaceholder => 'Новый список...';
+
+  @override
+  String get editListTitle => 'Редактировать список';
+
+  @override
+  String get editListAction => 'Редактировать';
+
+  @override
+  String get filterSectionStores => 'МАГАЗИНЫ';
+
+  @override
+  String get filterSectionTags => 'ТЕГИ';
+
+  @override
+  String get filterSectionAuthors => 'АВТОРЫ';
+
+  @override
+  String get filterResetAll => 'Сбросить все';
+
+  @override
+  String get filterResetSection => 'Сбросить';
+
+  @override
+  String get filterNoTag => 'Без категории';
+
+  @override
+  String filterCountLabel(int count) {
+    return 'Фильтры: $count';
+  }
+
+  @override
+  String get filterEmptyOptions => 'Нет доступных фильтров';
+
+  @override
+  String get allListsScope => 'Все списки';
+
+  @override
+  String get statsPeriodMonth => 'Этот месяц';
+
+  @override
+  String get statsPeriodPrevMonth => 'Прошлый месяц';
+
+  @override
+  String get statsPeriodWeek => 'Последние 7 дней';
+
+  @override
+  String get statsPeriodAllTime => 'За всё время';
+
+  @override
+  String get statsTotalSpentLabel => 'ПОТРАЧЕНО';
+
+  @override
+  String get statsPlannedLabel => 'В ПЛАНАХ';
+
+  @override
+  String get statsAvgItemPrice => 'СРЕДНИЙ ТОВАР';
+
+  @override
+  String get statsStoreBreakdown => 'Магазины';
+
+  @override
+  String get statsTagBreakdown => 'Категории и теги';
+
+  @override
+  String get statsNoDataForPeriod => 'Нет покупок за этот период';
+
+  @override
+  String get statsNoDataPrompt =>
+      'Завершенные покупки появятся здесь с разбивкой по ценам.';
+
+  @override
+  String statsBoughtItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count куплено',
+      many: '$count товаров куплено',
+      few: '$count товара куплено',
+      one: '$count товар куплен',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsPlannedItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count в плане',
+      many: '$count товаров в плане',
+      few: '$count товара в плане',
+      one: '$count товар в плане',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsBudgetTitle => 'Семейный бюджет';
+
+  @override
+  String get statsBudgetSetAction => 'Задать';
+
+  @override
+  String get statsBudgetEditAction => 'Изменить';
+
+  @override
+  String statsBudgetSpentOf(String spent, String budget) {
+    return 'Потрачено $spent из $budget';
+  }
+
+  @override
+  String statsBudgetSpentExceeded(String spent, String budget) {
+    return 'Потрачено $spent при лимите $budget';
+  }
+
+  @override
+  String statsBudgetRemaining(String remaining) {
+    return 'Осталось $remaining';
+  }
+
+  @override
+  String statsBudgetOver(String amount) {
+    return 'Превышение на $amount';
+  }
+
+  @override
+  String get statsBudgetDialogTitle => 'Бюджет на месяц';
+
+  @override
+  String get statsBudgetDialogHint => 'Лимит на месяц, например 500';
+
+  @override
+  String get statsBudgetDialogSave => 'Сохранить';
+
+  @override
+  String get statsBudgetDialogRemove => 'Сбросить бюджет';
+
+  @override
+  String statsBudgetPacingOnTrack(String projected) {
+    return 'Темп в норме: прогноз $projected к концу месяца';
+  }
+
+  @override
+  String statsBudgetPacingWarning(String projected) {
+    return 'Превышение темпа: прогноз $projected к концу месяца';
+  }
+
+  @override
+  String get statsBudgetNoBudgetPrompt =>
+      'Установите лимит расходов для контроля темпа трат семьи';
+
+  @override
+  String get statsInsightsTitle => 'Инсайты и наблюдения';
+
+  @override
+  String statsTopItemsInsight(String items) {
+    return 'Самые крупные покупки: $items';
+  }
+
+  @override
+  String statsPlannedVsSpentInsight(int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count позиций',
+      many: '$count позиций',
+      few: '$count позиции',
+      one: '$count позиция',
+    );
+    return 'В планах еще $_temp0 на сумму $amount';
+  }
+
+  @override
+  String statsAverageReceiptInsight(String amount) {
+    return 'Средняя стоимость купленной позиции: $amount';
+  }
+
+  @override
+  String get statsSavingsInsight =>
+      'Покупки по списку помогают сохранять фокус и избегать спонтанных трат';
+
+  @override
+  String get statsFamilyContributionTitle => 'Вклад участников семьи';
+
+  @override
+  String statsFamilyContributionItems(int count) {
+    return '$count поз.';
+  }
+
+  @override
+  String get statsProBadge => 'Pro';
+
+  @override
+  String get statsProTeaserTitle => 'Family Grocery Intelligence';
+
+  @override
+  String get statsProTeaserSubtitle =>
+      'Продвинутый финансовый контроль и оптимизация покупок';
+
+  @override
+  String get statsProTeaserAction => 'Возможности Pro';
+
+  @override
+  String get statsProFeatureExport => 'Экспорт отчетов в Excel, PDF и Notion';
+
+  @override
+  String get statsProFeatureAi => 'ИИ-прогноз регулярных покупок и экономии';
+
+  @override
+  String get statsProFeaturePriceCompare =>
+      'Сравнение цен на корзину между магазинами';
+
+  @override
+  String get statsProModalTitle => 'Возможности подписки Pro';
+
+  @override
+  String get statsProModalClose => 'Закрыть';
+
+  @override
+  String get statsProModalComingSoon =>
+      'Раздел находится в активной разработке. Скоро станет доступен!';
+
+  @override
+  String get settingsSectionAccount => 'МОЙ АККАУНТ';
+
+  @override
+  String get settingsSectionFamily => 'СЕМЕЙНОЕ ПРОСТРАНСТВО';
+
+  @override
+  String get settingsSectionCatalogs => 'СПРАВОЧНИКИ И ДАННЫЕ';
+
+  @override
+  String get settingsSectionPreferences => 'НАСТРОЙКИ ПРИЛОЖЕНИЯ';
+
+  @override
+  String get settingsSectionSupport => 'ПОМОЩЬ И АККАУНТ';
+
+  @override
+  String get changePhotoAction => 'Сменить фото';
+
+  @override
+  String get familyRenameAction => 'Переименовать';
+
+  @override
+  String get renameFamilyDialogTitle => 'Переименовать семью';
+
+  @override
+  String get renameFamilyDialogHint => 'Название семьи';
+
+  @override
+  String get renameFamilyDialogSave => 'Сохранить';
+
+  @override
+  String get familyRenamedSuccess => 'Название семьи обновлено';
+
+  @override
+  String familyInviteCodeChip(String code) {
+    return 'Код: $code';
+  }
+
+  @override
+  String get familyInviteCodeCopied => 'Код семьи скопирован';
+
+  @override
+  String customStoresCountBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count магазинов',
+      many: '$count магазинов',
+      few: '$count магазина',
+      one: '$count магазин',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customTagsCountBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count тегов',
+      many: '$count тегов',
+      few: '$count тега',
+      one: '$count тег',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get planBadgePro => 'PRO';
+
+  @override
+  String get planBadgeFree => 'Базовый';
+
+  @override
+  String appVersionLabel(String version) {
+    return 'Версия $version';
+  }
+
+  @override
+  String get settingsItemTagsSubtitle => 'Категории и цветовые метки';
+
+  @override
+  String get settingsItemLanguageSubtitle => 'Язык интерфейса';
+
+  @override
+  String get settingsItemProSubtitle => 'Экспорт отчетов и умные инсайты';
 }

@@ -150,6 +150,17 @@ class SettingsController extends ChangeNotifier {
     await Clipboard.setData(ClipboardData(text: code));
   }
 
+  Future<void> updateFamilyName({
+    required WidgetRef ref,
+    required String familyId,
+    required String newName,
+  }) async {
+    if (newName.trim().isEmpty) return;
+    try {
+      await ref.read(familyRepositoryProvider).updateFamilyName(familyId, newName);
+    } catch (_) {}
+  }
+
   Future<void> signOut(BuildContext context, WidgetRef ref) async {
     final confirmed = await showAppConfirmDialog(
       context,

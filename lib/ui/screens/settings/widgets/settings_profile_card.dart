@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../controllers/settings_controller.dart';
 import 'avatar_picker_sheet.dart';
 
-/// Верхняя карточка профиля пользователя с аватаром, именем и бейджами.
+/// Верхняя карточка профиля пользователя в стиле Notion.
 class SettingsProfileCard extends StatelessWidget {
   const SettingsProfileCard({
     super.key,
@@ -26,165 +25,209 @@ class SettingsProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        children: [
-          GestureDetector(
-            onTap: () => showAvatarPickerSheet(
-              context,
-              controller,
-              userId: userId,
-            ),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // Круглый аватар
-                Container(
-                  width: 104,
-                  height: 104,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.primaryAccent.withValues(alpha: 0.18),
-                    border: Border.all(
-                      color: AppColors.divider,
-                      width: 2,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: AppColors.divider,
-                        offset: Offset(0, 3),
-                        blurRadius: 0,
-                      ),
-                    ],
-                  ),
-                  child: ClipOval(
-                    child: controller.customAvatarFile != null
-                        ? Image.file(
-                            controller.customAvatarFile!,
-                            fit: BoxFit.cover,
-                            width: 104,
-                            height: 104,
-                          )
-                        : Icon(
-                            SettingsController.presetAvatars[
-                                controller.selectedPresetAvatar],
-                            size: 58,
-                            color: AppColors.primaryShadow,
-                          ),
-                  ),
-                ),
-
-                // Зеленая круглая иконка настроек
-                Positioned(
-                  right: -2,
-                  bottom: 2,
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.primaryAccent,
-                      border: Border.all(
-                        color: Colors.white,
-                        width: 2,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: AppColors.primaryShadow,
-                          offset: Offset(0, 2),
-                          blurRadius: 0,
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.settings,
-                      color: Colors.white,
-                      size: 16,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-
-          // Имя пользователя
-          Text(
-            displayName,
-            style: AppTextStyles.headlineMedium,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 2),
-
-          // Email
-          Text(
-            email,
-            style: AppTextStyles.bodySecondary.copyWith(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Заголовок секции в стиле Notion
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 8),
+          child: Text(
+            context.l10n.settingsSectionAccount,
+            style: AppTextStyles.labelSmall.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
               color: AppColors.textSecondary,
+              letterSpacing: 0.5,
             ),
-            textAlign: TextAlign.center,
           ),
-          const SizedBox(height: AppSpacing.sm),
+        ),
 
-          // Бейджи: «Создатель семьи» (или «Участник») и «Premium»
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+        // Карточка профиля Notion
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: AppColors.outlineVariant,
+              width: 1.0,
+            ),
+          ),
+          padding: const EdgeInsets.all(14),
+          child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 6,
+              // Аватар в стиле Notion (squircle с рамкой 1px)
+              InkWell(
+                splashColor: Colors.transparent,
+                highlightColor: Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => showAvatarPickerSheet(
+                  context,
+                  controller,
+                  userId: userId,
                 ),
-                decoration: BoxDecoration(
-                  color: AppColors.secondaryContainer.withValues(alpha: 0.8),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  isCreator
-                      ? context.l10n.familyCreator
-                      : context.l10n.familyMember,
-                  style: AppTextStyles.labelSmall.copyWith(
-                    color: AppColors.secondary,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.outlineVariant,
+                          width: 1.0,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(11),
+                        child: controller.customAvatarFile != null
+                            ? Image.file(
+                                controller.customAvatarFile!,
+                                fit: BoxFit.cover,
+                                width: 58,
+                                height: 58,
+                              )
+                            : Icon(
+                                SettingsController.presetAvatars[
+                                    controller.selectedPresetAvatar],
+                                size: 34,
+                                color: AppColors.primary,
+                              ),
+                      ),
+                    ),
+
+                    // Микро-иконка смены аватара
+                    Positioned(
+                      right: -3,
+                      bottom: -3,
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: AppColors.outlineVariant,
+                            width: 1.0,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt_outlined,
+                          size: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryAccent.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppColors.primaryShadow.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+
+              const SizedBox(width: 14),
+
+              // Данные пользователя
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.star_rounded,
-                      size: 14,
-                      color: AppColors.primaryShadow,
-                    ),
-                    const SizedBox(width: 4),
                     Text(
-                      'Premium',
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: AppColors.primaryShadow,
+                      displayName,
+                      style: AppTextStyles.titleMedium.copyWith(
                         fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        color: AppColors.textPrimary,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (email.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        email,
+                        style: AppTextStyles.bodySecondary.copyWith(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+
+                    // Notion Badges (Роль + Тариф)
+                    Row(
+                      children: [
+                        // Роль в семье
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: AppColors.outlineVariant,
+                              width: 1.0,
+                            ),
+                          ),
+                          child: Text(
+                            isCreator
+                                ? context.l10n.familyCreator
+                                : context.l10n.familyMember,
+                            style: AppTextStyles.labelSmall.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: 6),
+
+                        // Тариф Pro
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: AppColors.primary.withValues(alpha: 0.25),
+                              width: 1.0,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 12,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                context.l10n.planBadgePro,
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

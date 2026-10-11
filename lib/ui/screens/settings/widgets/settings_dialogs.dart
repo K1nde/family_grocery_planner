@@ -2,178 +2,313 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_radius.dart';
-import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../statistics/widgets/notion_pro_teaser_card.dart';
 
-/// Диалог приглашения в семью (код приглашения + кнопка копирования).
+/// Диалог приглашения в семью в стиле Notion (плавающий popover с границей 1px).
 void showInviteDialog(
   BuildContext context, {
   required String? inviteCode,
   required String familyName,
   required VoidCallback onCopy,
 }) {
-  showDialog<void>(
+  showGeneralDialog<void>(
     context: context,
-    builder: (ctx) {
-      return AlertDialog(
-        backgroundColor: AppColors.background,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadius.largeBorder,
-        ),
-        title: Row(
-          children: [
-            const Icon(Icons.group_add_outlined,
-                color: AppColors.primaryShadow),
-            const SizedBox(width: 8),
-            Text(
-              context.l10n.inviteFamilyDialogTitle,
-              style: AppTextStyles.titleMedium
-                  .copyWith(fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              context.l10n.inviteFamilyDialogMessage(familyName),
-              style: AppTextStyles.bodySecondary,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.primaryAccent.withValues(alpha: 0.12),
-                borderRadius: AppRadius.mediumBorder,
-                border: Border.all(color: AppColors.primaryShadow, width: 1.2),
+    barrierDismissible: true,
+    barrierLabel: 'InviteDialog',
+    barrierColor: Colors.black.withValues(alpha: 0.35),
+    transitionDuration: const Duration(milliseconds: 180),
+    pageBuilder: (dialogCtx, anim1, anim2) {
+      return Center(
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            width: MediaQuery.of(dialogCtx).size.width * 0.88,
+            constraints: const BoxConstraints(maxWidth: 380),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: AppColors.outlineVariant,
+                width: 1.0,
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    inviteCode ?? 'FAMILY',
-                    style: AppTextStyles.headlineMedium.copyWith(
-                      letterSpacing: 3.0,
-                      color: AppColors.primaryShadow,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(
+                          color: AppColors.outlineVariant,
+                          width: 1.0,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.group_add_outlined,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        context.l10n.inviteFamilyDialogTitle,
+                        style: AppTextStyles.titleMedium.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15.5,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      splashColor: Colors.transparent,
+                      highlightColor: Colors.transparent,
+                      onTap: () => Navigator.of(dialogCtx).pop(),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                Text(
+                  context.l10n.inviteFamilyDialogMessage(familyName),
+                  style: AppTextStyles.bodySecondary.copyWith(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Notion Code Box
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppColors.outlineVariant,
+                      width: 1.0,
                     ),
                   ),
-                ],
-              ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        inviteCode ?? 'FAMILY',
+                        style: AppTextStyles.headlineMedium.copyWith(
+                          letterSpacing: 4.0,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.textSecondary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: () => Navigator.of(dialogCtx).pop(),
+                      child: Text(context.l10n.closeButton),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                      ),
+                      onPressed: () {
+                        onCopy();
+                        Navigator.of(dialogCtx).pop();
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 14),
+                      label: Text(
+                        context.l10n.copyCodeButton,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(
-              context.l10n.closeButton,
-              style: AppTextStyles.bodyPrimary
-                  .copyWith(color: AppColors.textSecondary),
-            ),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryAccent,
-              foregroundColor: Colors.white,
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadius.mediumBorder,
-              ),
-            ),
-            onPressed: () {
-              onCopy();
-              Navigator.of(ctx).pop();
-            },
-            icon: const Icon(Icons.copy, size: 16),
-            label: Text(context.l10n.copyCodeButton),
-          ),
-        ],
+      );
+    },
+    transitionBuilder: (ctx, anim1, anim2, child) {
+      return ScaleTransition(
+        scale: CurvedAnimation(
+          parent: anim1,
+          curve: Curves.easeOutCubic,
+        ),
+        child: FadeTransition(
+          opacity: anim1,
+          child: child,
+        ),
       );
     },
   );
 }
 
-/// Диалог управления премиум-подпиской.
+/// Диалог управления премиум-подпиской (открывает полноценный Notion Pro Modal).
 void showPremiumInfoDialog(BuildContext context) {
-  showDialog<void>(
-    context: context,
-    builder: (ctx) {
-      return AlertDialog(
-        backgroundColor: AppColors.background,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadius.largeBorder,
-        ),
-        title: Row(
-          children: [
-            const Icon(Icons.workspace_premium_outlined,
-                color: AppColors.primaryShadow),
-            const SizedBox(width: 8),
-            Text(
-              context.l10n.subscriptionManagement,
-              style: AppTextStyles.titleMedium
-                  .copyWith(fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-        content: Text(
-          context.l10n.premiumFeatureComingSoon,
-          style: AppTextStyles.bodyPrimary,
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryAccent,
-              foregroundColor: Colors.white,
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadius.mediumBorder,
-              ),
-            ),
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(context.l10n.closeButton),
-          ),
-        ],
-      );
-    },
-  );
+  showNotionProModal(context);
 }
 
-/// Информационный диалог (Справка/FAQ, Политика конфиденциальности).
+/// Информационный диалог (Справка/FAQ, Политика конфиденциальности) в стиле Notion.
 void showSettingsInfoDialog(
   BuildContext context, {
   required String title,
   required String message,
 }) {
-  showDialog<void>(
+  showGeneralDialog<void>(
     context: context,
-    builder: (ctx) {
-      return AlertDialog(
-        backgroundColor: AppColors.background,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadius.largeBorder,
-        ),
-        title: Text(
-          title,
-          style:
-              AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w700),
-        ),
-        content: Text(
-          message,
-          style: AppTextStyles.bodyPrimary,
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryAccent,
-              foregroundColor: Colors.white,
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppRadius.mediumBorder,
+    barrierDismissible: true,
+    barrierLabel: 'SettingsInfoDialog',
+    barrierColor: Colors.black.withValues(alpha: 0.35),
+    transitionDuration: const Duration(milliseconds: 180),
+    pageBuilder: (dialogCtx, anim1, anim2) {
+      return Center(
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            width: MediaQuery.of(dialogCtx).size.width * 0.88,
+            constraints: const BoxConstraints(maxWidth: 380),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: AppColors.outlineVariant,
+                width: 1.0,
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(context.l10n.closeButton),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: AppTextStyles.titleMedium.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      splashColor: Colors.transparent,
+                      highlightColor: Colors.transparent,
+                      onTap: () => Navigator.of(dialogCtx).pop(),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  message,
+                  style: AppTextStyles.bodyPrimary.copyWith(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(dialogCtx).pop(),
+                    child: Text(
+                      context.l10n.closeButton,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
+      );
+    },
+    transitionBuilder: (ctx, anim1, anim2, child) {
+      return ScaleTransition(
+        scale: CurvedAnimation(
+          parent: anim1,
+          curve: Curves.easeOutCubic,
+        ),
+        child: FadeTransition(
+          opacity: anim1,
+          child: child,
+        ),
       );
     },
   );

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/localization/locale_provider.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
 
 class _LanguageOption {
@@ -16,7 +15,6 @@ class _LanguageOption {
     required this.icon,
   });
 
-  /// null означает системный язык
   final String? code;
   final String title;
   final String description;
@@ -24,13 +22,15 @@ class _LanguageOption {
   final IconData? icon;
 }
 
-/// Модальная шторка выбора языка интерфейса в стиле StoreSelector.
+/// Плавающее модальное окно выбора языка приложения в стиле Notion.
 void showLanguagePickerSheet(BuildContext context, WidgetRef ref) {
-  showModalBottomSheet<void>(
+  showGeneralDialog<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (sheetCtx) {
+    barrierDismissible: true,
+    barrierLabel: 'LanguagePickerDialog',
+    barrierColor: Colors.black.withValues(alpha: 0.35),
+    transitionDuration: const Duration(milliseconds: 180),
+    pageBuilder: (dialogCtx, anim1, anim2) {
       return Consumer(
         builder: (context, ref, _) {
           final currentLocale = ref.watch(localeProvider);
@@ -60,43 +60,53 @@ void showLanguagePickerSheet(BuildContext context, WidgetRef ref) {
             ),
           ];
 
-          return Container(
-            decoration: const BoxDecoration(
-              color: AppColors.background,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 10),
-                  Container(
-              width: 48,
-              height: 5,
-              decoration: BoxDecoration(
-                color: AppColors.outlineVariant,
-                borderRadius: BorderRadius.circular(3),
-              ),
-            ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
-                    child: Row(
+          return Center(
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                width: MediaQuery.of(dialogCtx).size.width * 0.88,
+                constraints: const BoxConstraints(maxWidth: 350),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.outlineVariant,
+                    width: 1.0,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Заголовок и кнопка закрытия
+                    Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(6),
+                              width: 28,
+                              height: 28,
                               decoration: BoxDecoration(
-                                color: AppColors.primaryAccent
-                                    .withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(8),
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(
+                                  color: AppColors.outlineVariant,
+                                  width: 1.0,
+                                ),
                               ),
                               child: const Icon(
                                 Icons.language_rounded,
-                                size: 20,
-                                color: AppColors.primaryShadow,
+                                size: 16,
+                                color: AppColors.primary,
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -104,119 +114,119 @@ void showLanguagePickerSheet(BuildContext context, WidgetRef ref) {
                               context.l10n.language,
                               style: AppTextStyles.titleMedium.copyWith(
                                 fontWeight: FontWeight.w700,
+                                fontSize: 15.5,
+                                color: AppColors.textPrimary,
                               ),
                             ),
                           ],
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 20),
-                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                        InkWell(
+                          splashColor: Colors.transparent,
+                          highlightColor: Colors.transparent,
+                          onTap: () => Navigator.of(dialogCtx).pop(),
+                          child: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: AppColors.textTertiary,
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                  const Divider(height: 1, color: AppColors.outlineVariant),
-                  Flexible(
-                    child: ListView.separated(
+                    const SizedBox(height: 14),
+                    const Divider(height: 1, thickness: 1, color: AppColors.divider),
+                    const SizedBox(height: 8),
+
+                    // Список вариантов языка
+                    ListView.separated(
                       shrinkWrap: true,
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: EdgeInsets.zero,
                       itemCount: options.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      separatorBuilder: (_, _) => const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: AppColors.divider,
+                      ),
                       itemBuilder: (context, index) {
                         final option = options[index];
                         final isSelected = option.code == currentCode;
 
                         return InkWell(
-                          borderRadius: AppRadius.mediumBorder,
+                          splashColor: Colors.transparent,
+                          highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
                           onTap: () {
-                            Navigator.of(sheetCtx).pop();
+                            Navigator.of(dialogCtx).pop();
                             ref.read(localeProvider.notifier).setLocale(
                                   option.code != null
                                       ? Locale(option.code!)
                                       : null,
                                 );
                           },
-                          child: Container(
+                          child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primaryAccent
-                                      .withValues(alpha: 0.08)
-                                  : AppColors.background,
-                              borderRadius: AppRadius.mediumBorder,
-                              border: Border.all(
-                                color: isSelected
-                                    ? AppColors.primaryAccent
-                                    : AppColors.divider,
-                                width: isSelected ? 1.5 : 1.0,
-                              ),
+                              horizontal: 8,
+                              vertical: 10,
                             ),
                             child: Row(
                               children: [
+                                // Иконка или бейдж языка
                                 Container(
-                                  width: 34,
-                                  height: 34,
+                                  width: 32,
+                                  height: 32,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? AppColors.primaryAccent
-                                            .withValues(alpha: 0.15)
-                                        : AppColors.segmentBackground,
-                                    borderRadius: BorderRadius.circular(8),
+                                        ? AppColors.primary.withValues(alpha: 0.1)
+                                        : AppColors.background,
+                                    borderRadius: BorderRadius.circular(7),
                                     border: Border.all(
                                       color: isSelected
-                                          ? AppColors.primaryAccent
-                                          : AppColors.divider,
+                                          ? AppColors.primary
+                                          : AppColors.outlineVariant,
+                                      width: 1.0,
                                     ),
                                   ),
                                   child: option.icon != null
                                       ? Icon(
                                           option.icon,
-                                          size: 18,
+                                          size: 16,
                                           color: isSelected
-                                              ? AppColors.primaryShadow
+                                              ? AppColors.primary
                                               : AppColors.textSecondary,
                                         )
                                       : Text(
                                           option.badgeText ?? '',
-                                          style: AppTextStyles.labelSmall
-                                              .copyWith(
-                                            fontWeight: FontWeight.w800,
+                                          style: AppTextStyles.labelSmall.copyWith(
+                                            fontWeight: FontWeight.w700,
                                             color: isSelected
-                                                ? AppColors.primaryShadow
+                                                ? AppColors.primary
                                                 : AppColors.textSecondary,
-                                            fontSize: 13,
+                                            fontSize: 11.5,
                                           ),
                                         ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         option.title,
-                                        style:
-                                            AppTextStyles.bodyPrimary.copyWith(
+                                        style: AppTextStyles.bodyPrimary.copyWith(
                                           fontWeight: isSelected
                                               ? FontWeight.w700
                                               : FontWeight.w600,
-                                          color: isSelected
-                                              ? AppColors.textPrimary
-                                              : AppColors.textSecondary,
+                                          fontSize: 13.5,
+                                          color: AppColors.textPrimary,
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
+                                      const SizedBox(height: 1),
                                       Text(
                                         option.description,
-                                        style: AppTextStyles.bodySecondary
-                                            .copyWith(
-                                          color: AppColors.textTertiary,
-                                          fontSize: 12,
+                                        style: AppTextStyles.bodySecondary.copyWith(
+                                          color: AppColors.textSecondary,
+                                          fontSize: 11.5,
                                         ),
                                       ),
                                     ],
@@ -224,9 +234,9 @@ void showLanguagePickerSheet(BuildContext context, WidgetRef ref) {
                                 ),
                                 if (isSelected)
                                   const Icon(
-                                    Icons.check_circle_rounded,
-                                    color: AppColors.primaryShadow,
-                                    size: 22,
+                                    Icons.check_rounded,
+                                    color: AppColors.primary,
+                                    size: 18,
                                   ),
                               ],
                             ),
@@ -234,12 +244,24 @@ void showLanguagePickerSheet(BuildContext context, WidgetRef ref) {
                         );
                       },
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
         },
+      );
+    },
+    transitionBuilder: (ctx, anim1, anim2, child) {
+      return ScaleTransition(
+        scale: CurvedAnimation(
+          parent: anim1,
+          curve: Curves.easeOutCubic,
+        ),
+        child: FadeTransition(
+          opacity: anim1,
+          child: child,
+        ),
       );
     },
   );

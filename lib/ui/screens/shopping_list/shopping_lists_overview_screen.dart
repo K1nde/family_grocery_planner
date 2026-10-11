@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/utils/author_resolver.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../features/items/providers/items_providers.dart';
@@ -19,7 +20,7 @@ import '../../components/states/loading_state.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
-import 'widgets/create_list_sheet.dart';
+import 'widgets/notion_edit_list_dialog.dart';
 
 /// Экран обзора всех списков покупок семьи.
 class ShoppingListsOverviewScreen extends ConsumerStatefulWidget {
@@ -104,100 +105,25 @@ class _ShoppingListsOverviewScreenState
     }
   }
 
-  void _showIconPickerSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) {
-        final isRussian =
-            Localizations.localeOf(context).languageCode.startsWith('ru');
-        return Container(
-          decoration: const BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                isRussian ? 'Иконка списка' : 'List Icon',
-                style: AppTextStyles.titleMedium
-                    .copyWith(fontWeight: FontWeight.w700),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final item in ListIconResolver.availableIcons)
-                    SpringyButton(
-                      scaleDown: 0.90,
-                      onTap: () {
-                        setState(() => _selectedListIcon = item.id);
-                        Navigator.of(ctx).pop();
-                      },
-                      child: Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: _selectedListIcon == item.id
-                              ? AppColors.primary.withValues(alpha: 0.12)
-                              : AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: _selectedListIcon == item.id
-                                ? AppColors.primary
-                                : AppColors.outlineVariant,
-                            width: _selectedListIcon == item.id ? 1.8 : 1.0,
-                          ),
-                        ),
-                        child: Center(
-                          child: Icon(
-                            item.icon,
-                            size: 22,
-                            color: _selectedListIcon == item.id
-                                ? AppColors.primary
-                                : AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        );
-      },
+  Future<void> _showIconPickerSheet() async {
+    final newIcon = await NotionIconPickerDialog.show(
+      context,
+      initialIcon: _selectedListIcon,
     );
+    if (newIcon != null && mounted) {
+      setState(() => _selectedListIcon = newIcon);
+    }
   }
 
-  Future<void> _renameList(ShoppingList list) async {
-    final result = await CreateListSheet.show(
+  Future<void> _editList(ShoppingList list) async {
+    final result = await NotionEditListDialog.show(
       context,
       initialName: list.name,
       initialIcon: list.emoji,
+      onDelete: () => _deleteList(list),
     );
-    if (result == null ||
-        (result.name.trim() == list.name && result.icon == list.emoji) ||
-        !mounted) {
-      return;
-    }
+    if (result == null || !mounted) return;
+    if (result.name.trim() == list.name && result.icon == list.emoji) return;
 
     final repo = ref.read(shoppingListsRepositoryProvider);
     try {
@@ -263,8 +189,6 @@ class _ShoppingListsOverviewScreenState
   Widget _buildSmartActionBar(BuildContext context, String familyId) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
-    final isRussian =
-        Localizations.localeOf(context).languageCode.startsWith('ru');
 
     return Positioned(
       left: 0,
@@ -358,7 +282,7 @@ class _ShoppingListsOverviewScreenState
                       decoration: InputDecoration(
                         isDense: true,
                         contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                        hintText: isRussian ? 'Новый список...' : 'New list...',
+                        hintText: context.l10n.newListPlaceholder,
                         hintStyle: AppTextStyles.bodySecondary.copyWith(
                           color: AppColors.textTertiary,
                           fontSize: 15.0,
@@ -429,6 +353,9 @@ class _ShoppingListsOverviewScreenState
     final listsAsync = ref.watch(shoppingListsStreamProvider(familyId));
     final allItems =
         ref.watch(familyAllItemsStreamProvider(familyId)).value ?? <ShoppingItem>[];
+    final currentUser = ref.watch(authStateProvider).value;
+    final familyMembers =
+        ref.watch(familyMembersStreamProvider).value ?? const [];
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -523,10 +450,10 @@ class _ShoppingListsOverviewScreenState
                               ),
                               child: Text(
                                 '${context.l10n.toBuySection} (${activeLists.length})',
-                                style: AppTextStyles.authFieldLabel.copyWith(
-                                  color: AppColors.textPrimary,
+                                style: AppTextStyles.bodyPrimary.copyWith(
+                                  fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.5,
+                                  color: AppColors.textPrimary,
                                 ),
                               ),
                             ),
@@ -548,8 +475,18 @@ class _ShoppingListsOverviewScreenState
                                       .where((i) => i.listId == list.id)
                                       .toList();
                                   final totalItems = listItems.length;
+                                  final purchasedItems =
+                                      listItems.where((i) => i.isDone).length;
+                                  double totalCost = 0.0;
+                                  for (final item in listItems) {
+                                    totalCost += item.estimatedTotal;
+                                  }
                                   final authorAvatars = listItems
-                                      .map((i) => i.authorAvatarIndex ?? 0)
+                                      .map((item) => resolveItemAuthorAvatarIndex(
+                                            item: item,
+                                            currentUser: currentUser,
+                                            familyMembers: familyMembers,
+                                          ))
                                       .toSet()
                                       .toList();
 
@@ -559,6 +496,8 @@ class _ShoppingListsOverviewScreenState
                                       key: ValueKey(list.id),
                                       list: list,
                                       totalItems: totalItems,
+                                      purchasedItems: purchasedItems,
+                                      totalCost: totalCost,
                                       authorAvatarIndices: authorAvatars,
                                       isDone: false,
                                       onToggle: () =>
@@ -570,7 +509,7 @@ class _ShoppingListsOverviewScreenState
                                                 .notifier)
                                             .selectList(list);
                                       },
-                                      onRename: () => _renameList(list),
+                                      onEdit: () => _editList(list),
                                     ),
                                   );
                                 },
@@ -604,10 +543,10 @@ class _ShoppingListsOverviewScreenState
                               ),
                               child: Text(
                                 '${context.l10n.purchasedSection} (${purchasedLists.length})',
-                                style: AppTextStyles.authFieldLabel.copyWith(
+                                style: AppTextStyles.bodyPrimary.copyWith(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
                                   color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.5,
                                 ),
                               ),
                             ),
@@ -627,8 +566,18 @@ class _ShoppingListsOverviewScreenState
                                       .where((i) => i.listId == list.id)
                                       .toList();
                                   final totalItems = listItems.length;
+                                  final purchasedItems =
+                                      listItems.where((i) => i.isDone).length;
+                                  double totalCost = 0.0;
+                                  for (final item in listItems) {
+                                    totalCost += item.estimatedTotal;
+                                  }
                                   final authorAvatars = listItems
-                                      .map((i) => i.authorAvatarIndex ?? 0)
+                                      .map((item) => resolveItemAuthorAvatarIndex(
+                                            item: item,
+                                            currentUser: currentUser,
+                                            familyMembers: familyMembers,
+                                          ))
                                       .toSet()
                                       .toList();
 
@@ -638,6 +587,8 @@ class _ShoppingListsOverviewScreenState
                                       key: ValueKey(list.id),
                                       list: list,
                                       totalItems: totalItems,
+                                      purchasedItems: purchasedItems,
+                                      totalCost: totalCost,
                                       authorAvatarIndices: authorAvatars,
                                       isDone: true,
                                       onToggle: () =>
@@ -649,7 +600,7 @@ class _ShoppingListsOverviewScreenState
                                                 .notifier)
                                             .selectList(list);
                                       },
-                                      onRename: () => _renameList(list),
+                                      onEdit: () => _editList(list),
                                     ),
                                   );
                                 },

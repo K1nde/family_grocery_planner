@@ -2065,6 +2065,486 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Added \"{name}\"'**
   String itemAddedContinuously(String name);
+
+  /// No description provided for @changeListIconAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Icon'**
+  String get changeListIconAction;
+
+  /// No description provided for @listProgressBought.
+  ///
+  /// In en, this message translates to:
+  /// **'{purchased}/{total} bought'**
+  String listProgressBought(int purchased, int total);
+
+  /// No description provided for @listIconTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'List Icon'**
+  String get listIconTitle;
+
+  /// No description provided for @newListPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'New list...'**
+  String get newListPlaceholder;
+
+  /// No description provided for @editListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit List'**
+  String get editListTitle;
+
+  /// No description provided for @editListAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit List'**
+  String get editListAction;
+
+  /// No description provided for @filterSectionStores.
+  ///
+  /// In en, this message translates to:
+  /// **'STORES'**
+  String get filterSectionStores;
+
+  /// No description provided for @filterSectionTags.
+  ///
+  /// In en, this message translates to:
+  /// **'TAGS'**
+  String get filterSectionTags;
+
+  /// No description provided for @filterSectionAuthors.
+  ///
+  /// In en, this message translates to:
+  /// **'AUTHORS'**
+  String get filterSectionAuthors;
+
+  /// No description provided for @filterResetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all'**
+  String get filterResetAll;
+
+  /// No description provided for @filterResetSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get filterResetSection;
+
+  /// No description provided for @filterNoTag.
+  ///
+  /// In en, this message translates to:
+  /// **'No tag'**
+  String get filterNoTag;
+
+  /// No description provided for @filterCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters: {count}'**
+  String filterCountLabel(int count);
+
+  /// No description provided for @filterEmptyOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'No available filters'**
+  String get filterEmptyOptions;
+
+  /// No description provided for @allListsScope.
+  ///
+  /// In en, this message translates to:
+  /// **'All lists'**
+  String get allListsScope;
+
+  /// No description provided for @statsPeriodMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get statsPeriodMonth;
+
+  /// No description provided for @statsPeriodPrevMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month'**
+  String get statsPeriodPrevMonth;
+
+  /// No description provided for @statsPeriodWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get statsPeriodWeek;
+
+  /// No description provided for @statsPeriodAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get statsPeriodAllTime;
+
+  /// No description provided for @statsTotalSpentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'SPENT'**
+  String get statsTotalSpentLabel;
+
+  /// No description provided for @statsPlannedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'TO BUY'**
+  String get statsPlannedLabel;
+
+  /// No description provided for @statsAvgItemPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'AVG PER ITEM'**
+  String get statsAvgItemPrice;
+
+  /// No description provided for @statsStoreBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Stores'**
+  String get statsStoreBreakdown;
+
+  /// No description provided for @statsTagBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories & Tags'**
+  String get statsTagBreakdown;
+
+  /// No description provided for @statsNoDataForPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'No purchases for this period'**
+  String get statsNoDataForPeriod;
+
+  /// No description provided for @statsNoDataPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed purchases will appear here with price breakdown.'**
+  String get statsNoDataPrompt;
+
+  /// No description provided for @statsBoughtItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} item bought} other{{count} items bought}}'**
+  String statsBoughtItemsCount(int count);
+
+  /// No description provided for @statsPlannedItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} item planned} other{{count} items planned}}'**
+  String statsPlannedItemsCount(int count);
+
+  /// No description provided for @statsBudgetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Family Budget'**
+  String get statsBudgetTitle;
+
+  /// No description provided for @statsBudgetSetAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Set'**
+  String get statsBudgetSetAction;
+
+  /// No description provided for @statsBudgetEditAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get statsBudgetEditAction;
+
+  /// No description provided for @statsBudgetSpentOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent {spent} of {budget}'**
+  String statsBudgetSpentOf(String spent, String budget);
+
+  /// No description provided for @statsBudgetSpentExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent {spent} (limit {budget})'**
+  String statsBudgetSpentExceeded(String spent, String budget);
+
+  /// No description provided for @statsBudgetRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} left'**
+  String statsBudgetRemaining(String remaining);
+
+  /// No description provided for @statsBudgetOver.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} over budget'**
+  String statsBudgetOver(String amount);
+
+  /// No description provided for @statsBudgetDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Budget'**
+  String get statsBudgetDialogTitle;
+
+  /// No description provided for @statsBudgetDialogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly limit, e.g. 500'**
+  String get statsBudgetDialogHint;
+
+  /// No description provided for @statsBudgetDialogSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get statsBudgetDialogSave;
+
+  /// No description provided for @statsBudgetDialogRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Budget'**
+  String get statsBudgetDialogRemove;
+
+  /// No description provided for @statsBudgetPacingOnTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Pacing on track: projected {projected} by month end'**
+  String statsBudgetPacingOnTrack(String projected);
+
+  /// No description provided for @statsBudgetPacingWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'High pacing: projected {projected} by month end'**
+  String statsBudgetPacingWarning(String projected);
+
+  /// No description provided for @statsBudgetNoBudgetPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a monthly spending limit to track your family pacing'**
+  String get statsBudgetNoBudgetPrompt;
+
+  /// No description provided for @statsInsightsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Insights & Highlights'**
+  String get statsInsightsTitle;
+
+  /// No description provided for @statsTopItemsInsight.
+  ///
+  /// In en, this message translates to:
+  /// **'Top purchases: {items}'**
+  String statsTopItemsInsight(String items);
+
+  /// No description provided for @statsPlannedVsSpentInsight.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} more item} other{{count} more items}} planned for {amount}'**
+  String statsPlannedVsSpentInsight(int count, String amount);
+
+  /// No description provided for @statsAverageReceiptInsight.
+  ///
+  /// In en, this message translates to:
+  /// **'Average item cost: {amount}'**
+  String statsAverageReceiptInsight(String amount);
+
+  /// No description provided for @statsSavingsInsight.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping with a list keeps you disciplined and avoids impulse purchases'**
+  String get statsSavingsInsight;
+
+  /// No description provided for @statsFamilyContributionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Family Contribution'**
+  String get statsFamilyContributionTitle;
+
+  /// No description provided for @statsFamilyContributionItems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items'**
+  String statsFamilyContributionItems(int count);
+
+  /// No description provided for @statsProBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro'**
+  String get statsProBadge;
+
+  /// No description provided for @statsProTeaserTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Family Grocery Intelligence'**
+  String get statsProTeaserTitle;
+
+  /// No description provided for @statsProTeaserSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced financial forecasting & store intelligence'**
+  String get statsProTeaserSubtitle;
+
+  /// No description provided for @statsProTeaserAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro Features'**
+  String get statsProTeaserAction;
+
+  /// No description provided for @statsProFeatureExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export reports to Excel, PDF, and Notion'**
+  String get statsProFeatureExport;
+
+  /// No description provided for @statsProFeatureAi.
+  ///
+  /// In en, this message translates to:
+  /// **'AI forecasting for recurring items & savings'**
+  String get statsProFeatureAi;
+
+  /// No description provided for @statsProFeaturePriceCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Cross-store basket price comparison'**
+  String get statsProFeaturePriceCompare;
+
+  /// No description provided for @statsProModalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pro Subscription Features'**
+  String get statsProModalTitle;
+
+  /// No description provided for @statsProModalClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get statsProModalClose;
+
+  /// No description provided for @statsProModalComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'This feature is currently in active development. Coming soon!'**
+  String get statsProModalComingSoon;
+
+  /// No description provided for @settingsSectionAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'MY ACCOUNT'**
+  String get settingsSectionAccount;
+
+  /// No description provided for @settingsSectionFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'FAMILY WORKSPACE'**
+  String get settingsSectionFamily;
+
+  /// No description provided for @settingsSectionCatalogs.
+  ///
+  /// In en, this message translates to:
+  /// **'CATALOGS & DATA'**
+  String get settingsSectionCatalogs;
+
+  /// No description provided for @settingsSectionPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'APP PREFERENCES'**
+  String get settingsSectionPreferences;
+
+  /// No description provided for @settingsSectionSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'SUPPORT & ACCOUNT'**
+  String get settingsSectionSupport;
+
+  /// No description provided for @changePhotoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Change photo'**
+  String get changePhotoAction;
+
+  /// No description provided for @familyRenameAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get familyRenameAction;
+
+  /// No description provided for @renameFamilyDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Family'**
+  String get renameFamilyDialogTitle;
+
+  /// No description provided for @renameFamilyDialogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Family name'**
+  String get renameFamilyDialogHint;
+
+  /// No description provided for @renameFamilyDialogSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get renameFamilyDialogSave;
+
+  /// No description provided for @familyRenamedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Family name updated'**
+  String get familyRenamedSuccess;
+
+  /// No description provided for @familyInviteCodeChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Code: {code}'**
+  String familyInviteCodeChip(String code);
+
+  /// No description provided for @familyInviteCodeCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite code copied'**
+  String get familyInviteCodeCopied;
+
+  /// No description provided for @customStoresCountBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} store} other{{count} stores}}'**
+  String customStoresCountBadge(int count);
+
+  /// No description provided for @customTagsCountBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} tag} other{{count} tags}}'**
+  String customTagsCountBadge(int count);
+
+  /// No description provided for @planBadgePro.
+  ///
+  /// In en, this message translates to:
+  /// **'PRO'**
+  String get planBadgePro;
+
+  /// No description provided for @planBadgeFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get planBadgeFree;
+
+  /// No description provided for @appVersionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String appVersionLabel(String version);
+
+  /// No description provided for @settingsItemTagsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories & color markers'**
+  String get settingsItemTagsSubtitle;
+
+  /// No description provided for @settingsItemLanguageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface language'**
+  String get settingsItemLanguageSubtitle;
+
+  /// No description provided for @settingsItemProSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export reports & smart insights'**
+  String get settingsItemProSubtitle;
 }
 
 class _AppLocalizationsDelegate

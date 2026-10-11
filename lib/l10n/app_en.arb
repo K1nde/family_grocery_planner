@@ -519,5 +519,223 @@
         "type": "String"
       }
     }
-  }
+  },
+  "changeListIconAction": "Change Icon",
+  "listProgressBought": "{purchased}/{total} bought",
+  "@listProgressBought": {
+    "placeholders": {
+      "purchased": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "listIconTitle": "List Icon",
+  "newListPlaceholder": "New list...",
+  "editListTitle": "Edit List",
+  "editListAction": "Edit List",
+  "filterSectionStores": "STORES",
+  "filterSectionTags": "TAGS",
+  "filterSectionAuthors": "AUTHORS",
+  "filterResetAll": "Reset all",
+  "filterResetSection": "Reset",
+  "filterNoTag": "No tag",
+  "filterCountLabel": "Filters: {count}",
+  "@filterCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterEmptyOptions": "No available filters",
+  "allListsScope": "All lists",
+  "statsPeriodMonth": "This month",
+  "statsPeriodPrevMonth": "Last month",
+  "statsPeriodWeek": "Last 7 days",
+  "statsPeriodAllTime": "All time",
+  "statsTotalSpentLabel": "SPENT",
+  "statsPlannedLabel": "TO BUY",
+  "statsAvgItemPrice": "AVG PER ITEM",
+  "statsStoreBreakdown": "Stores",
+  "statsTagBreakdown": "Categories & Tags",
+  "statsNoDataForPeriod": "No purchases for this period",
+  "statsNoDataPrompt": "Completed purchases will appear here with price breakdown.",
+  "statsBoughtItemsCount": "{count, plural, one{{count} item bought} other{{count} items bought}}",
+  "@statsBoughtItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsPlannedItemsCount": "{count, plural, one{{count} item planned} other{{count} items planned}}",
+  "@statsPlannedItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsBudgetTitle": "Family Budget",
+  "statsBudgetSetAction": "Set",
+  "statsBudgetEditAction": "Edit",
+  "statsBudgetSpentOf": "Spent {spent} of {budget}",
+  "@statsBudgetSpentOf": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetSpentExceeded": "Spent {spent} (limit {budget})",
+  "@statsBudgetSpentExceeded": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetRemaining": "{remaining} left",
+  "@statsBudgetRemaining": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetOver": "{amount} over budget",
+  "@statsBudgetOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetDialogTitle": "Monthly Budget",
+  "statsBudgetDialogHint": "Monthly limit, e.g. 500",
+  "statsBudgetDialogSave": "Save",
+  "statsBudgetDialogRemove": "Reset Budget",
+  "statsBudgetPacingOnTrack": "Pacing on track: projected {projected} by month end",
+  "@statsBudgetPacingOnTrack": {
+    "placeholders": {
+      "projected": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetPacingWarning": "High pacing: projected {projected} by month end",
+  "@statsBudgetPacingWarning": {
+    "placeholders": {
+      "projected": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetNoBudgetPrompt": "Set a monthly spending limit to track your family pacing",
+  "statsInsightsTitle": "Insights & Highlights",
+  "statsTopItemsInsight": "Top purchases: {items}",
+  "@statsTopItemsInsight": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "statsPlannedVsSpentInsight": "{count, plural, one{{count} more item} other{{count} more items}} planned for {amount}",
+  "@statsPlannedVsSpentInsight": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statsAverageReceiptInsight": "Average item cost: {amount}",
+  "@statsAverageReceiptInsight": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statsSavingsInsight": "Shopping with a list keeps you disciplined and avoids impulse purchases",
+  "statsFamilyContributionTitle": "Family Contribution",
+  "statsFamilyContributionItems": "{count} items",
+  "@statsFamilyContributionItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsProBadge": "Pro",
+  "statsProTeaserTitle": "Family Grocery Intelligence",
+  "statsProTeaserSubtitle": "Advanced financial forecasting & store intelligence",
+  "statsProTeaserAction": "Pro Features",
+  "statsProFeatureExport": "Export reports to Excel, PDF, and Notion",
+  "statsProFeatureAi": "AI forecasting for recurring items & savings",
+  "statsProFeaturePriceCompare": "Cross-store basket price comparison",
+  "statsProModalTitle": "Pro Subscription Features",
+  "statsProModalClose": "Close",
+  "statsProModalComingSoon": "This feature is currently in active development. Coming soon!",
+  "settingsSectionAccount": "MY ACCOUNT",
+  "settingsSectionFamily": "FAMILY WORKSPACE",
+  "settingsSectionCatalogs": "CATALOGS & DATA",
+  "settingsSectionPreferences": "APP PREFERENCES",
+  "settingsSectionSupport": "SUPPORT & ACCOUNT",
+  "changePhotoAction": "Change photo",
+  "familyRenameAction": "Rename",
+  "renameFamilyDialogTitle": "Rename Family",
+  "renameFamilyDialogHint": "Family name",
+  "renameFamilyDialogSave": "Save",
+  "familyRenamedSuccess": "Family name updated",
+  "familyInviteCodeChip": "Code: {code}",
+  "@familyInviteCodeChip": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "familyInviteCodeCopied": "Invite code copied",
+  "customStoresCountBadge": "{count, plural, one{{count} store} other{{count} stores}}",
+  "@customStoresCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customTagsCountBadge": "{count, plural, one{{count} tag} other{{count} tags}}",
+  "@customTagsCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "planBadgePro": "PRO",
+  "planBadgeFree": "Free",
+  "appVersionLabel": "Version {version}",
+  "@appVersionLabel": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsItemTagsSubtitle": "Categories & color markers",
+  "settingsItemLanguageSubtitle": "Interface language",
+  "settingsItemProSubtitle": "Export reports & smart insights"
 }

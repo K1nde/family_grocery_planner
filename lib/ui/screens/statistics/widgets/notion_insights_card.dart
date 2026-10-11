@@ -1,0 +1,154 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../../core/utils/string_utils.dart';
+import '../../../../models/shopping_item.dart';
+import '../../../theme/app_colors.dart';
+import '../../../theme/app_text_styles.dart';
+
+/// Блок смарт-инсайтов и аналитических подсказок в стиле Notion Callout.
+class NotionInsightsCard extends StatelessWidget {
+  const NotionInsightsCard({
+    super.key,
+    required this.purchasedItems,
+    required this.pendingItems,
+    required this.avgPrice,
+  });
+
+  final List<ShoppingItem> purchasedItems;
+  final List<ShoppingItem> pendingItems;
+  final double avgPrice;
+
+  @override
+  Widget build(BuildContext context) {
+    // 1. Поиск топ-3 самых дорогих купленных товаров
+    final sortedByPrice = List<ShoppingItem>.from(purchasedItems)
+      ..sort((a, b) => b.estimatedTotal.compareTo(a.estimatedTotal));
+    final topPurchases = sortedByPrice
+        .where((i) => i.estimatedTotal > 0)
+        .take(3)
+        .toList();
+
+    // 2. Расчет суммы в планах
+    final totalPlanned = pendingItems.fold<double>(
+      0.0,
+      (sum, item) => sum + item.estimatedTotal,
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.outlineVariant,
+          width: 1.0,
+        ),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Заголовок карточки с Notion иконкой
+          Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryContainer.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Icon(
+                  Icons.lightbulb_outline_rounded,
+                  size: 15,
+                  color: AppColors.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                context.l10n.statsInsightsTitle.toUpperCase(),
+                style: AppTextStyles.labelSmall.copyWith(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Список инсайтов (минималистичные Notion буллеты)
+          if (topPurchases.isNotEmpty) ...[
+            _buildInsightRow(
+              icon: Icons.star_border_rounded,
+              text: context.l10n.statsTopItemsInsight(
+                topPurchases
+                    .map((item) =>
+                        '${item.name} (${formatCurrencySmart(item.estimatedTotal)})')
+                    .join(', '),
+              ),
+            ),
+            const SizedBox(height: 7),
+          ],
+
+          if (pendingItems.isNotEmpty) ...[
+            _buildInsightRow(
+              icon: Icons.schedule_rounded,
+              text: context.l10n.statsPlannedVsSpentInsight(
+                pendingItems.length,
+                formatCurrencySmart(totalPlanned),
+              ),
+            ),
+            const SizedBox(height: 7),
+          ],
+
+          if (avgPrice > 0) ...[
+            _buildInsightRow(
+              icon: Icons.calculate_outlined,
+              text: context.l10n.statsAverageReceiptInsight(
+                formatCurrencySmart(avgPrice),
+              ),
+            ),
+            const SizedBox(height: 7),
+          ],
+
+          _buildInsightRow(
+            icon: Icons.check_circle_outline_rounded,
+            text: context.l10n.statsSavingsInsight,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInsightRow({
+    required IconData icon,
+    required String text,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2.5),
+          child: Icon(
+            icon,
+            size: 13,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: AppTextStyles.bodyPrimary.copyWith(
+              fontSize: 12.5,
+              height: 1.35,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

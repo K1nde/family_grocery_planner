@@ -1128,4 +1128,318 @@ class AppLocalizationsEn extends AppLocalizations {
   String itemAddedContinuously(String name) {
     return 'Added \"$name\"';
   }
+
+  @override
+  String get changeListIconAction => 'Change Icon';
+
+  @override
+  String listProgressBought(int purchased, int total) {
+    return '$purchased/$total bought';
+  }
+
+  @override
+  String get listIconTitle => 'List Icon';
+
+  @override
+  String get newListPlaceholder => 'New list...';
+
+  @override
+  String get editListTitle => 'Edit List';
+
+  @override
+  String get editListAction => 'Edit List';
+
+  @override
+  String get filterSectionStores => 'STORES';
+
+  @override
+  String get filterSectionTags => 'TAGS';
+
+  @override
+  String get filterSectionAuthors => 'AUTHORS';
+
+  @override
+  String get filterResetAll => 'Reset all';
+
+  @override
+  String get filterResetSection => 'Reset';
+
+  @override
+  String get filterNoTag => 'No tag';
+
+  @override
+  String filterCountLabel(int count) {
+    return 'Filters: $count';
+  }
+
+  @override
+  String get filterEmptyOptions => 'No available filters';
+
+  @override
+  String get allListsScope => 'All lists';
+
+  @override
+  String get statsPeriodMonth => 'This month';
+
+  @override
+  String get statsPeriodPrevMonth => 'Last month';
+
+  @override
+  String get statsPeriodWeek => 'Last 7 days';
+
+  @override
+  String get statsPeriodAllTime => 'All time';
+
+  @override
+  String get statsTotalSpentLabel => 'SPENT';
+
+  @override
+  String get statsPlannedLabel => 'TO BUY';
+
+  @override
+  String get statsAvgItemPrice => 'AVG PER ITEM';
+
+  @override
+  String get statsStoreBreakdown => 'Stores';
+
+  @override
+  String get statsTagBreakdown => 'Categories & Tags';
+
+  @override
+  String get statsNoDataForPeriod => 'No purchases for this period';
+
+  @override
+  String get statsNoDataPrompt =>
+      'Completed purchases will appear here with price breakdown.';
+
+  @override
+  String statsBoughtItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items bought',
+      one: '$count item bought',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsPlannedItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items planned',
+      one: '$count item planned',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsBudgetTitle => 'Family Budget';
+
+  @override
+  String get statsBudgetSetAction => 'Set';
+
+  @override
+  String get statsBudgetEditAction => 'Edit';
+
+  @override
+  String statsBudgetSpentOf(String spent, String budget) {
+    return 'Spent $spent of $budget';
+  }
+
+  @override
+  String statsBudgetSpentExceeded(String spent, String budget) {
+    return 'Spent $spent (limit $budget)';
+  }
+
+  @override
+  String statsBudgetRemaining(String remaining) {
+    return '$remaining left';
+  }
+
+  @override
+  String statsBudgetOver(String amount) {
+    return '$amount over budget';
+  }
+
+  @override
+  String get statsBudgetDialogTitle => 'Monthly Budget';
+
+  @override
+  String get statsBudgetDialogHint => 'Monthly limit, e.g. 500';
+
+  @override
+  String get statsBudgetDialogSave => 'Save';
+
+  @override
+  String get statsBudgetDialogRemove => 'Reset Budget';
+
+  @override
+  String statsBudgetPacingOnTrack(String projected) {
+    return 'Pacing on track: projected $projected by month end';
+  }
+
+  @override
+  String statsBudgetPacingWarning(String projected) {
+    return 'High pacing: projected $projected by month end';
+  }
+
+  @override
+  String get statsBudgetNoBudgetPrompt =>
+      'Set a monthly spending limit to track your family pacing';
+
+  @override
+  String get statsInsightsTitle => 'Insights & Highlights';
+
+  @override
+  String statsTopItemsInsight(String items) {
+    return 'Top purchases: $items';
+  }
+
+  @override
+  String statsPlannedVsSpentInsight(int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more items',
+      one: '$count more item',
+    );
+    return '$_temp0 planned for $amount';
+  }
+
+  @override
+  String statsAverageReceiptInsight(String amount) {
+    return 'Average item cost: $amount';
+  }
+
+  @override
+  String get statsSavingsInsight =>
+      'Shopping with a list keeps you disciplined and avoids impulse purchases';
+
+  @override
+  String get statsFamilyContributionTitle => 'Family Contribution';
+
+  @override
+  String statsFamilyContributionItems(int count) {
+    return '$count items';
+  }
+
+  @override
+  String get statsProBadge => 'Pro';
+
+  @override
+  String get statsProTeaserTitle => 'Family Grocery Intelligence';
+
+  @override
+  String get statsProTeaserSubtitle =>
+      'Advanced financial forecasting & store intelligence';
+
+  @override
+  String get statsProTeaserAction => 'Pro Features';
+
+  @override
+  String get statsProFeatureExport =>
+      'Export reports to Excel, PDF, and Notion';
+
+  @override
+  String get statsProFeatureAi =>
+      'AI forecasting for recurring items & savings';
+
+  @override
+  String get statsProFeaturePriceCompare =>
+      'Cross-store basket price comparison';
+
+  @override
+  String get statsProModalTitle => 'Pro Subscription Features';
+
+  @override
+  String get statsProModalClose => 'Close';
+
+  @override
+  String get statsProModalComingSoon =>
+      'This feature is currently in active development. Coming soon!';
+
+  @override
+  String get settingsSectionAccount => 'MY ACCOUNT';
+
+  @override
+  String get settingsSectionFamily => 'FAMILY WORKSPACE';
+
+  @override
+  String get settingsSectionCatalogs => 'CATALOGS & DATA';
+
+  @override
+  String get settingsSectionPreferences => 'APP PREFERENCES';
+
+  @override
+  String get settingsSectionSupport => 'SUPPORT & ACCOUNT';
+
+  @override
+  String get changePhotoAction => 'Change photo';
+
+  @override
+  String get familyRenameAction => 'Rename';
+
+  @override
+  String get renameFamilyDialogTitle => 'Rename Family';
+
+  @override
+  String get renameFamilyDialogHint => 'Family name';
+
+  @override
+  String get renameFamilyDialogSave => 'Save';
+
+  @override
+  String get familyRenamedSuccess => 'Family name updated';
+
+  @override
+  String familyInviteCodeChip(String code) {
+    return 'Code: $code';
+  }
+
+  @override
+  String get familyInviteCodeCopied => 'Invite code copied';
+
+  @override
+  String customStoresCountBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count stores',
+      one: '$count store',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String customTagsCountBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tags',
+      one: '$count tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get planBadgePro => 'PRO';
+
+  @override
+  String get planBadgeFree => 'Free';
+
+  @override
+  String appVersionLabel(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get settingsItemTagsSubtitle => 'Categories & color markers';
+
+  @override
+  String get settingsItemLanguageSubtitle => 'Interface language';
+
+  @override
+  String get settingsItemProSubtitle => 'Export reports & smart insights';
 }

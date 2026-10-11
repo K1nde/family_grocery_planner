@@ -12,22 +12,30 @@ class SwipeableShoppingListCard extends StatefulWidget {
     super.key,
     required this.list,
     required this.totalItems,
+    this.purchasedItems = 0,
+    this.totalCost = 0.0,
     required this.authorAvatarIndices,
     required this.isDone,
     required this.onToggle,
     required this.onDelete,
     required this.onTap,
+    this.onEdit,
     this.onRename,
+    this.onChangeIcon,
   });
 
   final ShoppingList list;
   final int totalItems;
+  final int purchasedItems;
+  final double totalCost;
   final List<int> authorAvatarIndices;
   final bool isDone;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
   final VoidCallback onTap;
+  final VoidCallback? onEdit;
   final VoidCallback? onRename;
+  final VoidCallback? onChangeIcon;
 
   @override
   State<SwipeableShoppingListCard> createState() =>
@@ -176,10 +184,12 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
             child: ShoppingListCard(
               list: widget.list,
               totalItems: widget.totalItems,
+              purchasedItems: widget.purchasedItems,
+              totalCost: widget.totalCost,
               authorAvatarIndices: widget.authorAvatarIndices,
               isDone: isDone,
               onTap: widget.onTap,
-              onRename: widget.onRename,
+              onEdit: widget.onEdit ?? widget.onRename,
               onDelete: widget.onDelete,
             ),
           ),

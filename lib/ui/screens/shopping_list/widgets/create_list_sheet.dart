@@ -4,8 +4,6 @@ import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../features/items/utils/list_icon_resolver.dart';
 import '../../../components/buttons/springy_button.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_radius.dart';
-import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 
 /// Результат выбора названия и иконки списка покупок.
@@ -86,7 +84,6 @@ class _CreateListSheetState extends State<CreateListSheet> {
   Widget build(BuildContext context) {
     final isEditing = widget.initialName != null && widget.initialName!.isNotEmpty;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final isRussian = Localizations.localeOf(context).languageCode.startsWith('ru');
 
     return Container(
       decoration: const BoxDecoration(
@@ -121,7 +118,7 @@ class _CreateListSheetState extends State<CreateListSheet> {
 
           // Секция выбора векторной иконки (Notion Style)
           Text(
-            isRussian ? 'Иконка списка' : 'List Icon',
+            context.l10n.listIconTitle,
             style: AppTextStyles.authFieldLabel,
           ),
           const SizedBox(height: 10),
@@ -151,13 +148,13 @@ class _CreateListSheetState extends State<CreateListSheet> {
                     decoration: BoxDecoration(
                       color: isSelected
                           ? AppColors.primary.withValues(alpha: 0.12)
-                          : AppColors.surface,
-                      borderRadius: BorderRadius.circular(12),
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: isSelected
                             ? AppColors.primary
                             : AppColors.outlineVariant,
-                        width: isSelected ? 1.8 : 1.0,
+                        width: 1.0,
                       ),
                     ),
                     child: Center(
@@ -188,30 +185,27 @@ class _CreateListSheetState extends State<CreateListSheet> {
             controller: _controller,
             autofocus: true,
             textCapitalization: TextCapitalization.sentences,
-            style: AppTextStyles.authFieldText,
+            style: AppTextStyles.titleMedium.copyWith(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
             decoration: InputDecoration(
               hintText: context.l10n.listNameHint,
               hintStyle: AppTextStyles.authFieldHint,
               errorText: _errorMessage,
-              filled: true,
-              fillColor: AppColors.surface,
+              filled: false,
+              fillColor: Colors.transparent,
               isDense: true,
-              border: const OutlineInputBorder(
-                borderRadius: AppRadius.mediumBorder,
+              border: const UnderlineInputBorder(
                 borderSide: BorderSide(color: AppColors.outlineVariant),
               ),
-              enabledBorder: const OutlineInputBorder(
-                borderRadius: AppRadius.mediumBorder,
+              enabledBorder: const UnderlineInputBorder(
                 borderSide: BorderSide(color: AppColors.outlineVariant),
               ),
-              focusedBorder: const OutlineInputBorder(
-                borderRadius: AppRadius.mediumBorder,
-                borderSide: BorderSide(color: AppColors.primaryShadow),
+              focusedBorder: const UnderlineInputBorder(
+                borderSide: BorderSide(color: AppColors.primary, width: 1.5),
               ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: 12,
-              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
             ),
             onChanged: (_) {
               if (_errorMessage != null) {
@@ -220,22 +214,25 @@ class _CreateListSheetState extends State<CreateListSheet> {
             },
             onFieldSubmitted: (_) => _submit(),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
 
           // Кнопка подтверждения
           SpringyButton(
             scaleDown: 0.96,
             onTap: _submit,
             child: Container(
-              height: 48,
+              height: 44,
               decoration: BoxDecoration(
                 color: AppColors.primary,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Center(
                 child: Text(
                   isEditing ? context.l10n.saveAction : context.l10n.createListButton,
-                  style: AppTextStyles.authButtonLabel,
+                  style: AppTextStyles.authButtonLabel.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),

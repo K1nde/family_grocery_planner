@@ -14,18 +14,24 @@ class ShoppingListCard extends StatelessWidget {
     super.key,
     required this.list,
     required this.totalItems,
+    this.purchasedItems = 0,
+    this.totalCost = 0.0,
     required this.authorAvatarIndices,
     this.isDone = false,
     this.onTap,
+    this.onEdit,
     this.onRename,
     this.onDelete,
   });
 
   final ShoppingList list;
   final int totalItems;
+  final int purchasedItems;
+  final double totalCost;
   final List<int> authorAvatarIndices;
   final bool isDone;
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
   final VoidCallback? onRename;
   final VoidCallback? onDelete;
 
@@ -109,6 +115,7 @@ class ShoppingListCard extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
+          onLongPress: onEdit ?? onRename,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
@@ -144,11 +151,11 @@ class ShoppingListCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 5),
 
-                      // Чипы: количество элементов, статус и участники
+                      // Чипы: количество элементов/прогресс, общая стоимость и участники
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Чип количества товаров
+                          // Чип количества товаров / прогресса
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
@@ -159,7 +166,12 @@ class ShoppingListCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              context.l10n.itemsCount(totalItems),
+                              isDone
+                                  ? context.l10n.purchasedSummary
+                                  : (purchasedItems > 0 && totalItems > 0
+                                      ? context.l10n.listProgressBought(
+                                          purchasedItems, totalItems)
+                                      : context.l10n.itemsCount(totalItems)),
                               style: AppTextStyles.labelMedium.copyWith(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -170,7 +182,8 @@ class ShoppingListCard extends StatelessWidget {
                             ),
                           ),
 
-                          if (isDone) ...[
+                          // Компактный бейдж общей стоимости в стиле Notion (∑ ≈ $XX.XX)
+                          if (totalCost > 0) ...[
                             const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -178,16 +191,37 @@ class ShoppingListCard extends StatelessWidget {
                                 vertical: 2.5,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.surfaceVariant,
+                                color: isDone
+                                    ? AppColors.surfaceVariant
+                                        .withValues(alpha: 0.5)
+                                    : AppColors.surfaceVariant
+                                        .withValues(alpha: 0.7),
                                 borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                context.l10n.purchasedSummary,
-                                style: AppTextStyles.labelMedium.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textTertiary,
+                                border: Border.all(
+                                  color: AppColors.outlineVariant,
+                                  width: 0.8,
                                 ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.functions_rounded,
+                                    size: 11,
+                                    color: AppColors.textTertiary,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    '≈ \$${totalCost.toStringAsFixed(2)}',
+                                    style: AppTextStyles.labelMedium.copyWith(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDone
+                                          ? AppColors.textTertiary
+                                          : AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -202,73 +236,30 @@ class ShoppingListCard extends StatelessWidget {
                   ),
                 ),
 
-                // Меню опций (горизонтальное троеточие в стиле Notion)
-                if (onRename != null || onDelete != null)
-                  SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: PopupMenuButton<String>(
-                      padding: EdgeInsets.zero,
-                      icon: const Icon(
-                        Icons.more_horiz_rounded,
-                        size: 20,
-                        color: AppColors.textTertiary,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: const BorderSide(color: AppColors.outlineVariant),
-                      ),
-                      onSelected: (value) {
-                        if (value == 'rename') {
-                          onRename?.call();
-                        } else if (value == 'delete') {
-                          onDelete?.call();
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        if (onRename != null)
-                          PopupMenuItem(
-                            value: 'rename',
-                            height: 38,
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.edit_outlined,
-                                  size: 16,
-                                  color: AppColors.textDark,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  context.l10n.renameListAction,
-                                  style: AppTextStyles.bodyPrimary
-                                      .copyWith(fontSize: 13),
-                                ),
-                              ],
+                // Единая лаконичная кнопка редактирования списка в стиле Notion
+                if (onEdit != null || onRename != null)
+                  Tooltip(
+                    message: context.l10n.editListAction,
+                    child: SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(7),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(7),
+                          splashColor: Colors.transparent,
+                          highlightColor: AppColors.surfaceVariant,
+                          onTap: onEdit ?? onRename,
+                          child: const Center(
+                            child: Icon(
+                              Icons.edit_outlined,
+                              size: 16.5,
+                              color: AppColors.textTertiary,
                             ),
                           ),
-                        if (onDelete != null)
-                          PopupMenuItem(
-                            value: 'delete',
-                            height: 38,
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 16,
-                                  color: AppColors.error,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  context.l10n.deleteListAction,
-                                  style: AppTextStyles.bodyPrimary.copyWith(
-                                    color: AppColors.error,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
+                        ),
+                      ),
                     ),
                   ),
               ],

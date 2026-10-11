@@ -138,7 +138,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       userId: currentUserId,
                     ),
 
-                    const SizedBox(height: AppSpacing.xl),
+                    const SizedBox(height: 18),
 
                     // 2. Блок семьи
                     SettingsFamilyCard(
@@ -149,21 +149,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       controller: _controller,
                     ),
 
-                    const SizedBox(height: AppSpacing.xl),
+                    const SizedBox(height: 18),
 
-                    // 3. Блок основных настроек
+                    // 3. Блок справочников и данных (Кастомные магазины и теги)
+                    const SettingsCatalogsCard(),
+
+                    const SizedBox(height: 18),
+
+                    // 4. Блок основных настроек приложения
                     SettingsPreferencesCard(
                       controller: _controller,
                     ),
 
-                    const SizedBox(height: AppSpacing.xl),
+                    const SizedBox(height: 18),
 
-                    // 4. Блок поддержки и выхода из аккаунта
+                    // 5. Блок поддержки, версии и выхода из аккаунта
                     SettingsSupportCard(
                       controller: _controller,
                     ),
 
-                    const SizedBox(height: AppSpacing.xl),
+                    const SizedBox(height: 24),
                   ]),
                 ),
               ),

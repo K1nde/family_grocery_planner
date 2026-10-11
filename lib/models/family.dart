@@ -12,6 +12,7 @@ class Family {
   final String shoppingListId;
   final List<String> customStores;
   final List<String> customTags;
+  final double? monthlyBudget;
 
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -24,6 +25,7 @@ class Family {
     this.memberIds = const [],
     this.customStores = const [],
     this.customTags = const [],
+    this.monthlyBudget,
     String? shoppingListId,
     this.createdAt,
     this.updatedAt,
@@ -36,6 +38,7 @@ class Family {
     List<String>? memberIds,
     List<String>? customStores,
     List<String>? customTags,
+    double? monthlyBudget,
     String? inviteCode,
     String? shoppingListId,
     DateTime? createdAt,
@@ -48,6 +51,7 @@ class Family {
       memberIds: memberIds ?? this.memberIds,
       customStores: customStores ?? this.customStores,
       customTags: customTags ?? this.customTags,
+      monthlyBudget: monthlyBudget ?? this.monthlyBudget,
       inviteCode: inviteCode ?? this.inviteCode,
       shoppingListId: shoppingListId ?? this.shoppingListId,
       createdAt: createdAt ?? this.createdAt,
@@ -63,6 +67,7 @@ class Family {
       memberIds: List<String>.from(data['memberIds'] as List? ?? []),
       customStores: List<String>.from(data['customStores'] as List? ?? []),
       customTags: List<String>.from(data['customTags'] as List? ?? []),
+      monthlyBudget: (data['monthlyBudget'] as num?)?.toDouble(),
       inviteCode: data['inviteCode'] as String? ?? '',
       shoppingListId: data['shoppingListId'] as String? ?? id,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
@@ -77,6 +82,7 @@ class Family {
       'memberIds': memberIds,
       'customStores': customStores,
       'customTags': customTags,
+      if (monthlyBudget != null) 'monthlyBudget': monthlyBudget,
       'inviteCode': inviteCode,
       'shoppingListId': shoppingListId,
       'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : null,

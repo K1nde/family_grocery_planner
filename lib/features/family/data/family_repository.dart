@@ -148,6 +148,22 @@ class FamilyRepository {
     });
   }
 
+  /// Обновляет месячный лимит бюджета семьи. Если budget == null, бюджет сбрасывается.
+  Future<void> updateMonthlyBudget(String familyId, double? budget) async {
+    await _col.doc(familyId).update({
+      'monthlyBudget': budget,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Обновляет название семьи
+  Future<void> updateFamilyName(String familyId, String newName) async {
+    await _col.doc(familyId).update({
+      'name': newName.trim(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   /// Генерирует 6-символьный invite code.
   String _generateInviteCode() => generateInviteCode();
 }

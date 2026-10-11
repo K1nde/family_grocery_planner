@@ -519,5 +519,223 @@
         "type": "String"
       }
     }
-  }
+  },
+  "changeListIconAction": "Изменить иконку",
+  "listProgressBought": "{purchased} из {total} куплено",
+  "@listProgressBought": {
+    "placeholders": {
+      "purchased": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "listIconTitle": "Иконка списка",
+  "newListPlaceholder": "Новый список...",
+  "editListTitle": "Редактировать список",
+  "editListAction": "Редактировать",
+  "filterSectionStores": "МАГАЗИНЫ",
+  "filterSectionTags": "ТЕГИ",
+  "filterSectionAuthors": "АВТОРЫ",
+  "filterResetAll": "Сбросить все",
+  "filterResetSection": "Сбросить",
+  "filterNoTag": "Без категории",
+  "filterCountLabel": "Фильтры: {count}",
+  "@filterCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterEmptyOptions": "Нет доступных фильтров",
+  "allListsScope": "Все списки",
+  "statsPeriodMonth": "Этот месяц",
+  "statsPeriodPrevMonth": "Прошлый месяц",
+  "statsPeriodWeek": "Последние 7 дней",
+  "statsPeriodAllTime": "За всё время",
+  "statsTotalSpentLabel": "ПОТРАЧЕНО",
+  "statsPlannedLabel": "В ПЛАНАХ",
+  "statsAvgItemPrice": "СРЕДНИЙ ТОВАР",
+  "statsStoreBreakdown": "Магазины",
+  "statsTagBreakdown": "Категории и теги",
+  "statsNoDataForPeriod": "Нет покупок за этот период",
+  "statsNoDataPrompt": "Завершенные покупки появятся здесь с разбивкой по ценам.",
+  "statsBoughtItemsCount": "{count, plural, one{{count} товар куплен} few{{count} товара куплено} many{{count} товаров куплено} other{{count} куплено}}",
+  "@statsBoughtItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsPlannedItemsCount": "{count, plural, one{{count} товар в плане} few{{count} товара в плане} many{{count} товаров в плане} other{{count} в плане}}",
+  "@statsPlannedItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsBudgetTitle": "Семейный бюджет",
+  "statsBudgetSetAction": "Задать",
+  "statsBudgetEditAction": "Изменить",
+  "statsBudgetSpentOf": "Потрачено {spent} из {budget}",
+  "@statsBudgetSpentOf": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetSpentExceeded": "Потрачено {spent} при лимите {budget}",
+  "@statsBudgetSpentExceeded": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetRemaining": "Осталось {remaining}",
+  "@statsBudgetRemaining": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetOver": "Превышение на {amount}",
+  "@statsBudgetOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetDialogTitle": "Бюджет на месяц",
+  "statsBudgetDialogHint": "Лимит на месяц, например 500",
+  "statsBudgetDialogSave": "Сохранить",
+  "statsBudgetDialogRemove": "Сбросить бюджет",
+  "statsBudgetPacingOnTrack": "Темп в норме: прогноз {projected} к концу месяца",
+  "@statsBudgetPacingOnTrack": {
+    "placeholders": {
+      "projected": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetPacingWarning": "Превышение темпа: прогноз {projected} к концу месяца",
+  "@statsBudgetPacingWarning": {
+    "placeholders": {
+      "projected": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBudgetNoBudgetPrompt": "Установите лимит расходов для контроля темпа трат семьи",
+  "statsInsightsTitle": "Инсайты и наблюдения",
+  "statsTopItemsInsight": "Самые крупные покупки: {items}",
+  "@statsTopItemsInsight": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "statsPlannedVsSpentInsight": "В планах еще {count, plural, one{{count} позиция} few{{count} позиции} many{{count} позиций} other{{count} позиций}} на сумму {amount}",
+  "@statsPlannedVsSpentInsight": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statsAverageReceiptInsight": "Средняя стоимость купленной позиции: {amount}",
+  "@statsAverageReceiptInsight": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statsSavingsInsight": "Покупки по списку помогают сохранять фокус и избегать спонтанных трат",
+  "statsFamilyContributionTitle": "Вклад участников семьи",
+  "statsFamilyContributionItems": "{count} поз.",
+  "@statsFamilyContributionItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsProBadge": "Pro",
+  "statsProTeaserTitle": "Family Grocery Intelligence",
+  "statsProTeaserSubtitle": "Продвинутый финансовый контроль и оптимизация покупок",
+  "statsProTeaserAction": "Возможности Pro",
+  "statsProFeatureExport": "Экспорт отчетов в Excel, PDF и Notion",
+  "statsProFeatureAi": "ИИ-прогноз регулярных покупок и экономии",
+  "statsProFeaturePriceCompare": "Сравнение цен на корзину между магазинами",
+  "statsProModalTitle": "Возможности подписки Pro",
+  "statsProModalClose": "Закрыть",
+  "statsProModalComingSoon": "Раздел находится в активной разработке. Скоро станет доступен!",
+  "settingsSectionAccount": "МОЙ АККАУНТ",
+  "settingsSectionFamily": "СЕМЕЙНОЕ ПРОСТРАНСТВО",
+  "settingsSectionCatalogs": "СПРАВОЧНИКИ И ДАННЫЕ",
+  "settingsSectionPreferences": "НАСТРОЙКИ ПРИЛОЖЕНИЯ",
+  "settingsSectionSupport": "ПОМОЩЬ И АККАУНТ",
+  "changePhotoAction": "Сменить фото",
+  "familyRenameAction": "Переименовать",
+  "renameFamilyDialogTitle": "Переименовать семью",
+  "renameFamilyDialogHint": "Название семьи",
+  "renameFamilyDialogSave": "Сохранить",
+  "familyRenamedSuccess": "Название семьи обновлено",
+  "familyInviteCodeChip": "Код: {code}",
+  "@familyInviteCodeChip": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "familyInviteCodeCopied": "Код семьи скопирован",
+  "customStoresCountBadge": "{count, plural, one{{count} магазин} few{{count} магазина} many{{count} магазинов} other{{count} магазинов}}",
+  "@customStoresCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customTagsCountBadge": "{count, plural, one{{count} тег} few{{count} тега} many{{count} тегов} other{{count} тегов}}",
+  "@customTagsCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "planBadgePro": "PRO",
+  "planBadgeFree": "Базовый",
+  "appVersionLabel": "Версия {version}",
+  "@appVersionLabel": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsItemTagsSubtitle": "Категории и цветовые метки",
+  "settingsItemLanguageSubtitle": "Язык интерфейса",
+  "settingsItemProSubtitle": "Экспорт отчетов и умные инсайты"
 }
