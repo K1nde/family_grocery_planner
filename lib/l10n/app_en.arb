@@ -737,5 +737,9 @@
   },
   "settingsItemTagsSubtitle": "Categories & color markers",
   "settingsItemLanguageSubtitle": "Interface language",
-  "settingsItemProSubtitle": "Export reports & smart insights"
+  "settingsItemProSubtitle": "Export reports & smart insights",
+  "groupingNoGroups": "No groups",
+  "groupingNoGrouping": "No grouping",
+  "groupingByTags": "By tags",
+  "groupingByStores": "By stores"
 }

@@ -737,5 +737,9 @@
   },
   "settingsItemTagsSubtitle": "Категории и цветовые метки",
   "settingsItemLanguageSubtitle": "Язык интерфейса",
-  "settingsItemProSubtitle": "Экспорт отчетов и умные инсайты"
+  "settingsItemProSubtitle": "Экспорт отчетов и умные инсайты",
+  "groupingNoGroups": "Без групп",
+  "groupingNoGrouping": "Без группировки",
+  "groupingByTags": "По тегам",
+  "groupingByStores": "По магазинам"
 }

@@ -7,6 +7,8 @@ import 'package:family_grocery_planner/features/tags/providers/tags_provider.dar
 import 'package:family_grocery_planner/l10n/app_localizations.dart';
 import 'package:family_grocery_planner/models/family.dart';
 import 'package:family_grocery_planner/ui/screens/settings/controllers/settings_controller.dart';
+import 'package:family_grocery_planner/ui/screens/settings/stores_settings_screen.dart';
+import 'package:family_grocery_planner/ui/screens/settings/tags_settings_screen.dart';
 import 'package:family_grocery_planner/ui/screens/settings/widgets/settings_family_card.dart';
 import 'package:family_grocery_planner/ui/screens/settings/widgets/settings_profile_card.dart';
 import 'package:family_grocery_planner/ui/screens/settings/widgets/settings_section_cards.dart';
@@ -15,6 +17,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 class MockCustomStoresNotifier extends CustomStoresNotifier {
   @override
   List<String> build() => ['Walmart', 'Costco'];
+
+  @override
+  Future<void> deleteStore(String name) async {
+    state = state.where((s) => !s.contains(name)).toList();
+  }
 }
 
 class MockCustomTagsNotifier extends CustomTagsNotifier {
@@ -22,6 +29,11 @@ class MockCustomTagsNotifier extends CustomTagsNotifier {
   List<ItemTag> build() => const [
         ItemTag(id: '1', name: 'Молочка', colorValue: 0xFF2196F3),
       ];
+
+  @override
+  Future<void> deleteTag(String tagId) async {
+    state = state.where((t) => t.id != tagId).toList();
+  }
 }
 
 void main() {
@@ -142,6 +154,173 @@ void main() {
       expect(find.text('2 магазина'), findsOneWidget);
       expect(find.text('Управление тегами'), findsOneWidget);
       expect(find.text('1 тег'), findsOneWidget);
+    });
+
+    testWidgets('tapping stores opens StoresSettingsScreen and expands add store form', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            customStoresProvider.overrideWith(MockCustomStoresNotifier.new),
+            customTagsProvider.overrideWith(MockCustomTagsNotifier.new),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: Locale('ru'),
+            home: Scaffold(
+              body: SettingsCatalogsCard(),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Tap stores tile
+      await tester.tap(find.text('Магазины'));
+      await tester.pumpAndSettle();
+
+      // StoresSettingsScreen is open
+      expect(find.byType(StoresSettingsScreen), findsOneWidget);
+      expect(find.text('Стандартные сети'), findsOneWidget);
+      expect(find.text('Мои магазины'), findsOneWidget);
+
+      // Tap add store button at bottom of card
+      await tester.tap(find.text('Добавить магазин'));
+      await tester.pumpAndSettle();
+
+      // Store form expands on the screen
+      expect(find.text('Название магазина'), findsOneWidget);
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+      // Dismiss store form
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('tapping tags opens TagsSettingsScreen and expands add tag form', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            customStoresProvider.overrideWith(MockCustomStoresNotifier.new),
+            customTagsProvider.overrideWith(MockCustomTagsNotifier.new),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: Locale('ru'),
+            home: Scaffold(
+              body: SettingsCatalogsCard(),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Tap tags tile
+      await tester.tap(find.text('Управление тегами'));
+      await tester.pumpAndSettle();
+
+      // TagsSettingsScreen is open
+      expect(find.byType(TagsSettingsScreen), findsOneWidget);
+      expect(find.text('Молочка'), findsOneWidget);
+
+      // Tap add tag button at bottom of card
+      await tester.tap(find.text('Добавить тег'));
+      await tester.pumpAndSettle();
+
+      // Tag form expands on the screen
+      expect(find.text('Название тега'), findsOneWidget);
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+      // Dismiss tag form
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('tapping custom store opens edit form, and swiping triggers delete dialog', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            customStoresProvider.overrideWith(MockCustomStoresNotifier.new),
+            customTagsProvider.overrideWith(MockCustomTagsNotifier.new),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: Locale('ru'),
+            home: Scaffold(
+              body: SettingsCatalogsCard(),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Open StoresSettingsScreen
+      await tester.tap(find.text('Магазины'));
+      await tester.pumpAndSettle();
+
+      // Tap on custom store 'Costco' to open edit form
+      await tester.tap(find.text('Costco'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Редактировать магазин'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
+
+      // Swipe 'Costco' to the left to trigger delete dialog
+      await tester.drag(find.text('Costco'), const Offset(-100, 0));
+      await tester.pumpAndSettle();
+
+      // Confirmation dialog appears
+      expect(find.text('Удалить магазин'), findsOneWidget);
+      await tester.tap(find.text('Отмена'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('tapping custom tag opens edit form, and swiping triggers delete dialog', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            customStoresProvider.overrideWith(MockCustomStoresNotifier.new),
+            customTagsProvider.overrideWith(MockCustomTagsNotifier.new),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: Locale('ru'),
+            home: Scaffold(
+              body: SettingsCatalogsCard(),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Open TagsSettingsScreen
+      await tester.tap(find.text('Управление тегами'));
+      await tester.pumpAndSettle();
+
+      // Tap on custom tag 'Молочка' to open edit form
+      await tester.tap(find.text('Молочка'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Редактировать тег'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
+
+      // Swipe 'Молочка' to the left to trigger delete dialog
+      await tester.drag(find.text('Молочка'), const Offset(-100, 0));
+      await tester.pumpAndSettle();
+
+      // Confirmation dialog appears
+      expect(find.text('Удалить тег'), findsOneWidget);
+      await tester.tap(find.text('Отмена'));
+      await tester.pumpAndSettle();
     });
   });
 

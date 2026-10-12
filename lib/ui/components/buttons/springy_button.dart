@@ -81,10 +81,7 @@ class _SpringyButtonState extends State<SpringyButton>
           scale: _scaleAnimation.value,
           child: child,
         ),
-        child: IgnorePointer(
-          ignoring: true, // Игнорирует внутренние клики, чтобы GestureDetector управлял событием
-          child: widget.child,
-        ),
+        child: widget.child,
       ),
     );
   }

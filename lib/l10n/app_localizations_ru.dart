@@ -1451,4 +1451,16 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsItemProSubtitle => 'Экспорт отчетов и умные инсайты';
+
+  @override
+  String get groupingNoGroups => 'Без групп';
+
+  @override
+  String get groupingNoGrouping => 'Без группировки';
+
+  @override
+  String get groupingByTags => 'По тегам';
+
+  @override
+  String get groupingByStores => 'По магазинам';
 }

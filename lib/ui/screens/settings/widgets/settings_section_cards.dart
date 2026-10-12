@@ -8,8 +8,8 @@ import '../../../../features/tags/providers/tags_provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../controllers/settings_controller.dart';
-import '../custom_stores_sheet.dart';
-import '../custom_tags_sheet.dart';
+import '../stores_settings_screen.dart';
+import '../tags_settings_screen.dart';
 import 'language_picker_sheet.dart';
 import 'notification_settings_sheet.dart';
 import 'settings_dialogs.dart';
@@ -160,7 +160,7 @@ class SettingsCatalogsCard extends ConsumerWidget {
                     ),
                   ),
                 ),
-                onTap: () => CustomStoresSettingsSheet.show(context),
+                onTap: () => StoresSettingsScreen.show(context),
               ),
 
               const Divider(height: 1, thickness: 1, color: AppColors.divider),
@@ -189,7 +189,7 @@ class SettingsCatalogsCard extends ConsumerWidget {
                     ),
                   ),
                 ),
-                onTap: () => CustomTagsSettingsSheet.show(context),
+                onTap: () => TagsSettingsScreen.show(context),
               ),
             ],
           ),

@@ -25,6 +25,7 @@ import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/store_selector.dart';
 import '../../components/fields/tag_selector.dart';
+import '../../components/popovers/notion_anchored_popover.dart';
 import '../../components/states/empty_state.dart';
 import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
@@ -68,6 +69,7 @@ class _SingleShoppingListScreenState
   Set<String>? _selectedAuthors;
   Set<String>? _selectedTagIds;
   GroupingMode _currentGrouping = GroupingMode.none;
+  final GlobalKey _groupingButtonKey = GlobalKey();
   final GlobalKey _filterButtonKey = GlobalKey();
 
   @override
@@ -539,14 +541,11 @@ class _SingleShoppingListScreenState
     List<AppStore> allStores, {
     double totalListPrice = 0.0,
   }) {
-    final isRussian =
-        Localizations.localeOf(context).languageCode.startsWith('ru');
-
     // 1. Grouping label
     final groupingLabel = switch (_currentGrouping) {
-      GroupingMode.none => isRussian ? 'Без групп' : 'No groups',
-      GroupingMode.tag => isRussian ? 'По тегам' : 'By tags',
-      GroupingMode.store => isRussian ? 'По магазинам' : 'By stores',
+      GroupingMode.none => context.l10n.groupingNoGroups,
+      GroupingMode.tag => context.l10n.groupingByTags,
+      GroupingMode.store => context.l10n.groupingByStores,
     };
 
     // 2. Active filters count
@@ -573,29 +572,30 @@ class _SingleShoppingListScreenState
           const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
       child: Row(
         children: [
-          // 1. Grouping dropdown pill
+          // 1. Grouping dropdown pill (opens Notion Anchored Popover)
           _buildNotionDropdownPill<GroupingMode>(
+            anchorKey: _groupingButtonKey,
             icon: _currentGrouping != GroupingMode.none
                 ? Icons.grid_view_rounded
                 : Icons.format_list_bulleted_rounded,
             label: groupingLabel,
             isActive: _currentGrouping != GroupingMode.none,
-            itemBuilder: (ctx) => [
-              _buildNotionMenuItem(
+            items: [
+              NotionDropdownMenuItem(
                 value: GroupingMode.none,
-                title: isRussian ? 'Без группировки' : 'No grouping',
+                title: context.l10n.groupingNoGrouping,
                 icon: Icons.format_list_bulleted_rounded,
                 isSelected: _currentGrouping == GroupingMode.none,
               ),
-              _buildNotionMenuItem(
+              NotionDropdownMenuItem(
                 value: GroupingMode.tag,
-                title: isRussian ? 'По тегам' : 'By tags',
+                title: context.l10n.groupingByTags,
                 icon: Icons.local_offer_outlined,
                 isSelected: _currentGrouping == GroupingMode.tag,
               ),
-              _buildNotionMenuItem(
+              NotionDropdownMenuItem(
                 value: GroupingMode.store,
-                title: isRussian ? 'По магазинам' : 'By stores',
+                title: context.l10n.groupingByStores,
                 icon: Icons.storefront_outlined,
                 isSelected: _currentGrouping == GroupingMode.store,
               ),

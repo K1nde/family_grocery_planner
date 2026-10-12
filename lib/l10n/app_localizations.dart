@@ -2545,6 +2545,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export reports & smart insights'**
   String get settingsItemProSubtitle;
+
+  /// No description provided for @groupingNoGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'No groups'**
+  String get groupingNoGroups;
+
+  /// No description provided for @groupingNoGrouping.
+  ///
+  /// In en, this message translates to:
+  /// **'No grouping'**
+  String get groupingNoGrouping;
+
+  /// No description provided for @groupingByTags.
+  ///
+  /// In en, this message translates to:
+  /// **'By tags'**
+  String get groupingByTags;
+
+  /// No description provided for @groupingByStores.
+  ///
+  /// In en, this message translates to:
+  /// **'By stores'**
+  String get groupingByStores;
 }
 
 class _AppLocalizationsDelegate

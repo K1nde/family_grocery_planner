@@ -1442,4 +1442,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsItemProSubtitle => 'Export reports & smart insights';
+
+  @override
+  String get groupingNoGroups => 'No groups';
+
+  @override
+  String get groupingNoGrouping => 'No grouping';
+
+  @override
+  String get groupingByTags => 'By tags';
+
+  @override
+  String get groupingByStores => 'By stores';
 }
