@@ -5,7 +5,6 @@ import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../features/items/utils/product_icon_resolver.dart';
 import '../../../components/buttons/springy_button.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../controllers/item_form_controller.dart';
@@ -30,27 +29,31 @@ class ItemFormVoiceSection extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: AppRadius.largeBorder,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isListening ? AppColors.primaryAccent : AppColors.divider,
-          width: isListening ? 1.5 : 1.0,
+          color: isListening
+              ? const Color(0xFF9065B0)
+              : AppColors.outlineVariant,
+          width: 1.0,
         ),
-        
       ),
       child: Column(
         children: [
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(6),
+                width: 28,
+                height: 28,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryAccent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
+                  color: const Color(0xFFF4F0F7),
+                  borderRadius: BorderRadius.circular(7),
                 ),
-                child: const Icon(
-                  Icons.mic_rounded,
-                  size: 16,
-                  color: AppColors.primaryShadow,
+                child: const Center(
+                  child: Icon(
+                    Icons.mic_rounded,
+                    size: 16,
+                    color: Color(0xFF9065B0),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -59,6 +62,7 @@ class ItemFormVoiceSection extends StatelessWidget {
                   context.l10n.voiceInputTitle,
                   style: AppTextStyles.titleMedium.copyWith(
                     fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -83,27 +87,42 @@ class ItemFormVoiceSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
-          // Анимированная кнопка микрофона
+          // Анимированная кнопка микрофона в стиле Notion
           Center(
             child: SpringyButton(
-              scaleDown: 0.90,
+              scaleDown: 0.94,
               onTap: () => controller.toggleVoiceListening(
                 localeCode: localeCode,
               ),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 240),
-                width: 64,
-                height: 64,
+                duration: const Duration(milliseconds: 200),
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color:
-                      isListening ? AppColors.error : AppColors.primaryAccent,
-                  
+                  color: isListening
+                      ? const Color(0xFFD44C47)
+                      : const Color(0xFFF4F0F7),
+                  border: Border.all(
+                    color: isListening
+                        ? const Color(0xFFD44C47)
+                        : const Color(0xFF9065B0).withValues(alpha: 0.25),
+                    width: 1.0,
+                  ),
+                  boxShadow: isListening
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFFD44C47).withValues(alpha: 0.25),
+                            blurRadius: 12,
+                            offset: const Offset(0, 3),
+                          ),
+                        ]
+                      : null,
                 ),
                 child: Icon(
                   isListening ? Icons.stop_rounded : Icons.mic_rounded,
-                  color: Colors.white,
-                  size: 30,
+                  color: isListening ? Colors.white : const Color(0xFF9065B0),
+                  size: 26,
                 ),
               ),
             ),
@@ -116,35 +135,49 @@ class ItemFormVoiceSection extends StatelessWidget {
                 ? context.l10n.voiceListening
                 : context.l10n.voiceInputPrompt,
             style: AppTextStyles.bodySecondary.copyWith(
-              fontWeight: isListening ? FontWeight.w700 : FontWeight.w500,
-              color: isListening ? AppColors.error : AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: isListening ? FontWeight.w600 : FontWeight.w500,
+              color: isListening
+                  ? const Color(0xFFD44C47)
+                  : AppColors.textSecondary,
             ),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
-          // Поле ввода/распознавания текста речи
-          TextField(
-            controller: controller.voiceTextController,
-            maxLines: 2,
-            style: AppTextStyles.bodyPrimary,
-            decoration: InputDecoration(
-              hintText: context.l10n.voiceInputExample,
-              hintStyle: AppTextStyles.bodySecondary.copyWith(
-                color: AppColors.textTertiary,
-              ),
-              filled: true,
-              fillColor: AppColors.segmentBackground,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: AppRadius.mediumBorder,
-                borderSide: BorderSide.none,
+          // Поле ввода/распознавания текста речи в стиле Notion
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: AppColors.outlineVariant,
+                width: 1.0,
               ),
             ),
-            onChanged: controller.handleVoiceInput,
+            child: TextField(
+              controller: controller.voiceTextController,
+              onTapOutside: (_) =>
+                  FocusManager.instance.primaryFocus?.unfocus(),
+              maxLines: 2,
+              style: AppTextStyles.bodyPrimary.copyWith(fontSize: 13),
+              decoration: InputDecoration(
+                hintText: context.l10n.voiceInputExample,
+                hintStyle: AppTextStyles.bodySecondary.copyWith(
+                  color: AppColors.textTertiary,
+                  fontSize: 13,
+                ),
+                filled: false,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+              ),
+              onChanged: controller.handleVoiceInput,
+            ),
           ),
           const SizedBox(height: 8),
 
@@ -155,11 +188,11 @@ class ItemFormVoiceSection extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppColors.primaryAccent.withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(12),
+                color: const Color(0xFFEDF3EC),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: AppColors.primaryAccent.withValues(alpha: 0.3),
-                  width: 1.2,
+                  color: const Color(0xFF448361).withValues(alpha: 0.25),
+                  width: 1.0,
                 ),
               ),
               child: Column(
@@ -170,14 +203,14 @@ class ItemFormVoiceSection extends StatelessWidget {
                       const Icon(
                         Icons.checklist_rounded,
                         size: 16,
-                        color: AppColors.primaryShadow,
+                        color: Color(0xFF448361),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         context.l10n.itemsFoundCount(controller.parsedVoiceItems.length),
                         style: AppTextStyles.labelSmall.copyWith(
                           fontWeight: FontWeight.w700,
-                          color: AppColors.primaryShadow,
+                          color: const Color(0xFF448361),
                         ),
                       ),
                       const Spacer(),

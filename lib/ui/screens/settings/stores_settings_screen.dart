@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,12 +9,12 @@ import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/stores/models/app_store.dart';
 import '../../../features/stores/providers/stores_provider.dart';
 import '../../../features/stores/services/stores_service.dart';
-import '../../components/app_top_bar.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/cards/swipeable_settings_tile.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/store_selector.dart';
+import '../../components/states/empty_state.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
@@ -26,8 +27,9 @@ class StoresSettingsScreen extends ConsumerStatefulWidget {
   const StoresSettingsScreen({super.key});
 
   static Future<void> show(BuildContext context) {
-    return Navigator.of(context).push(
-      MaterialPageRoute(
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
         builder: (_) => const StoresSettingsScreen(),
       ),
     );
@@ -48,13 +50,15 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
   }
 
   Future<void> _openAddStore() async {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
+    if (!mounted) return;
     await StoreFormScreen.show(context);
   }
 
   Future<void> _openEditStore(String rawStore) async {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     final store = StoresService.deserializeStore(rawStore);
+    if (!mounted) return;
     await StoreFormScreen.show(context, initialStore: store);
   }
 
@@ -246,9 +250,40 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        title: context.l10n.storesSettings,
-        showBackButton: true,
+      appBar: AppBar(
+        backgroundColor: AppColors.background,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.close_rounded,
+            size: 22,
+            color: AppColors.textPrimary,
+          ),
+          onPressed: () {
+            unawaited(HapticFeedback.selectionClick());
+            Navigator.of(context).pop();
+          },
+          tooltip: context.l10n.cancel,
+        ),
+        titleSpacing: 0,
+        title: Text(
+          context.l10n.storesSettings,
+          style: AppTextStyles.titleMedium.copyWith(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColors.outlineVariant,
+          ),
+        ),
       ),
       body: SafeArea(
         top: false,
@@ -329,16 +364,6 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
                             subtitle: context.l10n.krogerDescription,
                             storeType: StoreType.kroger,
                           ),
-                          const Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: AppColors.outlineVariant,
-                          ),
-                          _buildStandardStoreTile(
-                            name: context.l10n.storeOther,
-                            subtitle: context.l10n.otherStoreDescription,
-                            storeType: StoreType.other,
-                          ),
                         ],
                       ),
                     ),
@@ -347,58 +372,44 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
 
                     // СЕКЦИЯ 2: ПОЛЬЗОВАТЕЛЬСКИЕ МАГАЗИНЫ
                     _buildSectionHeader(context.l10n.customStores),
-                    Container(
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.outlineVariant,
-                          width: 1.0,
+                    if (customStores.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: EmptyState(
+                          imageAsset: MascotAssets.emptyTagsStores,
+                          fallbackIcon: Icons.storefront_outlined,
+                          title: context.l10n.noCustomStoresYet,
+                        ),
+                      )
+                    else
+                      Container(
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.outlineVariant,
+                            width: 1.0,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            for (int i = 0; i < customStores.length; i++) ...[
+                              if (i > 0)
+                                const Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  color: AppColors.outlineVariant,
+                                ),
+                              _buildCustomStoreTile(
+                                rawStore: customStores[i],
+                                isFirst: i == 0,
+                                isLast: i == customStores.length - 1,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                      child: customStores.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 24,
-                              ),
-                              child: Column(
-                                children: [
-                                  const Icon(
-                                    Icons.storefront_outlined,
-                                    size: 32,
-                                    color: AppColors.textTertiary,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    context.l10n.noCustomStoresYet,
-                                    style: AppTextStyles.bodySecondary.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : Column(
-                              children: [
-                                for (int i = 0; i < customStores.length; i++) ...[
-                                  if (i > 0)
-                                    const Divider(
-                                      height: 1,
-                                      thickness: 1,
-                                      color: AppColors.outlineVariant,
-                                    ),
-                                  _buildCustomStoreTile(
-                                    rawStore: customStores[i],
-                                    isFirst: i == 0,
-                                    isLast: i == customStores.length - 1,
-                                  ),
-                                ],
-                              ],
-                            ),
-                    ),
                   ],
                 ),
               ),
@@ -421,7 +432,7 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
                 onTap: _openAddStore,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: AppColors.textPrimary,
                     borderRadius: AppRadius.mediumBorder,
                   ),

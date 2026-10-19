@@ -60,7 +60,7 @@ class NotionBreakdownSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Заголовок секции
+          // Заголовок секции (чистая типографика Notion без лишних иконок)
           Text(
             title,
             style: AppTextStyles.titleMedium.copyWith(
@@ -95,8 +95,8 @@ class NotionBreakdownSection extends StatelessWidget {
               const SizedBox(width: 8),
             ] else ...[
               Container(
-                width: 7,
-                height: 7,
+                width: 8,
+                height: 8,
                 decoration: BoxDecoration(
                   color: item.color,
                   shape: BoxShape.circle,
@@ -130,19 +130,19 @@ class NotionBreakdownSection extends StatelessWidget {
             ),
             const SizedBox(width: 6),
 
-            // Процентная плашка
+            // Спокойная нейтральная процентная плашка
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
               decoration: BoxDecoration(
-                color: AppColors.surfaceVariant,
+                color: const Color(0xFFF1F1EF),
                 borderRadius: BorderRadius.circular(5),
               ),
               child: Text(
                 percentText,
                 style: const TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
+                  color: Color(0xFF787774),
                 ),
               ),
             ),
@@ -150,7 +150,7 @@ class NotionBreakdownSection extends StatelessWidget {
         ),
         const SizedBox(height: 5),
 
-        // Тонкий Notion прогресс-бар
+        // Тонкий Notion прогресс-бар в цвете магазина/тега
         ClipRRect(
           borderRadius: BorderRadius.circular(3),
           child: SizedBox(
@@ -158,7 +158,7 @@ class NotionBreakdownSection extends StatelessWidget {
             child: Stack(
               children: [
                 Container(
-                  color: AppColors.outlineVariant.withValues(alpha: 0.5),
+                  color: const Color(0xFFF1F1EF),
                 ),
                 FractionallySizedBox(
                   widthFactor: item.percentage.clamp(0.0, 1.0),

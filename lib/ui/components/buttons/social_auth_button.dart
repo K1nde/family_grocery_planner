@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
-import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import 'springy_button.dart';
@@ -35,10 +34,12 @@ class SocialAuthButton extends StatelessWidget {
         child: Container(
           constraints: BoxConstraints(minHeight: minHeight),
           decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: AppRadius.mediumBorder,
-            border: Border.all(color: AppColors.divider),
-            
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: AppColors.outlineVariant,
+              width: 1.0,
+            ),
           ),
           child: Padding(
             padding: padding,

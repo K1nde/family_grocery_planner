@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../buttons/springy_button.dart';
 
 /// Плавающий диалог подтверждения действия в стиле Notion.
 Future<bool?> showAppConfirmDialog(
@@ -20,31 +21,31 @@ Future<bool?> showAppConfirmDialog(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'AppConfirmDialog',
-    barrierColor: Colors.black.withValues(alpha: 0.35),
-    transitionDuration: const Duration(milliseconds: 180),
+    barrierColor: Colors.black.withValues(alpha: 0.25),
+    transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (dialogCtx, anim1, anim2) {
       return Center(
         child: Material(
           color: Colors.transparent,
           child: Container(
             width: MediaQuery.of(dialogCtx).size.width * 0.88,
-            constraints: const BoxConstraints(maxWidth: 360),
+            constraints: const BoxConstraints(maxWidth: 350),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: AppColors.outlineVariant,
                 width: 1.0,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
+                  color: Colors.black.withValues(alpha: 0.10),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
               ],
             ),
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -53,11 +54,11 @@ Future<bool?> showAppConfirmDialog(
                   title,
                   style: AppTextStyles.titleMedium.copyWith(
                     fontWeight: FontWeight.w700,
-                    fontSize: 16,
+                    fontSize: 15.5,
                     color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   message,
                   style: AppTextStyles.bodyPrimary.copyWith(
@@ -66,49 +67,50 @@ Future<bool?> showAppConfirmDialog(
                     height: 1.45,
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => Navigator.of(dialogCtx).pop(false),
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
+                          horizontal: 12,
+                          vertical: 8,
                         ),
-                      ),
-                      onPressed: () => Navigator.of(dialogCtx).pop(false),
-                      child: Text(
-                        effectiveCancel,
-                        style: const TextStyle(fontSize: 13),
+                        child: Text(
+                          effectiveCancel,
+                          style: AppTextStyles.bodySecondary.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isDestructive
-                            ? AppColors.error
-                            : AppColors.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
+                    SpringyButton(
+                      scaleDown: 0.96,
+                      onTap: () => Navigator.of(dialogCtx).pop(true),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDestructive
+                              ? AppColors.error
+                              : AppColors.textPrimary,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 9,
-                        ),
-                      ),
-                      onPressed: () => Navigator.of(dialogCtx).pop(true),
-                      child: Text(
-                        effectiveConfirm,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                        child: Text(
+                          effectiveConfirm,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -121,13 +123,12 @@ Future<bool?> showAppConfirmDialog(
       );
     },
     transitionBuilder: (ctx, anim1, anim2, child) {
-      return ScaleTransition(
-        scale: CurvedAnimation(
-          parent: anim1,
-          curve: Curves.easeOutCubic,
-        ),
-        child: FadeTransition(
-          opacity: anim1,
+      return FadeTransition(
+        opacity: anim1,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.95, end: 1.0).animate(
+            CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic),
+          ),
           child: child,
         ),
       );

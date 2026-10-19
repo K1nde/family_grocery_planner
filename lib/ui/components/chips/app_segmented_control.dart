@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/app_colors.dart';
-import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
 
 class AppSegmentItem<T> {
@@ -34,16 +33,16 @@ class AppSegmentedControl<T> extends StatelessWidget {
     final selectedIndex = items.indexWhere((item) => item.value == selectedValue);
     final count = items.length;
     const double padding = 3.0;
-    const double radius = AppRadius.medium;
+    const double radius = 8.0;
 
     return Container(
       padding: const EdgeInsets.all(padding),
       decoration: BoxDecoration(
-        color: AppColors.segmentBackground,
+        color: const Color(0xFFEFEFED),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-          color: AppColors.divider.withValues(alpha: 0.5),
-          width: 1,
+          color: AppColors.outlineVariant,
+          width: 1.0,
         ),
       ),
       child: LayoutBuilder(
@@ -56,7 +55,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
             children: [
               // Sliding active pill indicator
               AnimatedPositioned(
-                duration: const Duration(milliseconds: 220),
+                duration: const Duration(milliseconds: 200),
                 curve: Curves.easeInOutCubic,
                 left: safeIndex * itemWidth,
                 top: 0,
@@ -66,7 +65,17 @@ class AppSegmentedControl<T> extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     borderRadius: BorderRadius.circular(radius - padding),
-                    
+                    border: Border.all(
+                      color: AppColors.outlineVariant,
+                      width: 0.8,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.04),
+                        blurRadius: 3,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
                   ),
                 ),
               ),

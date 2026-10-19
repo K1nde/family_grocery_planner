@@ -8,7 +8,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
-        android:label="family_grocery_planner"
+        android:label="Sambag"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

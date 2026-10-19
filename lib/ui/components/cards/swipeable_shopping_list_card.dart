@@ -16,8 +16,11 @@ class SwipeableShoppingListCard extends StatefulWidget {
     this.totalCost = 0.0,
     required this.authorAvatarIndices,
     required this.isDone,
+    this.isFirst = true,
+    this.isLast = true,
     required this.onToggle,
     required this.onDelete,
+    this.onArchive,
     required this.onTap,
     this.onEdit,
     this.onRename,
@@ -30,8 +33,11 @@ class SwipeableShoppingListCard extends StatefulWidget {
   final double totalCost;
   final List<int> authorAvatarIndices;
   final bool isDone;
+  final bool isFirst;
+  final bool isLast;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
+  final VoidCallback? onArchive;
   final VoidCallback onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onRename;
@@ -87,7 +93,11 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
       });
     } else if (_dragExtent <= -_triggerThreshold) {
       _animateBack(() {
-        widget.onDelete();
+        if (widget.isDone && widget.onArchive != null) {
+          widget.onArchive!();
+        } else {
+          widget.onDelete();
+        }
       });
     } else {
       _animateBack(null);
@@ -111,6 +121,11 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
     final isRightSwipe = _dragExtent > 1.0;
     final isLeftSwipe = _dragExtent < -1.0;
 
+    final borderRadius = BorderRadius.vertical(
+      top: widget.isFirst ? const Radius.circular(14) : Radius.zero,
+      bottom: widget.isLast ? const Radius.circular(14) : Radius.zero,
+    );
+
     return GestureDetector(
       onHorizontalDragUpdate: _onHorizontalDragUpdate,
       onHorizontalDragEnd: _onHorizontalDragEnd,
@@ -125,9 +140,16 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
                     padding:
                         const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                     decoration: BoxDecoration(
-                      color:
-                          isDone ? AppColors.secondary : AppColors.primary,
-                      borderRadius: BorderRadius.circular(14),
+                      color: isDone
+                          ? const Color(0xFFE7F3F8)
+                          : const Color(0xFFEDF3EC),
+                      borderRadius: borderRadius,
+                      border: Border.all(
+                        color: isDone
+                            ? const Color(0xFF337EA9).withValues(alpha: 0.25)
+                            : const Color(0xFF448361).withValues(alpha: 0.25),
+                        width: 1.0,
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -136,15 +158,23 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
                           isDone
                               ? Icons.replay_rounded
                               : Icons.check_circle_outline_rounded,
-                          color: Colors.white,
-                          size: 24,
+                          color: isDone
+                              ? const Color(0xFF337EA9)
+                              : const Color(0xFF448361),
+                          size: 22,
                         ),
                         const SizedBox(width: 8),
                         Text(
                           isDone
                               ? context.l10n.toBuyAction
                               : context.l10n.purchasedSummary,
-                          style: AppTextStyles.authButtonLabel,
+                          style: AppTextStyles.bodyPrimary.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDone
+                                ? const Color(0xFF337EA9)
+                                : const Color(0xFF448361),
+                          ),
                         ),
                       ],
                     ),
@@ -155,22 +185,43 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
                         padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.lg),
                         decoration: BoxDecoration(
-                          color: AppColors.error,
-                          borderRadius: BorderRadius.circular(14),
+                          color: isDone
+                              ? const Color(0xFFF1F1EF)
+                              : const Color(0xFFFDEBEC),
+                          borderRadius: borderRadius,
+                          border: Border.all(
+                            color: isDone
+                                ? AppColors.outlineVariant
+                                : const Color(0xFFD44C47)
+                                    .withValues(alpha: 0.25),
+                            width: 1.0,
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             Text(
-                              context.l10n.deleteAction,
-                              style: AppTextStyles.authButtonLabel,
+                              isDone
+                                  ? context.l10n.archiveAction
+                                  : context.l10n.deleteAction,
+                              style: AppTextStyles.bodyPrimary.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isDone
+                                    ? AppColors.textPrimary
+                                    : const Color(0xFFD44C47),
+                              ),
                             ),
                             const SizedBox(width: 8),
-                            const Icon(
-                              Icons.delete_outline_rounded,
-                              color: Colors.white,
-                              size: 24,
+                            Icon(
+                              isDone
+                                  ? Icons.archive_outlined
+                                  : Icons.delete_outline_rounded,
+                              color: isDone
+                                  ? AppColors.textPrimary
+                                  : const Color(0xFFD44C47),
+                              size: 22,
                             ),
                           ],
                         ),
@@ -188,6 +239,8 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
               totalCost: widget.totalCost,
               authorAvatarIndices: widget.authorAvatarIndices,
               isDone: isDone,
+              isFirst: widget.isFirst,
+              isLast: widget.isLast,
               onTap: widget.onTap,
               onEdit: widget.onEdit ?? widget.onRename,
               onDelete: widget.onDelete,

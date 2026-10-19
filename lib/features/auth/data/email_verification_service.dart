@@ -1,4 +1,5 @@
 // lib/features/auth/data/email_verification_service.dart
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -20,11 +21,34 @@ class EmailVerificationService {
   static const int maxAttempts = 5;
   static const Duration codeValidity = Duration(minutes: 10);
 
+  /// Последний сгенерированный код верификации (для отладки)
+  static String? lastDebugCode;
+
+  /// Последняя ошибка отправки письма
+  static String? lastSendError;
+
+  /// Получает последний сохранённый код из Firestore для email (для отладки в kDebugMode)
+  static Future<String?> getLatestCodeForEmail(String email) async {
+    try {
+      final cleanEmail = email.trim().toLowerCase();
+      final doc = await FirebaseFirestore.instance
+          .collection('email_verifications')
+          .doc(cleanEmail)
+          .get();
+      if (!doc.exists) return null;
+      return doc.data()?['code'] as String?;
+    } catch (e) {
+      debugPrint('Error reading verification code from Firestore: $e');
+      return null;
+    }
+  }
+
   /// Генерирует 6-значный код, сохраняет в Firestore и отправляет письмо.
   Future<String> sendVerificationCode({required String email}) async {
     final cleanEmail = email.trim().toLowerCase();
     final random = Random.secure();
     final code = (100000 + random.nextInt(900000)).toString();
+    lastDebugCode = code;
 
     final now = DateTime.now();
     final expiresAt = now.add(codeValidity);
@@ -42,7 +66,7 @@ class EmailVerificationService {
       debugPrint('📧 [EmailVerification] Code generated and saved for $cleanEmail: $code');
 
       // 2. Отправляем письмо (в фоне, не блокируя UI)
-      _dispatchEmail(email: cleanEmail, code: code);
+      unawaited(_dispatchEmail(email: cleanEmail, code: code));
 
       return code;
     } catch (e) {
@@ -110,10 +134,12 @@ class EmailVerificationService {
         debugPrint('✅ [Brevo API] Email successfully delivered to $email!');
         return true;
       } else {
+        lastSendError = 'Brevo: ${response.statusCode} ${response.body}';
         debugPrint('❌ [Brevo API] Error ${response.statusCode}: ${response.body}');
         return false;
       }
     } catch (e) {
+      lastSendError = 'Brevo request error: $e';
       debugPrint('❌ [Brevo API] Request error: $e');
       return false;
     }
@@ -144,10 +170,12 @@ class EmailVerificationService {
         debugPrint('✅ [Resend API] Email successfully delivered to $email!');
         return true;
       } else {
+        lastSendError = 'Resend: ${response.statusCode} ${response.body}';
         debugPrint('❌ [Resend API] Error ${response.statusCode}: ${response.body}');
         return false;
       }
     } catch (e) {
+      lastSendError = 'Resend request error: $e';
       debugPrint('❌ [Resend API] Request error: $e');
       return false;
     }

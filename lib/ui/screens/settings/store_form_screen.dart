@@ -297,6 +297,8 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
           children: [
             Expanded(
               child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
                 ),
@@ -324,6 +326,8 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                             child: TextField(
                               controller: _nameController,
                               focusNode: _nameFocusNode,
+                              onTapOutside: (_) =>
+                                  FocusManager.instance.primaryFocus?.unfocus(),
                               maxLength: 30,
                               style: AppTextStyles.bodyPrimary.copyWith(
                                 fontWeight: FontWeight.w500,
@@ -552,7 +556,7 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                 onTap: _save,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: AppColors.textPrimary,
                     borderRadius: AppRadius.mediumBorder,
                   ),

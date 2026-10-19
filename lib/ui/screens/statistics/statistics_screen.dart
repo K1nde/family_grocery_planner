@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
@@ -12,6 +13,7 @@ import '../../../features/tags/models/item_tag.dart';
 import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../../models/shopping_list.dart';
+import '../../components/popovers/notion_anchored_popover.dart';
 import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
 import '../../theme/app_colors.dart';
@@ -47,6 +49,8 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
 
   String? _selectedListId; // null = Все списки семьи
   StatsPeriod _selectedPeriod = StatsPeriod.thisMonth;
+  final GlobalKey _listSelectorKey = GlobalKey();
+  final GlobalKey _periodSelectorKey = GlobalKey();
 
   String _getPeriodLabel(StatsPeriod period, BuildContext context) {
     return switch (period) {
@@ -76,9 +80,9 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
     final familyId = ref.watch(currentFamilyIdProvider);
 
     if (familyId == null) {
-      return Scaffold(
+      return const Scaffold(
         backgroundColor: AppColors.background,
-        body: const Center(child: LoadingState()),
+        body: Center(child: LoadingState()),
       );
     }
 
@@ -155,24 +159,36 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
             final canonicalKey = (key == 'другой') ? 'other' : key;
             final amount = storeMap[canonicalKey] ?? 0.0;
             if (amount > 0 && !handledStores.contains(canonicalKey)) {
+              final Color storeColor = store.colorValue != null
+                  ? Color(store.colorValue!)
+                  : switch (canonicalKey) {
+                      'walmart' => const Color(0xFF337EA9),
+                      'kroger' => const Color(0xFF9065B0),
+                      'other' => const Color(0xFFCB912F),
+                      _ => const Color(0xFF448361),
+                    };
               storeBreakdownItems.add(
                 NotionBreakdownItem(
                   id: canonicalKey,
                   name: store.name,
                   amount: amount,
                   percentage: totalSpent > 0 ? (amount / totalSpent) : 0.0,
-                  color: store.colorValue != null
-                      ? Color(store.colorValue!)
-                      : AppColors.primary,
+                  color: storeColor,
                   subtitle: context.l10n.statsBoughtItemsCount(
                     storeCounts[canonicalKey] ?? 0,
                   ),
-                  leading: Icon(
-                    StoreIcons.getIcon(store.iconName),
-                    size: 15,
-                    color: store.colorValue != null
-                        ? Color(store.colorValue!)
-                        : AppColors.primary,
+                  leading: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: storeColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Icon(
+                      StoreIcons.getIcon(store.iconName),
+                      size: 13,
+                      color: storeColor,
+                    ),
                   ),
                 ),
               );
@@ -185,20 +201,29 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
             if (!handledStores.contains(key)) {
               final amount = storeMap[key] ?? 0.0;
               if (amount > 0) {
+                const otherStoreColor = Color(0xFFCB912F);
                 storeBreakdownItems.add(
                   NotionBreakdownItem(
                     id: key,
-                    name: key == 'other' ? 'Other' : key,
+                    name: key == 'other' ? context.l10n.storeOther : key,
                     amount: amount,
                     percentage: totalSpent > 0 ? (amount / totalSpent) : 0.0,
-                    color: AppColors.secondary,
+                    color: otherStoreColor,
                     subtitle: context.l10n.statsBoughtItemsCount(
                       storeCounts[key] ?? 0,
                     ),
-                    leading: const Icon(
-                      Icons.storefront_outlined,
-                      size: 15,
-                      color: AppColors.textSecondary,
+                    leading: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFBF3DB),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Icon(
+                        Icons.storefront_outlined,
+                        size: 13,
+                        color: otherStoreColor,
+                      ),
                     ),
                   ),
                 );
@@ -235,27 +260,36 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
             if (amount <= 0) continue;
 
             if (tagId.isEmpty) {
+              const untaggedColor = Color(0xFF787774);
               tagBreakdownItems.add(
                 NotionBreakdownItem(
                   id: '',
                   name: context.l10n.untagged,
                   amount: amount,
                   percentage: totalSpent > 0 ? (amount / totalSpent) : 0.0,
-                  color: AppColors.textTertiary,
+                  color: untaggedColor,
                   subtitle: context.l10n.statsBoughtItemsCount(
                     tagCounts[''] ?? 0,
                   ),
-                  leading: const Icon(
-                    Icons.label_off_outlined,
-                    size: 14,
-                    color: AppColors.textTertiary,
+                  leading: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F1EF),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Icon(
+                      Icons.label_off_outlined,
+                      size: 13,
+                      color: untaggedColor,
+                    ),
                   ),
                 ),
               );
             } else {
               final tag = allTagsMap[tagId] ?? customTagInfo[tagId];
               final tagName = tag?.name ?? tagId;
-              final tagColor = tag?.color ?? AppColors.primary;
+              final tagColor = tag?.color ?? const Color(0xFF448361);
               tagBreakdownItems.add(
                 NotionBreakdownItem(
                   id: tagId,
@@ -267,11 +301,16 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
                     tagCounts[tagId] ?? 0,
                   ),
                   leading: Container(
-                    width: 7,
-                    height: 7,
+                    width: 22,
+                    height: 22,
                     decoration: BoxDecoration(
+                      color: tagColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Icon(
+                      Icons.label_outline_rounded,
+                      size: 13,
                       color: tagColor,
-                      shape: BoxShape.circle,
                     ),
                   ),
                 ),
@@ -357,7 +396,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
                     // 2. БЛОК: Ключевые метрики (KPI Карточки)
                     Row(
                       children: [
-                        // Траты
+                        // Траты (Notion Green)
                         Expanded(
                           child: NotionKpiCard(
                             label: context.l10n.statsTotalSpentLabel,
@@ -366,12 +405,12 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
                               purchasedItems.length,
                             ),
                             badgeIcon: Icons.check_circle_outline_rounded,
-                            badgeColor: AppColors.primary,
+                            badgeColor: const Color(0xFF448361),
                           ),
                         ),
                         const SizedBox(width: 8),
 
-                        // В планах
+                        // В планах (Notion Blue)
                         Expanded(
                           child: NotionKpiCard(
                             label: context.l10n.statsPlannedLabel,
@@ -380,22 +419,22 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
                               pendingItems.length,
                             ),
                             badgeIcon: Icons.access_time_rounded,
-                            badgeColor: AppColors.secondary,
+                            badgeColor: const Color(0xFF337EA9),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
 
-                    // Средний чек/товар
+                    // Средний чек/товар (Notion Warm Stone)
                     NotionKpiCard(
                       label: context.l10n.statsAvgItemPrice,
                       value: formatCurrencySmart(avgPrice),
                       badgeText: purchasedItems.isNotEmpty
-                          ? '${purchasedItems.length} поз.'
+                          ? context.l10n.itemsCount(purchasedItems.length)
                           : null,
                       badgeIcon: Icons.analytics_outlined,
-                      badgeColor: AppColors.textSecondary,
+                      badgeColor: const Color(0xFF787774),
                     ),
 
                     const SizedBox(height: AppSpacing.md),
@@ -459,217 +498,203 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
     );
   }
 
-  /// Пилл выбора списка покупок в стиле Notion
+  /// Спокойный фильтр-пилл выбора списка покупок в стиле Notion
   Widget _buildListSelectorPill(
     List<ShoppingList> lists,
     BuildContext context,
   ) {
     String currentListName = context.l10n.allListsScope;
     IconData currentListIcon = Icons.folder_open_outlined;
+    Color currentListColor = AppColors.textSecondary;
 
     if (_selectedListId != null) {
       final found = lists.where((l) => l.id == _selectedListId).firstOrNull;
       if (found != null) {
         currentListName = found.name;
         currentListIcon = ListIconResolver.resolve(found.emoji);
+        currentListColor = ListIconResolver.resolveColor(found.emoji);
       }
     }
 
-    return Theme(
-      data: Theme.of(context).copyWith(
-        popupMenuTheme: PopupMenuThemeData(
-          color: AppColors.surface,
-          elevation: 4,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: const BorderSide(color: AppColors.outlineVariant, width: 1.0),
+    final items = <NotionDropdownMenuItem<String>>[
+      NotionDropdownMenuItem<String>(
+        value: _allListsId,
+        title: context.l10n.allListsScope,
+        leading: Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F1EF),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: const Icon(
+            Icons.folder_open_outlined,
+            size: 12,
+            color: Color(0xFF787774),
           ),
         ),
+        isSelected: _selectedListId == null,
       ),
-      child: PopupMenuButton<String>(
-        tooltip: '',
-        color: AppColors.surface,
-        elevation: 4,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: AppColors.outlineVariant, width: 1.0),
+      for (final l in lists)
+        NotionDropdownMenuItem<String>(
+          value: l.id,
+          title: l.name,
+          leading: Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: ListIconResolver.resolveBackgroundColor(l.emoji),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Icon(
+              ListIconResolver.resolve(l.emoji),
+              size: 12,
+              color: ListIconResolver.resolveColor(l.emoji),
+            ),
+          ),
+          isSelected: _selectedListId == l.id,
         ),
-        onSelected: (val) {
-          setState(() {
-            _selectedListId = val == _allListsId ? null : val;
-          });
-        },
-        itemBuilder: (ctx) => [
-          PopupMenuItem<String>(
-            value: _allListsId,
+    ];
+
+    return Container(
+      key: _listSelectorKey,
+      height: 32,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: AppColors.outlineVariant,
+          width: 1.0,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          splashColor: Colors.transparent,
+          highlightColor: AppColors.outlineVariant.withValues(alpha: 0.2),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            showNotionDropdownPopover<String>(
+              context: context,
+              anchorKey: _listSelectorKey,
+              items: items,
+              width: 220,
+              onSelected: (val) {
+                setState(() {
+                  _selectedListId = val == _allListsId ? null : val;
+                });
+              },
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.folder_open_outlined,
-                  size: 16,
-                  color: AppColors.textSecondary,
+                Icon(
+                  currentListIcon,
+                  size: 14,
+                  color: currentListColor,
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  context.l10n.allListsScope,
-                  style: AppTextStyles.bodyPrimary.copyWith(
-                    fontSize: 13,
-                    fontWeight: _selectedListId == null
-                        ? FontWeight.w700
-                        : FontWeight.w400,
+                const SizedBox(width: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 120),
+                  child: Text(
+                    currentListName,
+                    style: AppTextStyles.labelMedium.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 15,
+                  color: AppColors.textSecondary,
                 ),
               ],
             ),
-          ),
-          for (final l in lists)
-            PopupMenuItem<String>(
-              value: l.id,
-              child: Row(
-                children: [
-                  Icon(
-                    ListIconResolver.resolve(l.emoji),
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l.name,
-                      style: AppTextStyles.bodyPrimary.copyWith(
-                        fontSize: 13,
-                        fontWeight: _selectedListId == l.id
-                            ? FontWeight.w700
-                            : FontWeight.w400,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: AppColors.outlineVariant,
-              width: 1.0,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                currentListIcon,
-                size: 14,
-                color: AppColors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: Text(
-                  currentListName,
-                  style: AppTextStyles.labelMedium.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 15,
-                color: AppColors.textTertiary,
-              ),
-            ],
           ),
         ),
       ),
     );
   }
 
-  /// Пилл выбора периода в стиле Notion
+  /// Спокойный фильтр-пилл выбора периода в стиле Notion
   Widget _buildPeriodSelectorPill(BuildContext context) {
     final currentLabel = _getPeriodLabel(_selectedPeriod, context);
 
-    return Theme(
-      data: Theme.of(context).copyWith(
-        popupMenuTheme: PopupMenuThemeData(
-          color: AppColors.surface,
-          elevation: 4,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: const BorderSide(color: AppColors.outlineVariant, width: 1.0),
-          ),
+    final items = <NotionDropdownMenuItem<StatsPeriod>>[
+      for (final p in StatsPeriod.values)
+        NotionDropdownMenuItem<StatsPeriod>(
+          value: p,
+          title: _getPeriodLabel(p, context),
+          icon: Icons.calendar_today_outlined,
+          isSelected: _selectedPeriod == p,
+        ),
+    ];
+
+    return Container(
+      key: _periodSelectorKey,
+      height: 32,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: AppColors.outlineVariant,
+          width: 1.0,
         ),
       ),
-      child: PopupMenuButton<StatsPeriod>(
-        tooltip: '',
-        color: AppColors.surface,
-        elevation: 4,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: const BorderSide(color: AppColors.outlineVariant, width: 1.0),
-        ),
-        onSelected: (val) {
-          setState(() => _selectedPeriod = val);
-        },
-        itemBuilder: (ctx) => [
-          for (final p in StatsPeriod.values)
-            PopupMenuItem<StatsPeriod>(
-              value: p,
-              child: Text(
-                _getPeriodLabel(p, context),
-                style: AppTextStyles.bodyPrimary.copyWith(
-                  fontSize: 13,
-                  fontWeight: _selectedPeriod == p
-                      ? FontWeight.w700
-                      : FontWeight.w400,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          splashColor: Colors.transparent,
+          highlightColor: AppColors.outlineVariant.withValues(alpha: 0.2),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            showNotionDropdownPopover<StatsPeriod>(
+              context: context,
+              anchorKey: _periodSelectorKey,
+              items: items,
+              width: 190,
+              onSelected: (val) {
+                setState(() => _selectedPeriod = val);
+              },
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 13,
+                  color: AppColors.textSecondary,
                 ),
-              ),
-            ),
-        ],
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: AppColors.outlineVariant,
-              width: 1.0,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.calendar_today_outlined,
-                size: 13,
-                color: AppColors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                currentLabel,
-                style: AppTextStyles.labelMedium.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                const SizedBox(width: 6),
+                Text(
+                  currentLabel,
+                  style: AppTextStyles.labelMedium.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 15,
-                color: AppColors.textTertiary,
-              ),
-            ],
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 15,
+                  color: AppColors.textSecondary,
+                ),
+              ],
+            ),
           ),
         ),
       ),

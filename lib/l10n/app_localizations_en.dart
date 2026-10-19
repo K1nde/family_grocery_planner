@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Family Shopping Planner';
+  String get appTitle => 'Sambag';
 
   @override
   String get welcomeTitle => 'Welcome!';
@@ -199,6 +199,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeSentSuccess => 'A new code has been sent to your email.';
 
   @override
+  String debugCodeBanner(String code) {
+    return 'Debug code: $code';
+  }
+
+  @override
+  String get pasteAction => 'Paste';
+
+  @override
   String get shoppingList => 'Shopping List';
 
   @override
@@ -274,6 +282,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resetFilter => 'Reset';
+
+  @override
+  String get resetAll => 'Reset all';
+
+  @override
+  String get resetAllTooltip => 'Reset all attributes';
 
   @override
   String get clearPurchased => 'Clear';
@@ -541,7 +555,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get joinTab => 'Join';
 
   @override
-  String get familyNameLabel => 'FAMILY NAME';
+  String get familyNameLabel => 'Family name';
 
   @override
   String get familyNameHint => 'e.g., The Smith Family';
@@ -554,7 +568,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Family name must be at least 2 characters';
 
   @override
-  String get inviteCodeLabel => 'INVITE CODE';
+  String get inviteCodeLabel => 'Invite code';
 
   @override
   String get inviteCodeHint => 'e.g., K4T9LZ';
@@ -912,6 +926,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noTagLabel => 'No tag';
+
+  @override
+  String get noStoreLabel => 'Without store';
+
+  @override
+  String get filterNoStore => 'Without store';
 
   @override
   String get tagSelectionComingSoon => 'Tag selection coming soon';
@@ -1454,4 +1474,141 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupingByStores => 'By stores';
+
+  @override
+  String get detailsTooltip => 'Details';
+
+  @override
+  String get listsLoadError => 'Error loading lists';
+
+  @override
+  String get itemsLoadError => 'Error loading items';
+
+  @override
+  String get notificationFamilyMember => 'Family member';
+
+  @override
+  String notificationItemAdded(String author) {
+    return '$author added an item';
+  }
+
+  @override
+  String notificationItemDeleted(String author) {
+    return '$author removed an item';
+  }
+
+  @override
+  String notificationItemEdited(String author) {
+    return '$author edited an item';
+  }
+
+  @override
+  String notificationItemPurchased(String author) {
+    return '$author bought an item';
+  }
+
+  @override
+  String notificationItemRestored(String author) {
+    return '$author restored item to list';
+  }
+
+  @override
+  String notificationUserJoined(String author) {
+    return '$author joined the family!';
+  }
+
+  @override
+  String get todaySummaryTitle => 'Today\'s summary';
+
+  @override
+  String todayActiveLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active lists',
+      one: '$count active list',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todayToBuyCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count to buy',
+      one: '$count to buy',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todaySummaryAllDone => 'All shopping for today is done ✨';
+
+  @override
+  String todayProgressText(int bought, int total) {
+    return '$bought of $total bought';
+  }
+
+  @override
+  String get archiveAction => 'Archive';
+
+  @override
+  String get unarchiveAction => 'Restore';
+
+  @override
+  String get archiveAllAction => 'Archive all';
+
+  @override
+  String get archivedListsTitle => 'Archived lists';
+
+  @override
+  String archivedListsCount(int count) {
+    return 'Archive ($count)';
+  }
+
+  @override
+  String get archivedListsEmptyTitle => 'Archive is empty';
+
+  @override
+  String get archivedListsEmptyPrompt =>
+      'Completed shopping lists will appear here';
+
+  @override
+  String listsArchivedSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lists moved to archive',
+      one: '$count list moved to archive',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get listArchivedSuccess => 'List moved to archive';
+
+  @override
+  String get listRestoredSuccess => 'List restored from archive';
+
+  @override
+  String get undoAction => 'Undo';
+
+  @override
+  String get deletePermanentlyAction => 'Delete permanently';
+
+  @override
+  String get deletePermanentlyConfirm =>
+      'Delete this list permanently? This action cannot be undone.';
+
+  @override
+  String get archiveListAction => 'Archive list';
+
+  @override
+  String archivedOnDate(String date) {
+    return 'Archived on $date';
+  }
+
+  @override
+  String get listTotalPrefix => 'Total:';
 }

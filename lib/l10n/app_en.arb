@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "Family Shopping Planner",
+  "appTitle": "Sambag",
   "welcomeTitle": "Welcome!",
   "welcomeSubtitle": "Start planning grocery shopping together today",
   "emailTab": "Email",
@@ -80,6 +80,15 @@
   "codeExpiredError": "Code has expired. Please request a new one.",
   "tooManyAttemptsError": "Too many failed attempts. Please request a new code.",
   "codeSentSuccess": "A new code has been sent to your email.",
+  "debugCodeBanner": "Debug code: {code}",
+  "@debugCodeBanner": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pasteAction": "Paste",
   "shoppingList": "Shopping List",
   "tabList": "List",
   "tabStats": "Statistics",
@@ -109,6 +118,8 @@
   "filterByStore": "Filter by store",
   "applyFilter": "Apply",
   "resetFilter": "Reset",
+  "resetAll": "Reset all",
+  "resetAllTooltip": "Reset all attributes",
   "clearPurchased": "Clear",
   "clearPurchasedTooltip": "Clear purchased items",
   "toBuyAction": "To buy",
@@ -229,11 +240,11 @@
   "familySetupSubtitle": "Shopping is better together. Create a new family or join an existing one.",
   "createTab": "Create",
   "joinTab": "Join",
-  "familyNameLabel": "FAMILY NAME",
+  "familyNameLabel": "Family name",
   "familyNameHint": "e.g., The Smith Family",
   "enterFamilyNameError": "Please enter a family name",
   "familyNameMinLengthError": "Family name must be at least 2 characters",
-  "inviteCodeLabel": "INVITE CODE",
+  "inviteCodeLabel": "Invite code",
   "inviteCodeHint": "e.g., K4T9LZ",
   "enterInviteCodeError": "Please enter invite code",
   "inviteCodeLengthError": "Code must be 6 characters",
@@ -405,6 +416,8 @@
   "authFailed": "Authentication failed. Please try again.",
   "tagLabel": "Tag",
   "noTagLabel": "No tag",
+  "noStoreLabel": "Without store",
+  "filterNoStore": "Without store",
   "tagSelectionComingSoon": "Tag selection coming soon",
   "frequentlyBoughtLabel": "Frequently bought",
   "productNotFound": "Product not found",
@@ -741,5 +754,123 @@
   "groupingNoGroups": "No groups",
   "groupingNoGrouping": "No grouping",
   "groupingByTags": "By tags",
-  "groupingByStores": "By stores"
+  "groupingByStores": "By stores",
+  "detailsTooltip": "Details",
+  "listsLoadError": "Error loading lists",
+  "itemsLoadError": "Error loading items",
+  "notificationFamilyMember": "Family member",
+  "notificationItemAdded": "{author} added an item",
+  "@notificationItemAdded": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationItemDeleted": "{author} removed an item",
+  "@notificationItemDeleted": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationItemEdited": "{author} edited an item",
+  "@notificationItemEdited": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationItemPurchased": "{author} bought an item",
+  "@notificationItemPurchased": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationItemRestored": "{author} restored item to list",
+  "@notificationItemRestored": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationUserJoined": "{author} joined the family!",
+  "@notificationUserJoined": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "todaySummaryTitle": "Today's summary",
+  "todayActiveLists": "{count, plural, one{{count} active list} other{{count} active lists}}",
+  "@todayActiveLists": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayToBuyCount": "{count, plural, one{{count} to buy} other{{count} to buy}}",
+  "@todayToBuyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todaySummaryAllDone": "All shopping for today is done ✨",
+  "todayProgressText": "{bought} of {total} bought",
+  "@todayProgressText": {
+    "placeholders": {
+      "bought": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "archiveAction": "Archive",
+  "unarchiveAction": "Restore",
+  "archiveAllAction": "Archive all",
+  "archivedListsTitle": "Archived lists",
+  "archivedListsCount": "Archive ({count})",
+  "@archivedListsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "archivedListsEmptyTitle": "Archive is empty",
+  "archivedListsEmptyPrompt": "Completed shopping lists will appear here",
+  "listsArchivedSuccess": "{count, plural, one{{count} list moved to archive} other{{count} lists moved to archive}}",
+  "@listsArchivedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listArchivedSuccess": "List moved to archive",
+  "listRestoredSuccess": "List restored from archive",
+  "undoAction": "Undo",
+  "deletePermanentlyAction": "Delete permanently",
+  "deletePermanentlyConfirm": "Delete this list permanently? This action cannot be undone.",
+  "archiveListAction": "Archive list",
+  "archivedOnDate": "Archived on {date}",
+  "@archivedOnDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "listTotalPrefix": "Total:"
 }

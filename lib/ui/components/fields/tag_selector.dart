@@ -1,11 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/tags/models/item_tag.dart';
-import '../../screens/settings/tag_form_screen.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
+import '../popovers/notion_anchored_popover.dart';
 
 class TagSelector extends StatelessWidget {
   const TagSelector({
@@ -21,153 +24,173 @@ class TagSelector extends StatelessWidget {
   final ValueChanged<ItemTag?>? onChanged;
   final bool enabled;
 
-  static void showTagPicker(
+  /// Показывает компактный поповер выбора тега в стиле Notion.
+  static Future<void> showTagPicker(
     BuildContext context, {
     ItemTag? currentTag,
     required List<ItemTag> availableTags,
     required ValueChanged<ItemTag?> onSelect,
+    GlobalKey? anchorKey,
   }) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 8),
-                Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+    Widget buildPopoverCard(double maxCardHeight, VoidCallback close) {
+          return Material(
+            color: Colors.transparent,
+            child: Container(
+              width: 230,
+              constraints: BoxConstraints(maxHeight: maxCardHeight),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.outlineVariant,
+                  width: 1.0,
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryAccent.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(
-                              Icons.local_offer_outlined,
-                              size: 20,
-                              color: AppColors.primaryShadow,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            context.l10n.selectTagTitle,
-                            style: AppTextStyles.titleMedium.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 20),
-                        onPressed: () => Navigator.of(sheetCtx).pop(),
-                      ),
-                    ],
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
                   ),
-                ),
-                const Divider(height: 1, color: AppColors.outlineVariant),
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                    itemCount: availableTags.length + 1, // +1 for "No Tag"
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        final isSelected = currentTag == null;
-                        return _buildTagOption(
-                          context: context,
-                          label: context.l10n.noTagLabel,
-                          color: AppColors.textTertiary,
-                          isSelected: isSelected,
-                          onTap: () {
-                            Navigator.of(sheetCtx).pop();
-                            onSelect(null);
-                          },
-                        );
-                      }
-
-                      final tag = availableTags[index - 1];
-                      final isSelected = currentTag?.id == tag.id;
-
-                      return _buildTagOption(
-                        context: context,
-                        label: tag.name,
-                        color: tag.color,
-                        isSelected: isSelected,
-                        onTap: () {
-                          Navigator.of(sheetCtx).pop();
-                          onSelect(tag);
-                        },
-                      );
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () async {
-                      Navigator.of(sheetCtx).pop();
-                      final created = await TagFormScreen.show(context);
-                      if (created != null) {
-                        onSelect(created);
-                      }
-                    },
-                    child: Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.outlineVariant,
-                          width: 1.0,
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Компактная шапка поповера в стиле Notion
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.local_offer_outlined,
+                          size: 13,
+                          color: AppColors.textSecondary,
                         ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.add_rounded,
-                            size: 18,
-                            color: AppColors.textPrimary,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            context.l10n.addCustomTag,
-                            style: AppTextStyles.labelLarge.copyWith(
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            context.l10n.selectTagTitle,
+                            style: AppTextStyles.labelMedium.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
                               color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (currentTag != null)
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              unawaited(HapticFeedback.selectionClick());
+                              close();
+                              onSelect(null);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                context.l10n.filterResetSection,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textTertiary,
+                                ),
+                              ),
                             ),
                           ),
+                      ],
+                    ),
+                  ),
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.outlineVariant,
+                  ),
+
+                  // Список тегов
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Опция «Без тега»
+                          _buildTagOption(
+                            label: context.l10n.noTagLabel,
+                            icon: Icons.label_off_outlined,
+                            color: const Color(0xFF787774),
+                            bgColor: const Color(0xFFF1F1EF),
+                            isSelected: currentTag == null,
+                            onTap: () {
+                              unawaited(HapticFeedback.selectionClick());
+                              close();
+                              onSelect(null);
+                            },
+                          ),
+
+                          for (final tag in availableTags)
+                            _buildTagOption(
+                              label: tag.name,
+                              icon: Icons.local_offer_outlined,
+                              color: tag.color,
+                              bgColor: tag.color.withValues(alpha: 0.14),
+                              isSelected: currentTag?.id == tag.id,
+                              onTap: () {
+                                unawaited(HapticFeedback.selectionClick());
+                                close();
+                                onSelect(tag);
+                              },
+                            ),
                         ],
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+          );
+        }
+
+    final hasAnchor =
+        anchorKey?.currentContext?.findRenderObject() is RenderBox;
+
+    if (hasAnchor) {
+      return showNotionAnchoredOverlay(
+        context: context,
+        anchorKey: anchorKey!,
+        width: 230.0,
+        builder: (ctx, maxHeight, close) => buildPopoverCard(maxHeight, close),
+      );
+    }
+
+    return showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'TagPickerModal',
+      barrierColor: Colors.black.withValues(alpha: 0.18),
+      transitionDuration: const Duration(milliseconds: 140),
+      transitionBuilder: (ctx, anim1, anim2, child) {
+        return FadeTransition(
+          opacity: anim1,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.95, end: 1.0).animate(
+              CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic),
+            ),
+            child: child,
+          ),
+        );
+      },
+      pageBuilder: (dialogCtx, anim1, anim2) {
+        return Center(
+          child: buildPopoverCard(
+            340.0,
+            () => Navigator.of(dialogCtx).pop(),
           ),
         );
       },
@@ -175,65 +198,60 @@ class TagSelector extends StatelessWidget {
   }
 
   static Widget _buildTagOption({
-    required BuildContext context,
     required String label,
+    required IconData icon,
     required Color color,
+    required Color bgColor,
     required bool isSelected,
     required VoidCallback onTap,
   }) {
     return InkWell(
-      borderRadius: AppRadius.mediumBorder,
+      splashColor: Colors.transparent,
+      highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
       onTap: onTap,
-      child: Container(
+      child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primaryAccent.withValues(alpha: 0.08)
-              : AppColors.surface,
-          borderRadius: AppRadius.mediumBorder,
-          border: Border.all(
-            color: isSelected
-                ? AppColors.primaryAccent
-                : AppColors.outlineVariant,
-            width: isSelected ? 1.5 : 1.0,
-          ),
+          horizontal: 12,
+          vertical: 8,
         ),
         child: Row(
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: 20,
+              height: 20,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
+                color: bgColor,
+                borderRadius: BorderRadius.circular(5),
               ),
               child: Center(
                 child: Icon(
-                  Icons.local_offer_outlined,
-                  size: 16,
+                  icon,
+                  size: 12,
                   color: color,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 label,
                 style: AppTextStyles.bodyPrimary.copyWith(
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                  color: isSelected ? AppColors.textPrimary : AppColors.textSecondary,
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                  color: isSelected ? AppColors.primary : AppColors.textPrimary,
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (isSelected)
+            if (isSelected) ...[
+              const SizedBox(width: 8),
               const Icon(
-                Icons.check_circle_rounded,
-                color: AppColors.primaryShadow,
-                size: 22,
+                Icons.check_rounded,
+                color: AppColors.primary,
+                size: 16,
               ),
+            ],
           ],
         ),
       ),

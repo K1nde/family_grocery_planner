@@ -126,8 +126,12 @@ class _SwipeableSettingsTileState extends State<SwipeableSettingsTile>
                     padding:
                         const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                     decoration: BoxDecoration(
-                      color: AppColors.error,
+                      color: const Color(0xFFFDEBEC),
                       borderRadius: borderRadii,
+                      border: Border.all(
+                        color: const Color(0xFFD44C47).withValues(alpha: 0.25),
+                        width: 1.0,
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -135,15 +139,16 @@ class _SwipeableSettingsTileState extends State<SwipeableSettingsTile>
                       children: [
                         Text(
                           context.l10n.deleteAction,
-                          style: AppTextStyles.authButtonLabel.copyWith(
+                          style: AppTextStyles.bodyPrimary.copyWith(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
+                            color: const Color(0xFFD44C47),
                           ),
                         ),
                         const SizedBox(width: 8),
                         const Icon(
                           Icons.delete_outline_rounded,
-                          color: Colors.white,
+                          color: Color(0xFFD44C47),
                           size: 20,
                         ),
                       ],

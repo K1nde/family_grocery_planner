@@ -51,9 +51,18 @@ class ItemFormController extends ChangeNotifier {
     voiceTextController = TextEditingController();
     barcodeController = TextEditingController();
 
-    final initialKey = item?.storeKey ?? initialStoreKey ?? 'walmart';
-    selectedStore = storeKeyToType(initialKey);
-    selectedStoreName = item?.storeKey ?? initialStoreKey ?? 'Walmart';
+    final initialKey = item?.storeKey ?? initialStoreKey;
+    if (initialKey != null &&
+        initialKey.isNotEmpty &&
+        initialKey.toLowerCase() != 'without_store' &&
+        initialKey.toLowerCase() != 'other' &&
+        initialKey.toLowerCase() != 'другой') {
+      selectedStore = storeKeyToType(initialKey);
+      selectedStoreName = initialKey;
+    } else {
+      selectedStore = null;
+      selectedStoreName = null;
+    }
     selectedImageUrl = item?.imageUrl;
     if (selectedImageUrl != null && selectedImageUrl!.isNotEmpty) {
       userCustomPhoto = true;
@@ -114,8 +123,8 @@ class ItemFormController extends ChangeNotifier {
   late final TextEditingController voiceTextController;
   late final TextEditingController barcodeController;
 
-  late StoreType selectedStore;
-  late String selectedStoreName;
+  StoreType? selectedStore;
+  String? selectedStoreName;
   ItemTag? selectedTag;
   String? selectedImageUrl;
   ItemInputMode currentMode = ItemInputMode.manual;
@@ -187,11 +196,15 @@ class ItemFormController extends ChangeNotifier {
     super.notifyListeners();
   }
 
-  static StoreType storeKeyToType(String key) => switch (key.toLowerCase()) {
-        'kroger' => StoreType.kroger,
-        'other' => StoreType.other,
-        _ => StoreType.walmart,
-      };
+  static StoreType? storeKeyToType(String? key) {
+    if (key == null || key.trim().isEmpty) return null;
+    return switch (key.trim().toLowerCase()) {
+      'walmart' => StoreType.walmart,
+      'kroger' => StoreType.kroger,
+      'without_store' || 'other' || 'другой' => null,
+      _ => StoreType.other,
+    };
+  }
 
   void setMode(ItemInputMode mode) {
     if (currentMode == mode) return;
@@ -213,15 +226,15 @@ class ItemFormController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setSelectedStore(StoreType store, {String? storeName}) {
+  void setSelectedStore(StoreType? store, {String? storeName}) {
     selectedStore = store;
-    selectedStoreName = storeName ?? store.label;
+    selectedStoreName = storeName ?? store?.label;
     notifyListeners();
   }
 
-  void setSelectedStoreName(String name) {
-    selectedStoreName = name;
-    selectedStore = storeKeyToType(name);
+  void setSelectedStoreName(String? name) {
+    selectedStoreName = (name != null && name.trim().isNotEmpty) ? name.trim() : null;
+    selectedStore = storeKeyToType(selectedStoreName);
     notifyListeners();
   }
 
@@ -555,7 +568,7 @@ class ItemFormController extends ChangeNotifier {
             BarcodeProductInfo(
               barcode: barcode,
               name: name,
-              suggestedStore: selectedStore,
+              suggestedStore: selectedStore ?? StoreType.walmart,
               estimatedPrice: price,
               imageUrl: selectedImageUrl,
               source: 'Custom',
@@ -564,13 +577,16 @@ class ItemFormController extends ChangeNotifier {
           .ignore();
     }
 
+    final effectiveStoreKey = (selectedStoreName != null &&
+            selectedStoreName!.isNotEmpty)
+        ? selectedStoreName!
+        : (selectedStore?.name ?? '');
+
     return <String, Object?>{
       'name': name,
       'quantity': quantity,
       'store': selectedStore,
-      'storeKey': selectedStoreName.isNotEmpty
-          ? selectedStoreName
-          : selectedStore.name,
+      'storeKey': effectiveStoreKey,
       'tagId': selectedTag?.id,
       'tagName': selectedTag?.name,
       'tagColor': selectedTag?.colorValue,
@@ -619,8 +635,8 @@ class _ItemModeSnapshot {
     this.quantity = '1',
     this.price = '',
     this.note = '',
-    this.selectedStore = StoreType.walmart,
-    this.selectedStoreName = 'Walmart',
+    this.selectedStore,
+    this.selectedStoreName,
     this.selectedTag,
     this.imageUrl,
     this.userCustomPhoto = false,
@@ -633,8 +649,8 @@ class _ItemModeSnapshot {
   String quantity;
   String price;
   String note;
-  StoreType selectedStore;
-  String selectedStoreName;
+  StoreType? selectedStore;
+  String? selectedStoreName;
   ItemTag? selectedTag;
   String? imageUrl;
   bool userCustomPhoto;

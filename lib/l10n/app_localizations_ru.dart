@@ -10,7 +10,7 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
-  String get appTitle => 'Семейные покупки';
+  String get appTitle => 'Sambag';
 
   @override
   String get welcomeTitle => 'Добро пожаловать!';
@@ -201,6 +201,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get codeSentSuccess => 'Новый код отправлен на вашу почту.';
 
   @override
+  String debugCodeBanner(String code) {
+    return 'Debug-код: $code';
+  }
+
+  @override
+  String get pasteAction => 'Вставить';
+
+  @override
   String get shoppingList => 'Список покупок';
 
   @override
@@ -277,6 +285,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get resetFilter => 'Сбросить';
+
+  @override
+  String get resetAll => 'Сбросить всё';
+
+  @override
+  String get resetAllTooltip => 'Сбросить все параметры';
 
   @override
   String get clearPurchased => 'Очистить';
@@ -545,7 +559,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get joinTab => 'Присоединиться';
 
   @override
-  String get familyNameLabel => 'НАЗВАНИЕ СЕМЬИ';
+  String get familyNameLabel => 'Название семьи';
 
   @override
   String get familyNameHint => 'Например, Семья Ивановых';
@@ -558,7 +572,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Название должно содержать не менее 2 символов';
 
   @override
-  String get inviteCodeLabel => 'INVITE CODE';
+  String get inviteCodeLabel => 'Код приглашения';
 
   @override
   String get inviteCodeHint => 'Например, K4T9LZ';
@@ -910,6 +924,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get noTagLabel => 'Без тега';
+
+  @override
+  String get noStoreLabel => 'Без магазина';
+
+  @override
+  String get filterNoStore => 'Без магазина';
 
   @override
   String get tagSelectionComingSoon => 'Выбор тегов скоро появится';
@@ -1463,4 +1483,147 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get groupingByStores => 'По магазинам';
+
+  @override
+  String get detailsTooltip => 'Детали';
+
+  @override
+  String get listsLoadError => 'Ошибка загрузки списков';
+
+  @override
+  String get itemsLoadError => 'Ошибка загрузки товаров';
+
+  @override
+  String get notificationFamilyMember => 'Член семьи';
+
+  @override
+  String notificationItemAdded(String author) {
+    return '$author добавил(а) товар';
+  }
+
+  @override
+  String notificationItemDeleted(String author) {
+    return '$author удалил(а) товар';
+  }
+
+  @override
+  String notificationItemEdited(String author) {
+    return '$author изменил(а) товар';
+  }
+
+  @override
+  String notificationItemPurchased(String author) {
+    return '$author купил(а) товар';
+  }
+
+  @override
+  String notificationItemRestored(String author) {
+    return '$author вернул(а) товар в список';
+  }
+
+  @override
+  String notificationUserJoined(String author) {
+    return '$author присоединился(ась) к семье!';
+  }
+
+  @override
+  String get todaySummaryTitle => 'Сводка на сегодня';
+
+  @override
+  String todayActiveLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count активных списков',
+      many: '$count активных списков',
+      few: '$count активных списка',
+      one: '$count активный список',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todayToBuyCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count к покупке',
+      many: '$count к покупке',
+      few: '$count к покупке',
+      one: '$count к покупке',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todaySummaryAllDone => 'Все покупки на сегодня завершены ✨';
+
+  @override
+  String todayProgressText(int bought, int total) {
+    return '$bought из $total куплено';
+  }
+
+  @override
+  String get archiveAction => 'В архив';
+
+  @override
+  String get unarchiveAction => 'Восстановить';
+
+  @override
+  String get archiveAllAction => 'В архив все';
+
+  @override
+  String get archivedListsTitle => 'Архив списков';
+
+  @override
+  String archivedListsCount(int count) {
+    return 'Архив ($count)';
+  }
+
+  @override
+  String get archivedListsEmptyTitle => 'В архиве пусто';
+
+  @override
+  String get archivedListsEmptyPrompt =>
+      'Здесь будут храниться завершённые списки';
+
+  @override
+  String listsArchivedSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count списков перемещено в архив',
+      many: '$count списков перемещено в архив',
+      few: '$count списка перемещены в архив',
+      one: '$count список перемещён в архив',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get listArchivedSuccess => 'Список перемещён в архив';
+
+  @override
+  String get listRestoredSuccess => 'Список восстановлен из архива';
+
+  @override
+  String get undoAction => 'Отменить';
+
+  @override
+  String get deletePermanentlyAction => 'Удалить навсегда';
+
+  @override
+  String get deletePermanentlyConfirm =>
+      'Удалить этот список навсегда? Это действие нельзя отменить.';
+
+  @override
+  String get archiveListAction => 'Архивировать список';
+
+  @override
+  String archivedOnDate(String date) {
+    return 'В архиве с $date';
+  }
+
+  @override
+  String get listTotalPrefix => 'Итого:';
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,11 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/tags/models/item_tag.dart';
 import '../../../features/tags/providers/tags_provider.dart';
-import '../../components/app_top_bar.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/cards/swipeable_settings_tile.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
+import '../../components/states/empty_state.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
@@ -23,7 +24,8 @@ class TagsSettingsScreen extends ConsumerStatefulWidget {
 
   static Future<void> show(BuildContext context) {
     return Navigator.of(context).push(
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
         builder: (_) => const TagsSettingsScreen(),
       ),
     );
@@ -43,12 +45,14 @@ class _TagsSettingsScreenState extends ConsumerState<TagsSettingsScreen> {
   }
 
   Future<void> _openAddTag() async {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
+    if (!mounted) return;
     await TagFormScreen.show(context);
   }
 
   Future<void> _openEditTag(ItemTag tag) async {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
+    if (!mounted) return;
     await TagFormScreen.show(context, initialTag: tag);
   }
 
@@ -151,9 +155,40 @@ class _TagsSettingsScreenState extends ConsumerState<TagsSettingsScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        title: context.l10n.tagsSettings,
-        showBackButton: true,
+      appBar: AppBar(
+        backgroundColor: AppColors.background,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.close_rounded,
+            size: 22,
+            color: AppColors.textPrimary,
+          ),
+          onPressed: () {
+            unawaited(HapticFeedback.selectionClick());
+            Navigator.of(context).pop();
+          },
+          tooltip: context.l10n.cancel,
+        ),
+        titleSpacing: 0,
+        title: Text(
+          context.l10n.tagsSettings,
+          style: AppTextStyles.titleMedium.copyWith(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColors.outlineVariant,
+          ),
+        ),
       ),
       body: SafeArea(
         top: false,
@@ -208,58 +243,45 @@ class _TagsSettingsScreenState extends ConsumerState<TagsSettingsScreen> {
 
                     // СЕКЦИЯ: ТЕГИ
                     _buildSectionHeader(context.l10n.tagsSettings),
-                    Container(
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.outlineVariant,
-                          width: 1.0,
+                    if (customTags.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: EmptyState(
+                          imageAsset: MascotAssets.emptyTagsStores,
+                          fallbackIcon: Icons.local_offer_outlined,
+                          title: context.l10n.noCustomTagsTitle,
+                          message: context.l10n.noCustomTagsSubtitle,
+                        ),
+                      )
+                    else
+                      Container(
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.outlineVariant,
+                            width: 1.0,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            for (int i = 0; i < customTags.length; i++) ...[
+                              if (i > 0)
+                                const Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  color: AppColors.outlineVariant,
+                                ),
+                              _buildTagTile(
+                                tag: customTags[i],
+                                isFirst: i == 0,
+                                isLast: i == customTags.length - 1,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                      child: customTags.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 24,
-                              ),
-                              child: Column(
-                                children: [
-                                  const Icon(
-                                    Icons.local_offer_outlined,
-                                    size: 32,
-                                    color: AppColors.textTertiary,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    context.l10n.noCustomTagsTitle,
-                                    style: AppTextStyles.bodySecondary.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : Column(
-                              children: [
-                                for (int i = 0; i < customTags.length; i++) ...[
-                                  if (i > 0)
-                                    const Divider(
-                                      height: 1,
-                                      thickness: 1,
-                                      color: AppColors.outlineVariant,
-                                    ),
-                                  _buildTagTile(
-                                    tag: customTags[i],
-                                    isFirst: i == 0,
-                                    isLast: i == customTags.length - 1,
-                                  ),
-                                ],
-                              ],
-                            ),
-                    ),
                   ],
                 ),
               ),
@@ -282,7 +304,7 @@ class _TagsSettingsScreenState extends ConsumerState<TagsSettingsScreen> {
                 onTap: _openAddTag,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: AppColors.textPrimary,
                     borderRadius: AppRadius.mediumBorder,
                   ),

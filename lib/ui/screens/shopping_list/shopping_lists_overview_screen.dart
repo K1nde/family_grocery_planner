@@ -20,6 +20,7 @@ import '../../components/states/loading_state.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import 'archived_lists_screen.dart';
 import 'widgets/notion_edit_list_dialog.dart';
 
 /// Экран обзора всех списков покупок семьи.
@@ -35,6 +36,7 @@ class _ShoppingListsOverviewScreenState
     extends ConsumerState<ShoppingListsOverviewScreen> {
   late final TextEditingController _newListController;
   late final FocusNode _newListFocusNode;
+  final GlobalKey _iconAnchorKey = GlobalKey();
   bool _hasNewListText = false;
   String _selectedListIcon = 'cart';
 
@@ -109,6 +111,7 @@ class _ShoppingListsOverviewScreenState
     final newIcon = await NotionIconPickerDialog.show(
       context,
       initialIcon: _selectedListIcon,
+      anchorKey: _iconAnchorKey,
     );
     if (newIcon != null && mounted) {
       setState(() => _selectedListIcon = newIcon);
@@ -120,6 +123,7 @@ class _ShoppingListsOverviewScreenState
       context,
       initialName: list.name,
       initialIcon: list.emoji,
+      onArchive: () => _archiveList(list),
       onDelete: () => _deleteList(list),
     );
     if (result == null || !mounted) return;
@@ -186,6 +190,39 @@ class _ShoppingListsOverviewScreenState
     }
   }
 
+  Future<void> _archiveList(ShoppingList list) async {
+    final repo = ref.read(shoppingListsRepositoryProvider);
+    try {
+      await repo.archiveList(
+        familyId: list.familyId,
+        listId: list.id,
+        isArchived: true,
+      );
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(context, context.l10n.updateStatusFailed);
+      }
+    }
+  }
+
+  Future<void> _archiveAllCompleted(List<ShoppingList> completedLists) async {
+    if (completedLists.isEmpty) return;
+    final ids = completedLists.map((l) => l.id).toList();
+    final familyId = completedLists.first.familyId;
+    final repo = ref.read(shoppingListsRepositoryProvider);
+
+    try {
+      await repo.archiveAllCompletedLists(
+        familyId: familyId,
+        listIds: ids,
+      );
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(context, context.l10n.updateStatusFailed);
+      }
+    }
+  }
+
   Widget _buildSmartActionBar(BuildContext context, String familyId) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -240,20 +277,28 @@ class _ShoppingListsOverviewScreenState
             children: [
               // Левая интерактивная иконка выбранного списка (нажатие открывает выбор иконки)
               SpringyButton(
+                key: _iconAnchorKey,
                 scaleDown: 0.90,
                 onTap: _showIconPickerSheet,
                 child: Container(
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.10),
-                    shape: BoxShape.circle,
+                    color: ListIconResolver.resolveBackgroundColor(
+                      _selectedListIcon,
+                    ),
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(
+                      color: ListIconResolver.resolveColor(_selectedListIcon)
+                          .withValues(alpha: 0.18),
+                      width: 0.8,
+                    ),
                   ),
                   child: Center(
                     child: Icon(
                       ListIconResolver.resolve(_selectedListIcon),
                       size: 16,
-                      color: AppColors.primary,
+                      color: ListIconResolver.resolveColor(_selectedListIcon),
                     ),
                   ),
                 ),
@@ -268,6 +313,8 @@ class _ShoppingListsOverviewScreenState
                     child: TextField(
                       controller: _newListController,
                       focusNode: _newListFocusNode,
+                      onTapOutside: (_) =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
                       textInputAction: TextInputAction.done,
                       textAlignVertical: TextAlignVertical.center,
                       cursorHeight: 19,
@@ -362,10 +409,15 @@ class _ShoppingListsOverviewScreenState
       body: Stack(
         children: [
           Positioned.fill(
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+              child: CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
               slivers: [
                 // Шапка экрана: только заголовок с разделительной линией снизу
                 SliverAppBar(
@@ -398,22 +450,32 @@ class _ShoppingListsOverviewScreenState
                   ),
                   error: (error, stack) => SliverFillRemaining(
                     child: ErrorState(
-                      message: 'Error loading lists',
+                      message: context.l10n.listsLoadError,
                       onRetry: () =>
                           ref.invalidate(shoppingListsStreamProvider(familyId)),
                     ),
                   ),
                   data: (lists) {
-                    if (lists.isEmpty) {
+                    final unarchivedLists =
+                        lists.where((l) => !l.isArchived).toList();
+                    final archivedLists =
+                        lists.where((l) => l.isArchived).toList();
+
+                    if (unarchivedLists.isEmpty && archivedLists.isEmpty) {
                       return SliverFillRemaining(
                         hasScrollBody: false,
                         child: Center(
                           child: Padding(
-                            padding: const EdgeInsets.all(24),
+                            padding: EdgeInsets.fromLTRB(
+                              24,
+                              24,
+                              24,
+                              24 +
+                                  MediaQuery.of(context).viewPadding.bottom +
+                                  76,
+                            ),
                             child: EmptyState(
-                              // TODO: Заглушка для состояния 1 (Нет созданных списков)
-                              imageWidget: const Placeholder(fallbackHeight: 140, fallbackWidth: 140, color: Colors.grey),
-                              icon: null,
+                              imageAsset: MascotAssets.emptyLists,
                               title: context.l10n.emptyListsTitle,
                               message: context.l10n.emptyListsPrompt,
                             ),
@@ -431,9 +493,9 @@ class _ShoppingListsOverviewScreenState
                     }
 
                     final activeLists =
-                        lists.where((l) => !checkIsListDone(l)).toList();
+                        unarchivedLists.where((l) => !checkIsListDone(l)).toList();
                     final purchasedLists =
-                        lists.where((l) => checkIsListDone(l)).toList();
+                        unarchivedLists.where((l) => checkIsListDone(l)).toList();
 
                     return SliverMainAxisGroup(
                       slivers: [
@@ -451,7 +513,7 @@ class _ShoppingListsOverviewScreenState
                               child: Text(
                                 '${context.l10n.toBuySection} (${activeLists.length})',
                                 style: AppTextStyles.bodyPrimary.copyWith(
-                                  fontSize: 13.5,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.textPrimary,
                                 ),
@@ -463,9 +525,11 @@ class _ShoppingListsOverviewScreenState
                           SliverPadding(
                             padding: EdgeInsets.fromLTRB(
                               AppSpacing.screenPadding,
-                              purchasedLists.isEmpty ? 12 : 4,
+                              purchasedLists.isEmpty ? 16 : 4,
                               AppSpacing.screenPadding,
-                              purchasedLists.isEmpty ? 85 : 8,
+                              (purchasedLists.isEmpty && archivedLists.isEmpty)
+                                  ? 85
+                                  : 8,
                             ),
                             sliver: SliverList(
                               delegate: SliverChildBuilderDelegate(
@@ -482,35 +546,38 @@ class _ShoppingListsOverviewScreenState
                                     totalCost += item.estimatedTotal;
                                   }
                                   final authorAvatars = listItems
-                                      .map((item) => resolveItemAuthorAvatarIndex(
+                                      .map((item) =>
+                                          resolveItemAuthorAvatarIndex(
                                             item: item,
                                             currentUser: currentUser,
                                             familyMembers: familyMembers,
                                           ))
                                       .toSet()
                                       .toList();
+                                  final isFirst = index == 0;
+                                  final isLast =
+                                      index == activeLists.length - 1;
 
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: SwipeableShoppingListCard(
-                                      key: ValueKey(list.id),
-                                      list: list,
-                                      totalItems: totalItems,
-                                      purchasedItems: purchasedItems,
-                                      totalCost: totalCost,
-                                      authorAvatarIndices: authorAvatars,
-                                      isDone: false,
-                                      onToggle: () =>
-                                          _toggleListDone(list, false),
-                                      onDelete: () => _deleteList(list),
-                                      onTap: () {
-                                        ref
-                                            .read(activeShoppingListProvider
-                                                .notifier)
-                                            .selectList(list);
-                                      },
-                                      onEdit: () => _editList(list),
-                                    ),
+                                  return SwipeableShoppingListCard(
+                                    key: ValueKey(list.id),
+                                    list: list,
+                                    totalItems: totalItems,
+                                    purchasedItems: purchasedItems,
+                                    totalCost: totalCost,
+                                    authorAvatarIndices: authorAvatars,
+                                    isDone: false,
+                                    isFirst: isFirst,
+                                    isLast: isLast,
+                                    onToggle: () =>
+                                        _toggleListDone(list, false),
+                                    onDelete: () => _deleteList(list),
+                                    onTap: () {
+                                      ref
+                                          .read(activeShoppingListProvider
+                                              .notifier)
+                                          .selectList(list);
+                                    },
+                                    onEdit: () => _editList(list),
                                   );
                                 },
                                 childCount: activeLists.length,
@@ -521,17 +588,16 @@ class _ShoppingListsOverviewScreenState
                         if (activeLists.isEmpty && purchasedLists.isNotEmpty)
                           SliverToBoxAdapter(
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 24.0),
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 24.0),
                               child: EmptyState(
-                                // TODO: Заглушка для состояния 4 (Все запланированные списки куплены)
-                                imageWidget: const Placeholder(fallbackHeight: 140, fallbackWidth: 140, color: Colors.grey),
-                                icon: null,
+                                imageAsset: MascotAssets.allDone,
                                 title: context.l10n.allPurchasedDone,
                               ),
                             ),
                           ),
 
-                        // Секция купленных списков (перенесены вниз)
+                        // Секция купленных списков
                         if (purchasedLists.isNotEmpty) ...[
                           SliverToBoxAdapter(
                             child: Padding(
@@ -541,22 +607,59 @@ class _ShoppingListsOverviewScreenState
                                 AppSpacing.screenPadding,
                                 8,
                               ),
-                              child: Text(
-                                '${context.l10n.purchasedSection} (${purchasedLists.length})',
-                                style: AppTextStyles.bodyPrimary.copyWith(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textSecondary,
-                                ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '${context.l10n.purchasedSection} (${purchasedLists.length})',
+                                    style: AppTextStyles.bodyPrimary.copyWith(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(6),
+                                    onTap: () =>
+                                        _archiveAllCompleted(purchasedLists),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 3,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.archive_outlined,
+                                            size: 14,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            context.l10n.archiveAllAction,
+                                            style: AppTextStyles.labelSmall
+                                                .copyWith(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                           SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(
+                            padding: EdgeInsets.fromLTRB(
                               AppSpacing.screenPadding,
                               4,
                               AppSpacing.screenPadding,
-                              85,
+                              archivedLists.isEmpty ? 85 : 8,
                             ),
                             sliver: SliverList(
                               delegate: SliverChildBuilderDelegate(
@@ -573,7 +676,8 @@ class _ShoppingListsOverviewScreenState
                                     totalCost += item.estimatedTotal;
                                   }
                                   final authorAvatars = listItems
-                                      .map((item) => resolveItemAuthorAvatarIndex(
+                                      .map((item) =>
+                                          resolveItemAuthorAvatarIndex(
                                             item: item,
                                             currentUser: currentUser,
                                             familyMembers: familyMembers,
@@ -581,27 +685,31 @@ class _ShoppingListsOverviewScreenState
                                       .toSet()
                                       .toList();
 
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: SwipeableShoppingListCard(
-                                      key: ValueKey(list.id),
-                                      list: list,
-                                      totalItems: totalItems,
-                                      purchasedItems: purchasedItems,
-                                      totalCost: totalCost,
-                                      authorAvatarIndices: authorAvatars,
-                                      isDone: true,
-                                      onToggle: () =>
-                                          _toggleListDone(list, true),
-                                      onDelete: () => _deleteList(list),
-                                      onTap: () {
-                                        ref
-                                            .read(activeShoppingListProvider
-                                                .notifier)
-                                            .selectList(list);
-                                      },
-                                      onEdit: () => _editList(list),
-                                    ),
+                                  final isFirst = index == 0;
+                                  final isLast =
+                                      index == purchasedLists.length - 1;
+
+                                  return SwipeableShoppingListCard(
+                                    key: ValueKey(list.id),
+                                    list: list,
+                                    totalItems: totalItems,
+                                    purchasedItems: purchasedItems,
+                                    totalCost: totalCost,
+                                    authorAvatarIndices: authorAvatars,
+                                    isDone: true,
+                                    isFirst: isFirst,
+                                    isLast: isLast,
+                                    onToggle: () =>
+                                        _toggleListDone(list, true),
+                                    onArchive: () => _archiveList(list),
+                                    onDelete: () => _deleteList(list),
+                                    onTap: () {
+                                      ref
+                                          .read(activeShoppingListProvider
+                                              .notifier)
+                                          .selectList(list);
+                                    },
+                                    onEdit: () => _editList(list),
                                   );
                                 },
                                 childCount: purchasedLists.length,
@@ -609,6 +717,72 @@ class _ShoppingListsOverviewScreenState
                             ),
                           ),
                         ],
+
+                        // Переход в Архив списков
+                        if (archivedLists.isNotEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.screenPadding,
+                                14,
+                                AppSpacing.screenPadding,
+                                85,
+                              ),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const ArchivedListsScreen(),
+                                    ),
+                                  );
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 11,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: AppColors.outlineVariant,
+                                      width: 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.archive_outlined,
+                                        size: 18,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          context.l10n.archivedListsCount(
+                                            archivedLists.length,
+                                          ),
+                                          style: AppTextStyles.bodyPrimary
+                                              .copyWith(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 18,
+                                        color: AppColors.textTertiary,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     );
                   },
@@ -616,6 +790,7 @@ class _ShoppingListsOverviewScreenState
               ],
             ),
           ),
+        ),
 
           // Умная строка добавления списка снизу экрана в Notion-стиле
           _buildSmartActionBar(context, familyId),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -234,3 +235,233 @@ Future<T?> showNotionDropdownPopover<T>({
     ),
   );
 }
+
+/// Билдер содержимого поповера с возможностью программного закрытия.
+typedef NotionPopoverBuilder = Widget Function(
+  BuildContext context,
+  double maxHeight,
+  VoidCallback close,
+);
+
+/// Отображает заякоренный поповер через [OverlayEntry], не создавая новый маршрут
+/// Navigator (ModalRoute).
+///
+/// Это критически важно для инлайн-полей ввода (например, SmartActionDock):
+/// клавиатура НЕ скрывается, фокус в поле ввода НЕ сбрасывается, и док не прыгает
+/// вверх-вниз при открытии и закрытии поповера.
+Future<void> showNotionAnchoredOverlay({
+  required BuildContext context,
+  required GlobalKey anchorKey,
+  required NotionPopoverBuilder builder,
+  double width = 236.0,
+  Color barrierColor = Colors.transparent,
+}) async {
+  final overlayState = Overlay.maybeOf(context);
+  if (overlayState == null) return;
+
+  final renderBox =
+      anchorKey.currentContext?.findRenderObject() as RenderBox?;
+  if (renderBox == null || !renderBox.hasSize) return;
+
+  final anchorOffset = renderBox.localToGlobal(Offset.zero);
+  final anchorSize = renderBox.size;
+
+  final completer = Completer<void>();
+  late final OverlayEntry entry;
+  final popoverKey = GlobalKey<_NotionAnchoredOverlayWidgetState>();
+
+  void removeEntry() {
+    if (entry.mounted) {
+      entry.remove();
+    }
+    if (!completer.isCompleted) {
+      completer.complete();
+    }
+  }
+
+  entry = OverlayEntry(
+    builder: (ctx) => _NotionAnchoredOverlayWidget(
+      key: popoverKey,
+      anchorKey: anchorKey,
+      anchorOffset: anchorOffset,
+      anchorSize: anchorSize,
+      width: width,
+      barrierColor: barrierColor,
+      onDismiss: removeEntry,
+      contentBuilder: (contentCtx, maxHeight) => builder(
+        contentCtx,
+        maxHeight,
+        () => popoverKey.currentState?.dismiss() ?? removeEntry(),
+      ),
+    ),
+  );
+
+  overlayState.insert(entry);
+  await completer.future;
+}
+
+class _NotionAnchoredOverlayWidget extends StatefulWidget {
+  const _NotionAnchoredOverlayWidget({
+    super.key,
+    required this.anchorKey,
+    required this.anchorOffset,
+    required this.anchorSize,
+    required this.width,
+    required this.barrierColor,
+    required this.onDismiss,
+    required this.contentBuilder,
+  });
+
+  final GlobalKey anchorKey;
+  final Offset anchorOffset;
+  final Size anchorSize;
+  final double width;
+  final Color barrierColor;
+  final VoidCallback onDismiss;
+  final Widget Function(BuildContext context, double maxHeight) contentBuilder;
+
+  @override
+  State<_NotionAnchoredOverlayWidget> createState() =>
+      _NotionAnchoredOverlayWidgetState();
+}
+
+class _NotionAnchoredOverlayWidgetState
+    extends State<_NotionAnchoredOverlayWidget>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fadeAnimation;
+  late final Animation<double> _scaleAnimation;
+  bool _isClosing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 140),
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    _scaleAnimation = Tween<double>(begin: 0.95, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    );
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> dismiss() async {
+    if (_isClosing) return;
+    _isClosing = true;
+    if (mounted) {
+      await _controller.reverse();
+    }
+    widget.onDismiss();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    final screenWidth = mediaQuery.size.width;
+    final screenHeight = mediaQuery.size.height;
+    final topPadding = mediaQuery.padding.top;
+    final bottomInset = mediaQuery.viewInsets.bottom;
+    final bottomPadding = mediaQuery.padding.bottom;
+
+    // Динамически получаем актуальные координаты якоря, если контекст смонтирован
+    final renderBox =
+        widget.anchorKey.currentContext?.findRenderObject() as RenderBox?;
+    final hasRenderBox =
+        renderBox != null && renderBox.hasSize && renderBox.attached;
+    final anchorOffset =
+        hasRenderBox ? renderBox.localToGlobal(Offset.zero) : widget.anchorOffset;
+    final anchorSize =
+        hasRenderBox ? renderBox.size : widget.anchorSize;
+
+    final anchorDy = anchorOffset.dy;
+    final anchorDx = anchorOffset.dx;
+    final anchorHeight = anchorSize.height;
+
+    // Свободное пространство сверху над якорем (с учетом статус-бара/выреза)
+    final availableAbove = math.max(0.0, anchorDy - topPadding - 12.0);
+    // Видимая нижняя граница (над клавиатурой или над нижней безопасной зоной)
+    final visibleBottom =
+        screenHeight - math.max(bottomInset, bottomPadding) - 12.0;
+    // Свободное пространство снизу под якорем
+    final availableBelow =
+        math.max(0.0, visibleBottom - (anchorDy + anchorHeight));
+
+    // Открываем вверх, если снизу мало места (< 220 px) и сверху больше места
+    final openUpward = availableBelow < 220.0 && availableAbove > availableBelow;
+
+    final popoverWidth = math.min(widget.width, screenWidth - 24.0);
+    final left = math.max(
+      12.0,
+      math.min(anchorDx, screenWidth - popoverWidth - 12.0),
+    );
+
+    // Центр масштабирования при появлении: исходит от чипа
+    final chipCenterX = anchorDx + anchorSize.width / 2;
+    final alignmentX =
+        ((chipCenterX - left) / popoverWidth).clamp(0.0, 1.0);
+    final scaleAlignment = Alignment(
+      alignmentX * 2 - 1,
+      openUpward ? 1.0 : -1.0,
+    );
+
+    final double maxHeight;
+    final double? top;
+    final double? bottom;
+
+    if (openUpward) {
+      maxHeight = math.max(160.0, math.min(320.0, availableAbove));
+      bottom = screenHeight - anchorDy + 6.0;
+      top = null;
+    } else {
+      maxHeight = math.max(160.0, math.min(320.0, availableBelow));
+      top = anchorDy + anchorHeight + 6.0;
+      bottom = null;
+    }
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) dismiss();
+      },
+      child: Stack(
+        children: [
+          // Барьер кликов мимо поповера
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: dismiss,
+              child: Container(color: widget.barrierColor),
+            ),
+          ),
+          // Карточка поповера (Positioned теперь непосредственный ребенок Stack)
+          Positioned(
+            left: left,
+            top: top,
+            bottom: bottom,
+            width: popoverWidth,
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: ScaleTransition(
+                alignment: scaleAlignment,
+                scale: _scaleAnimation,
+                child: widget.contentBuilder(context, maxHeight),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

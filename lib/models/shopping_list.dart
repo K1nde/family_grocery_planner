@@ -8,6 +8,7 @@ class ShoppingList {
     this.emoji = '🛒',
     required this.createdBy,
     this.isDone = false,
+    this.isArchived = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -29,6 +30,9 @@ class ShoppingList {
   /// Статус списка (куплен / активен).
   final bool isDone;
 
+  /// Помещён ли список в архив.
+  final bool isArchived;
+
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -40,6 +44,7 @@ class ShoppingList {
       emoji: map['emoji'] as String? ?? '🛒',
       createdBy: map['createdBy'] as String? ?? '',
       isDone: map['isDone'] as bool? ?? false,
+      isArchived: map['isArchived'] as bool? ?? false,
       createdAt: parseFirestoreDate(map['createdAt']),
       updatedAt: parseFirestoreDate(map['updatedAt']),
     );
@@ -53,6 +58,7 @@ class ShoppingList {
       'emoji': emoji,
       'createdBy': createdBy,
       'isDone': isDone,
+      'isArchived': isArchived,
       'createdAt': toFirestoreDate(createdAt),
       'updatedAt': toFirestoreDate(updatedAt),
     };
@@ -65,6 +71,7 @@ class ShoppingList {
     String? emoji,
     String? createdBy,
     bool? isDone,
+    bool? isArchived,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -75,6 +82,7 @@ class ShoppingList {
       emoji: emoji ?? this.emoji,
       createdBy: createdBy ?? this.createdBy,
       isDone: isDone ?? this.isDone,
+      isArchived: isArchived ?? this.isArchived,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -91,9 +99,20 @@ class ShoppingList {
           emoji == other.emoji &&
           createdBy == other.createdBy &&
           isDone == other.isDone &&
+          isArchived == other.isArchived &&
           createdAt == other.createdAt &&
           updatedAt == other.updatedAt;
 
   @override
-  int get hashCode => Object.hash(id, familyId, name, emoji, createdBy, isDone, createdAt, updatedAt);
+  int get hashCode => Object.hash(
+        id,
+        familyId,
+        name,
+        emoji,
+        createdBy,
+        isDone,
+        isArchived,
+        createdAt,
+        updatedAt,
+      );
 }

@@ -48,20 +48,20 @@ class NotionInsightsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Заголовок карточки с Notion иконкой
+          // Заголовок карточки с одним пастельным значком Notion Callout
           Row(
             children: [
               Container(
                 width: 26,
                 height: 26,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryContainer.withValues(alpha: 0.5),
+                  color: const Color(0xFFFBF3DB),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(
                   Icons.lightbulb_outline_rounded,
                   size: 15,
-                  color: AppColors.onPrimaryContainer,
+                  color: Color(0xFFCB912F),
                 ),
               ),
               const SizedBox(width: 8),
@@ -78,7 +78,7 @@ class NotionInsightsCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // Список инсайтов (минималистичные Notion буллеты)
+          // Список инсайтов (спокойные минималистичные буллеты Notion)
           if (topPurchases.isNotEmpty) ...[
             _buildInsightRow(
               icon: Icons.star_border_rounded,
@@ -133,8 +133,8 @@ class NotionInsightsCard extends StatelessWidget {
           padding: const EdgeInsets.only(top: 2.5),
           child: Icon(
             icon,
-            size: 13,
-            color: AppColors.primary,
+            size: 13.5,
+            color: const Color(0xFF787774),
           ),
         ),
         const SizedBox(width: 8),

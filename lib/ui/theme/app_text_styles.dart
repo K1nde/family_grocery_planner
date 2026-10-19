@@ -134,7 +134,7 @@ class AppTextStyles {
   // ОБЩИЕ СТИЛИ (для всего приложения)
   // ─────────────────────────────────────────────────────────────────────────
 
-  /// Заголовки (Nunito)
+  /// Заголовки (Inter)
   static final TextStyle headlineLarge = AppFonts.header(
     fontSize: AppFontSizes.display,
     fontWeight: FontWeight.w700,
@@ -154,7 +154,7 @@ class AppTextStyles {
   );
 
   static final TextStyle titleLarge = AppFonts.header(
-    fontSize: AppFontSizes.title,
+    fontSize: AppFontSizes.titleLarge,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
   );
@@ -166,12 +166,12 @@ class AppTextStyles {
   );
 
   static final TextStyle titleSmall = AppFonts.header(
-    fontSize: AppFontSizes.body,
+    fontSize: AppFontSizes.bodySmall,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
   );
 
-  /// Основной текст (Nunito)
+  /// Основной текст (Inter)
   static final TextStyle bodyLarge = AppFonts.body(
     fontSize: AppFontSizes.titleMedium,
     fontWeight: FontWeight.w400,
@@ -207,4 +207,16 @@ class AppTextStyles {
     fontWeight: FontWeight.w500,
     color: AppColors.textTertiary,
   );
+
+  /// Стиль для цен и счетчиков (Inter с табличными моноширинными цифрами)
+  static TextStyle price({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+  }) =>
+      AppFonts.number(
+        fontSize: fontSize ?? AppFontSizes.bodySmall,
+        fontWeight: fontWeight ?? FontWeight.w600,
+        color: color ?? AppColors.textPrimary,
+      );
 }

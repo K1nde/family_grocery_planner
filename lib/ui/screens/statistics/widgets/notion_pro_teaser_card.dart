@@ -171,7 +171,7 @@ Widget _buildProBulletItem(String text) {
         child: Icon(
           Icons.check_circle_rounded,
           size: 14,
-          color: AppColors.primary,
+          color: Color(0xFF448361),
         ),
       ),
       const SizedBox(width: 8),
@@ -205,7 +205,7 @@ class NotionProTeaserCard extends StatelessWidget {
           child: Icon(
             Icons.check_circle_rounded,
             size: 14,
-            color: AppColors.primary,
+            color: Color(0xFF448361),
           ),
         ),
         const SizedBox(width: 8),
@@ -224,6 +224,9 @@ class NotionProTeaserCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const proColor = Color(0xFF9065B0);
+    const proBg = Color(0xFFF4F0F7);
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -241,19 +244,19 @@ class NotionProTeaserCard extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 2,
+                  horizontal: 7,
+                  vertical: 2.5,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryContainer.withValues(alpha: 0.6),
+                  color: proBg,
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Text(
                   '✨ ${context.l10n.statsProBadge}',
                   style: const TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.onPrimaryContainer,
+                    color: proColor,
                   ),
                 ),
               ),
@@ -262,7 +265,7 @@ class NotionProTeaserCard extends StatelessWidget {
                 child: Text(
                   context.l10n.statsProTeaserTitle,
                   style: AppTextStyles.titleMedium.copyWith(
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
@@ -290,7 +293,7 @@ class NotionProTeaserCard extends StatelessWidget {
 
           InkWell(
             splashColor: Colors.transparent,
-            highlightColor: AppColors.outlineVariant.withValues(alpha: 0.2),
+            highlightColor: AppColors.outlineVariant.withValues(alpha: 0.25),
             borderRadius: BorderRadius.circular(8),
             onTap: () => _showProModal(context),
             child: Container(
@@ -312,14 +315,14 @@ class NotionProTeaserCard extends StatelessWidget {
                       style: AppTextStyles.labelMedium.copyWith(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(width: 4),
                     const Icon(
                       Icons.arrow_forward_rounded,
                       size: 13,
-                      color: AppColors.primary,
+                      color: AppColors.textSecondary,
                     ),
                   ],
                 ),

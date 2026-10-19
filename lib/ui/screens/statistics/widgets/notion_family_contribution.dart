@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/utils/string_utils.dart';
 import '../../../../models/shopping_item.dart';
+import '../../../theme/app_avatars.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 
@@ -11,6 +12,7 @@ class _MemberStat {
   const _MemberStat({
     required this.identifier,
     required this.displayName,
+    required this.avatarIndex,
     required this.amount,
     required this.count,
     required this.percentage,
@@ -18,6 +20,7 @@ class _MemberStat {
 
   final String identifier;
   final String displayName;
+  final int avatarIndex;
   final double amount;
   final int count;
   final double percentage;
@@ -52,6 +55,29 @@ class NotionFamilyContribution extends StatelessWidget {
     return identifier.isEmpty ? '—' : identifier;
   }
 
+  int _resolveMemberAvatarIndex(
+    String identifier,
+    String displayName,
+    int? fallbackItemAvatarIndex,
+  ) {
+    for (final member in familyMembers) {
+      final uid = member['uid'] as String? ?? '';
+      final email = member['email'] as String? ?? '';
+      final name = member['displayName'] as String?;
+
+      if (identifier == uid || identifier == email || identifier == name) {
+        final rawAvatar = member['avatarIndex'];
+        if (rawAvatar is int) {
+          return rawAvatar;
+        }
+      }
+    }
+    if (fallbackItemAvatarIndex != null) {
+      return fallbackItemAvatarIndex;
+    }
+    return displayName.hashCode.abs() % AppAvatars.presets.length;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (purchasedItems.isEmpty) return const SizedBox.shrink();
@@ -59,12 +85,16 @@ class NotionFamilyContribution extends StatelessWidget {
     // 1. Агрегация по добавленному автору
     final authorTotals = <String, double>{};
     final authorCounts = <String, int>{};
+    final authorAvatars = <String, int>{};
     double grandTotal = 0.0;
 
     for (final item in purchasedItems) {
       final key = item.addedBy.trim();
       authorTotals[key] = (authorTotals[key] ?? 0.0) + item.estimatedTotal;
       authorCounts[key] = (authorCounts[key] ?? 0) + 1;
+      if (item.authorAvatarIndex != null && !authorAvatars.containsKey(key)) {
+        authorAvatars[key] = item.authorAvatarIndex!;
+      }
       grandTotal += item.estimatedTotal;
     }
 
@@ -72,9 +102,15 @@ class NotionFamilyContribution extends StatelessWidget {
       final amount = authorTotals[key] ?? 0.0;
       final count = authorCounts[key] ?? 0;
       final percentage = grandTotal > 0 ? (amount / grandTotal) : 0.0;
+      final displayName = _resolveMemberName(key);
       return _MemberStat(
         identifier: key,
-        displayName: _resolveMemberName(key),
+        displayName: displayName,
+        avatarIndex: _resolveMemberAvatarIndex(
+          key,
+          displayName,
+          authorAvatars[key],
+        ),
         amount: amount,
         count: count,
         percentage: percentage,
@@ -97,7 +133,7 @@ class NotionFamilyContribution extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Заголовок секции
+          // Заголовок секции в спокойном стиле Notion
           Row(
             children: [
               Text(
@@ -110,12 +146,19 @@ class NotionFamilyContribution extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              Text(
-                '${stats.length}',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textTertiary,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F1EF),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(
+                  '${stats.length}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF787774),
+                  ),
                 ),
               ),
             ],
@@ -133,33 +176,27 @@ class NotionFamilyContribution extends StatelessWidget {
   }
 
   Widget _buildMemberRow(_MemberStat stat, BuildContext context) {
+    final avatarColor = AppAvatars.getAvatarColor(stat.avatarIndex);
+    final avatarBg = AppAvatars.getAvatarBackgroundColor(stat.avatarIndex);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            // Аватарка или инициал
+            // Плоская пастельная аватарка участника в стиле Notion
             Container(
-              width: 22,
-              height: 22,
+              width: 26,
+              height: 26,
               decoration: BoxDecoration(
-                color: AppColors.background,
+                color: avatarBg,
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: AppColors.outlineVariant,
-                  width: 1.0,
-                ),
               ),
               child: Center(
-                child: Text(
-                  stat.displayName.isNotEmpty
-                      ? stat.displayName[0].toUpperCase()
-                      : '?',
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
+                child: Icon(
+                  AppAvatars.getAvatarIcon(stat.avatarIndex),
+                  size: 14,
+                  color: avatarColor,
                 ),
               ),
             ),
@@ -180,15 +217,16 @@ class NotionFamilyContribution extends StatelessWidget {
             ),
             const SizedBox(width: 8),
 
-            // Количество позиций
+            // Спокойный нейтральный счётчик позиций
             Text(
               context.l10n.statsFamilyContributionItems(stat.count),
-              style: const TextStyle(
-                fontSize: 11.5,
+              style: AppTextStyles.labelSmall.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
                 color: AppColors.textTertiary,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
 
             // Сумма
             Text(
@@ -201,16 +239,16 @@ class NotionFamilyContribution extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 6),
 
-        // Тонкий горизонтальный progress bar
+        // Тонкий горизонтальный progress bar в персональном цвете участника
         ClipRRect(
-          borderRadius: BorderRadius.circular(2),
+          borderRadius: BorderRadius.circular(3),
           child: LinearProgressIndicator(
             value: stat.percentage.clamp(0.0, 1.0),
-            minHeight: 4,
-            backgroundColor: AppColors.outlineVariant,
-            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+            minHeight: 5,
+            backgroundColor: const Color(0xFFF1F1EF),
+            valueColor: AlwaysStoppedAnimation<Color>(avatarColor),
           ),
         ),
       ],

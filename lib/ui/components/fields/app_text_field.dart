@@ -30,6 +30,7 @@ class AppTextField extends StatelessWidget {
     this.autofocus = false,
     this.focusNode,
     this.textInputAction,
+    this.onTapOutside,
   });
 
   final TextEditingController? controller;
@@ -55,6 +56,7 @@ class AppTextField extends StatelessWidget {
   final bool autofocus;
   final FocusNode? focusNode;
   final TextInputAction? textInputAction;
+  final TapRegionCallback? onTapOutside;
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +65,8 @@ class AppTextField extends StatelessWidget {
       initialValue: controller == null ? initialValue : null,
       focusNode: focusNode,
       keyboardType: keyboardType,
+      onTapOutside:
+          onTapOutside ?? (_) => FocusManager.instance.primaryFocus?.unfocus(),
       obscureText: obscureText,
       enabled: enabled,
       readOnly: readOnly,

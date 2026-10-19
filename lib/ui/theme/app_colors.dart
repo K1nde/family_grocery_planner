@@ -56,8 +56,8 @@ abstract class AppColors {
 
   // Text
   static const Color textPrimary = Color(0xFF111111);
-  static const Color textSecondary = Color(0xFF737373);
-  static const Color textTertiary = Color(0xFF6B7280);
+  static const Color textSecondary = Color(0xFF646464);
+  static const Color textTertiary = Color(0xFF9B9A97);
   static const Color textDark = Color(0xFF374151);
 
   // Borders & dividers

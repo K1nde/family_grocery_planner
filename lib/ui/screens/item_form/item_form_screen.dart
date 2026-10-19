@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,61 +7,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../features/items/providers/item_suggestions_provider.dart';
-import '../../../features/stores/providers/stores_provider.dart';
-import '../../../features/stores/services/stores_service.dart';
 import '../../../features/tags/models/item_tag.dart';
-import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/feedback/app_snackbar.dart';
-import '../../components/fields/store_selector.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import 'controllers/item_form_controller.dart';
 import 'widgets/item_form_image_sheet.dart';
+import 'widgets/item_form_properties_card.dart';
 import 'widgets/item_form_scanner_section.dart';
 import 'widgets/item_form_suggestions_section.dart';
 import 'widgets/item_form_voice_section.dart';
 
 export 'controllers/item_form_controller.dart' show ItemInputMode;
-
-/// Форматтер для удобного ввода цены с поддержкой запятой/точки и максимум 2 знаков центов.
-class DecimalTextInputFormatter extends TextInputFormatter {
-  DecimalTextInputFormatter({this.decimalRange = 2})
-      : assert(decimalRange > 0);
-
-  final int decimalRange;
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    String newText = newValue.text.replaceAll(',', '.');
-
-    if (newText.isEmpty) {
-      return newValue.copyWith(text: '');
-    }
-
-    if (newText.contains('.')) {
-      final parts = newText.split('.');
-      if (parts.length > 2) {
-        return oldValue;
-      }
-      if (parts[1].length > decimalRange) {
-        return oldValue;
-      }
-    }
-
-    if (double.tryParse(newText) == null) {
-      return oldValue;
-    }
-
-    return newValue.copyWith(text: newText);
-  }
-}
+export 'widgets/item_form_properties_card.dart' show DecimalTextInputFormatter;
 
 /// Модальная шторка добавления и редактирования товара.
 ///
@@ -138,9 +102,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
   late final FocusNode _nameFocusNode;
   bool _addMoreEnabled = false;
   bool _isSavingContinuously = false;
-  bool _isStoreExpanded = false;
-  bool _isTagExpanded = false;
-  bool _isCustomQuantity = false;
+  int _resetGeneration = 0;
 
   @override
   void initState() {
@@ -154,15 +116,13 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
       initialTag: widget.initialTag,
       vsync: this,
     );
-    final initialQty = widget.initialQuantity ?? widget.item?.quantity ?? 1;
-    _isCustomQuantity = initialQty > 4;
     if (widget.initialMode != ItemInputMode.manual) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _controller.setMode(widget.initialMode);
           if (widget.initialMode == ItemInputMode.voice) {
             final locale = Localizations.localeOf(context).languageCode;
-            _controller.toggleVoiceListening(localeCode: locale);
+            unawaited(_controller.toggleVoiceListening(localeCode: locale));
           }
         }
       });
@@ -197,13 +157,15 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
     final result = _controller.prepareSaveResult(formKey: _formKey);
     if (result == null) return;
 
-    if (!_controller.isEditing && _addMoreEnabled && widget.onSaveAndContinue != null) {
+    if (!_controller.isEditing &&
+        _addMoreEnabled &&
+        widget.onSaveAndContinue != null) {
       setState(() {
         _isSavingContinuously = true;
       });
       try {
         await widget.onSaveAndContinue!(result);
-        HapticFeedback.mediumImpact();
+        unawaited(HapticFeedback.mediumImpact());
         if (mounted) {
           final addedName = (result['name'] as String?)?.trim() ?? '';
           showAppSnackBar(
@@ -212,9 +174,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
           );
           _controller.resetForNextItem();
           setState(() {
-            _isStoreExpanded = false;
-            _isTagExpanded = false;
-            _isCustomQuantity = false;
+            _resetGeneration++;
           });
           _nameFocusNode.requestFocus();
         }
@@ -234,671 +194,34 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
     }
   }
 
-  Widget _buildPropertyRow({
-    required IconData icon,
-    required String label,
-    required Widget child,
-  }) {
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      alignment: Alignment.centerLeft,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 112,
-            child: Row(
-              children: [
-                Icon(icon, size: 16, color: AppColors.textTertiary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: AppTextStyles.bodySecondary.copyWith(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: child,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStoreProperty() {
-    final customStores = ref.watch(customStoresProvider);
-    final allStoreOptions = <({StoreType type, String name, String displayName, String? iconName, String? imagePath})>[
-      (type: StoreType.walmart, name: 'Walmart', displayName: 'Walmart', iconName: null, imagePath: null),
-      (type: StoreType.kroger, name: 'Kroger', displayName: 'Kroger', iconName: null, imagePath: null),
-      (type: StoreType.other, name: 'Other', displayName: context.l10n.storeOther, iconName: null, imagePath: null),
-    ];
-
-    for (final custom in customStores) {
-      final store = StoresService.deserializeStore(custom);
-      final clean = store.name.trim();
-      if (clean.isNotEmpty &&
-          clean.toLowerCase() != 'walmart' &&
-          clean.toLowerCase() != 'kroger' &&
-          clean.toLowerCase() != 'other' &&
-          clean.toLowerCase() != 'другой') {
-        allStoreOptions.add((
-          type: StoreType.other,
-          name: clean,
-          displayName: clean,
-          iconName: store.iconName,
-          imagePath: store.customImagePath,
-        ));
-      }
-    }
-
-    final currentName = _controller.selectedStoreName;
-
-    return Column(
-      children: [
-        InkWell(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-          onTap: () {
-            FocusScope.of(context).unfocus();
-            setState(() {
-              _isStoreExpanded = !_isStoreExpanded;
-              if (_isStoreExpanded) _isTagExpanded = false;
-            });
-            HapticFeedback.selectionClick();
-          },
-          child: _buildPropertyRow(
-            icon: Icons.storefront_outlined,
-            label: context.l10n.filterTabStore,
-            child: Row(
-              children: [
-                StoreSelector.buildStoreLogoForName(
-                  currentName,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    currentName,
-                    style: AppTextStyles.bodyPrimary.copyWith(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 14,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                AnimatedRotation(
-                  turns: _isStoreExpanded ? 0.5 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeInOut,
-          child: _isStoreExpanded
-              ? Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceVariant.withValues(alpha: 0.35),
-                    border: const Border(
-                      top: BorderSide(
-                        color: AppColors.outlineVariant,
-                        width: 0.8,
-                      ),
-                    ),
-                  ),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: allStoreOptions.map((opt) {
-                      final isSelected = currentName.toLowerCase() ==
-                              opt.name.toLowerCase() ||
-                          (opt.name == 'Other' &&
-                              _controller.selectedStore == StoreType.other &&
-                              (currentName == 'Other' ||
-                                  currentName == context.l10n.storeOther));
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () {
-                          _controller.setSelectedStore(opt.type);
-                          _controller.setSelectedStoreName(opt.name);
-                          setState(() {
-                            _isStoreExpanded = false;
-                          });
-                          HapticFeedback.selectionClick();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primaryAccent.withValues(alpha: 0.12)
-                                : AppColors.surface,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.primaryAccent
-                                  : AppColors.outlineVariant,
-                              width: isSelected ? 1.2 : 0.8,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              StoreSelector.buildStoreLogoForName(
-                                opt.name,
-                                size: 18,
-                                iconName: opt.iconName,
-                                customImagePath: opt.imagePath,
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                opt.displayName,
-                                style: AppTextStyles.bodyPrimary.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: isSelected
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
-                                  color: isSelected
-                                      ? AppColors.textPrimary
-                                      : AppColors.textSecondary,
-                                ),
-                              ),
-                              if (isSelected) ...[
-                                const SizedBox(width: 5),
-                                const Icon(
-                                  Icons.check_rounded,
-                                  size: 14,
-                                  color: AppColors.primaryAccent,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTagProperty() {
-    final availableTags = ref.watch(customTagsProvider);
-    final currentTag = _controller.selectedTag;
-
-    return Column(
-      children: [
-        InkWell(
-          onTap: () {
-            FocusScope.of(context).unfocus();
-            setState(() {
-              _isTagExpanded = !_isTagExpanded;
-              if (_isTagExpanded) _isStoreExpanded = false;
-            });
-            HapticFeedback.selectionClick();
-          },
-          child: _buildPropertyRow(
-            icon: Icons.label_outline_rounded,
-            label: context.l10n.filterTabTag,
-            child: Row(
-              children: [
-                if (currentTag != null) ...[
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: Color(currentTag.colorValue),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      currentTag.name,
-                      style: AppTextStyles.bodyPrimary.copyWith(
-                        fontWeight: FontWeight.w500,
-                        fontSize: 14,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ] else ...[
-                  Expanded(
-                    child: Text(
-                      context.l10n.untagged,
-                      style: AppTextStyles.bodySecondary.copyWith(
-                        color: AppColors.textTertiary,
-                        fontSize: 14,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-                AnimatedRotation(
-                  turns: _isTagExpanded ? 0.5 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeInOut,
-          child: _isTagExpanded
-              ? Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceVariant.withValues(alpha: 0.35),
-                    border: const Border(
-                      top: BorderSide(
-                        color: AppColors.outlineVariant,
-                        width: 0.8,
-                      ),
-                    ),
-                  ),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      // Опция "Без тега"
-                      InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () {
-                          _controller.setSelectedTag(null);
-                          setState(() {
-                            _isTagExpanded = false;
-                          });
-                          HapticFeedback.selectionClick();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: currentTag == null
-                                ? AppColors.primaryAccent.withValues(alpha: 0.12)
-                                : AppColors.surface,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: currentTag == null
-                                  ? AppColors.primaryAccent
-                                  : AppColors.outlineVariant,
-                              width: currentTag == null ? 1.2 : 0.8,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                context.l10n.untagged,
-                                style: AppTextStyles.bodyPrimary.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: currentTag == null
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
-                                  color: currentTag == null
-                                      ? AppColors.textPrimary
-                                      : AppColors.textTertiary,
-                                ),
-                              ),
-                              if (currentTag == null) ...[
-                                const SizedBox(width: 5),
-                                const Icon(
-                                  Icons.check_rounded,
-                                  size: 14,
-                                  color: AppColors.primaryAccent,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      // Список доступных тегов
-                      ...availableTags.map((tag) {
-                        final isSelected = currentTag?.id == tag.id;
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () {
-                            _controller.setSelectedTag(tag);
-                            setState(() {
-                              _isTagExpanded = false;
-                            });
-                            HapticFeedback.selectionClick();
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primaryAccent
-                                      .withValues(alpha: 0.12)
-                                  : AppColors.surface,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: isSelected
-                                    ? AppColors.primaryAccent
-                                    : AppColors.outlineVariant,
-                                width: isSelected ? 1.2 : 0.8,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: Color(tag.colorValue),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  tag.name,
-                                  style: AppTextStyles.bodyPrimary.copyWith(
-                                    fontSize: 13,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    color: isSelected
-                                        ? AppColors.textPrimary
-                                        : AppColors.textSecondary,
-                                  ),
-                                ),
-                                if (isSelected) ...[
-                                  const SizedBox(width: 5),
-                                  const Icon(
-                                    Icons.check_rounded,
-                                    size: 14,
-                                    color: AppColors.primaryAccent,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQuantityValue() {
-    final qtyText = _controller.quantityController.text.trim();
-    final qty = int.tryParse(qtyText) ?? 1;
-    final isCustom = qty > 4 || _isCustomQuantity;
-
-    Widget buildPill(int value) {
-      final isSelected = !isCustom && qty == value;
-      return InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: () {
-          setState(() {
-            _isCustomQuantity = false;
-          });
-          _controller.quantityController.text = value.toString();
-          HapticFeedback.selectionClick();
-        },
-        child: Container(
-          width: 30,
-          height: 28,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.primaryAccent.withValues(alpha: 0.14)
-                : AppColors.surfaceVariant.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: isSelected
-                  ? AppColors.primaryAccent
-                  : AppColors.outlineVariant,
-              width: isSelected ? 1.2 : 0.8,
-            ),
-          ),
-          child: Text(
-            value.toString(),
-            style: AppTextStyles.bodySecondary.copyWith(
-              fontSize: 13,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected
-                  ? AppColors.primaryAccent
-                  : AppColors.textPrimary,
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        buildPill(1),
-        const SizedBox(width: 5),
-        buildPill(2),
-        const SizedBox(width: 5),
-        buildPill(3),
-        const SizedBox(width: 5),
-        buildPill(4),
-        const SizedBox(width: 5),
-        if (!isCustom)
-          InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: () {
-              setState(() {
-                _isCustomQuantity = true;
-              });
-              if (qty <= 4) {
-                _controller.quantityController.text = '5';
-              }
-              HapticFeedback.selectionClick();
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7),
-              height: 28,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.surfaceVariant.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: AppColors.outlineVariant,
-                  width: 0.8,
-                ),
-              ),
-              child: Text(
-                '5+',
-                style: AppTextStyles.bodySecondary.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-          )
-        else
-          Container(
-            height: 28,
-            width: 52,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: AppColors.primaryAccent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: AppColors.primaryAccent,
-                width: 1.2,
-              ),
-            ),
-            child: Center(
-              child: TextFormField(
-                controller: _controller.quantityController,
-                textAlign: TextAlign.center,
-                keyboardType: TextInputType.number,
-                autofocus: true,
-                style: AppTextStyles.bodyPrimary.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  color: AppColors.primaryAccent,
-                ),
-                decoration: const InputDecoration(
-                  filled: false,
-                  fillColor: Colors.transparent,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
-                ),
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(4),
-                ],
-                onChanged: (val) {
-                  if (val.isEmpty || val == '0' || val.startsWith('0')) {
-                    final clean = val.replaceAll(RegExp(r'^0+'), '');
-                    _controller.quantityController.text =
-                        clean.isEmpty ? '1' : clean;
-                    _controller.quantityController.selection =
-                        TextSelection.collapsed(
-                      offset: _controller.quantityController.text.length,
-                    );
-                  }
-                },
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildQuantityProperty() {
-    return _buildPropertyRow(
-      icon: Icons.tag_rounded,
-      label: context.l10n.quantityLabel,
-      child: _buildQuantityValue(),
-    );
-  }
-
-  Widget _buildPriceValue() {
-    return TextFormField(
-      controller: _controller.priceController,
-      style: AppTextStyles.bodyPrimary.copyWith(
-        fontWeight: FontWeight.w500,
-        fontSize: 14,
-      ),
-      maxLength: 9,
-      buildCounter: (_, {required currentLength, required isFocused, maxLength}) =>
-          null,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      textAlign: TextAlign.start,
-      decoration: InputDecoration(
-        hintText: '0.00',
-        hintStyle: AppTextStyles.bodySecondary.copyWith(
-          color: AppColors.textTertiary,
-          fontSize: 14,
-        ),
-        prefixText: '\$ ',
-        prefixStyle: AppTextStyles.bodyPrimary.copyWith(
-          color: AppColors.textSecondary,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-        ),
-        filled: false,
-        fillColor: Colors.transparent,
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        errorBorder: InputBorder.none,
-        focusedErrorBorder: InputBorder.none,
-        isDense: true,
-        contentPadding: EdgeInsets.zero,
-      ),
-      inputFormatters: [
-        DecimalTextInputFormatter(decimalRange: 2),
-      ],
-    );
-  }
-
-  Widget _buildPriceProperty() {
-    return _buildPropertyRow(
-      icon: Icons.payments_outlined,
-      label: context.l10n.priceLabel,
-      child: _buildPriceValue(),
-    );
-  }
-
-  Widget _buildNoteProperty() {
-    return _buildPropertyRow(
-      icon: Icons.notes_rounded,
-      label: context.l10n.noteLabel,
-      child: _buildNoteValue(),
-    );
-  }
-
   /// Компактный чип выбора альтернативного режима ввода в стиле Notion
   Widget _buildInputModeChip({
     required IconData icon,
     required String label,
     required bool isActive,
     required VoidCallback onTap,
+    Color? activeColor,
+    Color? activeBg,
   }) {
+    final effectiveActiveColor = activeColor ?? AppColors.textPrimary;
+    final effectiveActiveBg = activeBg ?? const Color(0xFFF1F1EF);
+
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(7),
       onTap: () {
         onTap();
-        HapticFeedback.selectionClick();
+        unawaited(HapticFeedback.selectionClick());
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isActive
-              ? AppColors.primaryAccent.withValues(alpha: 0.12)
-              : AppColors.surface,
-          borderRadius: BorderRadius.circular(8),
+          color: isActive ? effectiveActiveBg : AppColors.surface,
+          borderRadius: BorderRadius.circular(7),
           border: Border.all(
-            color: isActive ? AppColors.primaryAccent : AppColors.outlineVariant,
-            width: isActive ? 1.2 : 0.8,
+            color: isActive
+                ? effectiveActiveColor.withValues(alpha: 0.3)
+                : AppColors.outlineVariant,
+            width: 1.0,
           ),
         ),
         child: Row(
@@ -907,53 +230,20 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
             Icon(
               icon,
               size: 14,
-              color: isActive ? AppColors.primaryAccent : AppColors.textSecondary,
+              color: isActive ? effectiveActiveColor : AppColors.textSecondary,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Text(
               label,
               style: AppTextStyles.bodySecondary.copyWith(
                 fontSize: 12,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                color: isActive ? AppColors.primaryAccent : AppColors.textSecondary,
+                color: isActive ? effectiveActiveColor : AppColors.textSecondary,
               ),
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildNoteValue() {
-    return TextFormField(
-      controller: _controller.noteController,
-      style: AppTextStyles.bodyPrimary.copyWith(
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-      ),
-      maxLength: 80,
-      buildCounter: (_, {required currentLength, required isFocused, maxLength}) =>
-          null,
-      maxLines: 1,
-      decoration: InputDecoration(
-        hintText: context.l10n.noteHint,
-        hintStyle: AppTextStyles.bodySecondary.copyWith(
-          color: AppColors.textTertiary,
-          fontSize: 14,
-        ),
-        filled: false,
-        fillColor: Colors.transparent,
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        errorBorder: InputBorder.none,
-        focusedErrorBorder: InputBorder.none,
-        isDense: true,
-        contentPadding: EdgeInsets.zero,
-      ),
-      inputFormatters: [
-        LengthLimitingTextInputFormatter(80),
-      ],
     );
   }
 
@@ -1022,6 +312,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
               child: TextFormField(
                 controller: _controller.nameController,
                 focusNode: _nameFocusNode,
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
                 style: AppTextStyles.titleMedium.copyWith(
                   fontWeight: FontWeight.w700,
                   fontSize: 18,
@@ -1030,7 +322,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
                 maxLength: 60,
                 minLines: 1,
                 maxLines: null,
-                buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+                buildCounter: (_, {required currentLength, required isFocused, maxLength}) =>
+                    null,
                 inputFormatters: [
                   LengthLimitingTextInputFormatter(60),
                 ],
@@ -1049,7 +342,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
                   errorBorder: InputBorder.none,
                   focusedErrorBorder: InputBorder.none,
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
+                  contentPadding:
+                      const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -1069,6 +363,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
                 icon: Icons.mic_rounded,
                 label: context.l10n.inputModeVoice,
                 isActive: _controller.currentMode == ItemInputMode.voice,
+                activeColor: const Color(0xFF9065B0),
+                activeBg: const Color(0xFFF4F0F7),
                 onTap: () {
                   if (_controller.currentMode == ItemInputMode.voice) {
                     _controller.setMode(ItemInputMode.manual);
@@ -1082,6 +378,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
                 icon: Icons.qr_code_scanner_rounded,
                 label: context.l10n.inputModeScan,
                 isActive: _controller.currentMode == ItemInputMode.scan,
+                activeColor: const Color(0xFF337EA9),
+                activeBg: const Color(0xFFE7F3F8),
                 onTap: () {
                   if (_controller.currentMode == ItemInputMode.scan) {
                     _controller.setMode(ItemInputMode.manual);
@@ -1094,33 +392,6 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
           ),
         ],
       ],
-    );
-  }
-
-  // Единая карточка атрибутов товара (Notion Property Card)
-  Widget _buildPropertyCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppColors.outlineVariant,
-          width: 1.0,
-        ),
-      ),
-      child: Column(
-        children: [
-          _buildStoreProperty(),
-          const Divider(height: 1, thickness: 1, color: AppColors.outlineVariant),
-          _buildTagProperty(),
-          const Divider(height: 1, thickness: 1, color: AppColors.outlineVariant),
-          _buildQuantityProperty(),
-          const Divider(height: 1, thickness: 1, color: AppColors.outlineVariant),
-          _buildPriceProperty(),
-          const Divider(height: 1, thickness: 1, color: AppColors.outlineVariant),
-          _buildNoteProperty(),
-        ],
-      ),
     );
   }
 
@@ -1182,13 +453,18 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
               children: [
                 // Прокручиваемое содержимое формы
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      horizontalPadding,
-                      8,
-                      horizontalPadding,
-                      16,
-                    ),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                    child: SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPadding,
+                        8,
+                        horizontalPadding,
+                        16,
+                      ),
                     child: Form(
                       key: _formKey,
                       child: Column(
@@ -1200,7 +476,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
 
                           // 2. Секция голосового ввода
                           if (!isEditing &&
-                              _controller.currentMode == ItemInputMode.voice) ...[
+                              _controller.currentMode ==
+                                  ItemInputMode.voice) ...[
                             ItemFormVoiceSection(controller: _controller),
                             if (showPropertyCard)
                               const SizedBox(height: AppSpacing.md),
@@ -1208,7 +485,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
 
                           // 3. Секция сканера штрихкодов
                           if (!isEditing &&
-                              _controller.currentMode == ItemInputMode.scan) ...[
+                              _controller.currentMode ==
+                                  ItemInputMode.scan) ...[
                             ItemFormScannerSection(
                               controller: _controller,
                             ),
@@ -1218,11 +496,15 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
 
                           // 4. Основные свойства Notion (магазин, тег, количество, цена, заметка)
                           if (showPropertyCard)
-                            _buildPropertyCard(),
+                            ItemFormPropertiesCard(
+                              key: ValueKey(_resetGeneration),
+                              controller: _controller,
+                            ),
 
                           // Подсказки товаров на основе истории семьи (только для ручного ввода)
                           if (!isEditing &&
-                              _controller.currentMode == ItemInputMode.manual) ...[
+                              _controller.currentMode ==
+                                  ItemInputMode.manual) ...[
                             const SizedBox(height: AppSpacing.sm),
                             Consumer(
                               builder: (context, ref, _) {
@@ -1247,6 +529,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
                     ),
                   ),
                 ),
+              ),
 
                 // Кнопка сохранения / добавления с поддержкой режима «Создать ещё»
                 Container(
@@ -1277,7 +560,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
                               setState(() {
                                 _addMoreEnabled = !_addMoreEnabled;
                               });
-                              HapticFeedback.selectionClick();
+                              unawaited(HapticFeedback.selectionClick());
                             },
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -1317,7 +600,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
                                       setState(() {
                                         _addMoreEnabled = val;
                                       });
-                                      HapticFeedback.selectionClick();
+                                      unawaited(HapticFeedback.selectionClick());
                                     },
                                   ),
                                 ],
@@ -1355,10 +638,10 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
                               else ...[
                                 Icon(
                                   _controller.isEditing
-                                    ? Icons.check_rounded
-                                    : (_addMoreEnabled
-                                        ? Icons.arrow_forward_rounded
-                                        : Icons.add_rounded),
+                                      ? Icons.check_rounded
+                                      : (_addMoreEnabled
+                                          ? Icons.arrow_forward_rounded
+                                          : Icons.add_rounded),
                                   color: Colors.white,
                                   size: 20,
                                 ),

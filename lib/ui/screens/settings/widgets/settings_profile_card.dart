@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../theme/app_avatars.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../controllers/settings_controller.dart';
@@ -25,6 +26,11 @@ class SettingsProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final avatarColor =
+        AppAvatars.getAvatarColor(controller.selectedPresetAvatar);
+    final avatarBg =
+        AppAvatars.getAvatarBackgroundColor(controller.selectedPresetAvatar);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -55,7 +61,7 @@ class SettingsProfileCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              // Аватар в стиле Notion (squircle с рамкой 1px)
+              // Аватар в стиле Notion (squircle с пастельной подложкой)
               InkWell(
                 splashColor: Colors.transparent,
                 highlightColor: Colors.transparent,
@@ -72,10 +78,10 @@ class SettingsProfileCard extends StatelessWidget {
                       width: 58,
                       height: 58,
                       decoration: BoxDecoration(
-                        color: AppColors.background,
+                        color: avatarBg,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: AppColors.outlineVariant,
+                          color: avatarColor.withValues(alpha: 0.24),
                           width: 1.0,
                         ),
                       ),
@@ -89,10 +95,11 @@ class SettingsProfileCard extends StatelessWidget {
                                 height: 58,
                               )
                             : Icon(
-                                SettingsController.presetAvatars[
-                                    controller.selectedPresetAvatar],
-                                size: 34,
-                                color: AppColors.primary,
+                                AppAvatars.getAvatarIcon(
+                                  controller.selectedPresetAvatar,
+                                ),
+                                size: 32,
+                                color: avatarColor,
                               ),
                       ),
                     ),
@@ -157,17 +164,22 @@ class SettingsProfileCard extends StatelessWidget {
                     // Notion Badges (Роль + Тариф)
                     Row(
                       children: [
-                        // Роль в семье
+                        // Роль в семье (пастельный бейдж)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 7,
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.background,
+                            color: isCreator
+                                ? const Color(0xFFEEF2FF)
+                                : const Color(0xFFF3F2EE),
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: AppColors.outlineVariant,
+                              color: isCreator
+                                  ? const Color(0xFF4F46E5)
+                                      .withValues(alpha: 0.22)
+                                  : AppColors.outlineVariant,
                               width: 1.0,
                             ),
                           ),
@@ -178,7 +190,9 @@ class SettingsProfileCard extends StatelessWidget {
                             style: AppTextStyles.labelSmall.copyWith(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
+                              color: isCreator
+                                  ? const Color(0xFF4338CA)
+                                  : const Color(0xFF57534E),
                             ),
                           ),
                         ),

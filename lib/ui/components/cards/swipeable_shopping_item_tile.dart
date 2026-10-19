@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../models/shopping_item.dart';
 import '../../theme/app_avatars.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../fields/store_selector.dart';
@@ -138,13 +137,19 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
                     padding:
                         const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                     decoration: BoxDecoration(
-                      color:
-                          isDone ? AppColors.secondary : AppColors.primaryAccent,
+                      color: isDone
+                          ? const Color(0xFFE7F3F8)
+                          : const Color(0xFFEDF3EC),
                       borderRadius: BorderRadius.vertical(
                         top: widget.isFirst ? const Radius.circular(14) : Radius.zero,
                         bottom: widget.isLast ? const Radius.circular(14) : Radius.zero,
                       ),
-                      
+                      border: Border.all(
+                        color: isDone
+                            ? const Color(0xFF337EA9).withValues(alpha: 0.25)
+                            : const Color(0xFF448361).withValues(alpha: 0.25),
+                        width: 1.0,
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -153,15 +158,23 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
                           isDone
                               ? Icons.replay_rounded
                               : Icons.check_circle_outline_rounded,
-                          color: Colors.white,
-                          size: 24,
+                          color: isDone
+                              ? const Color(0xFF337EA9)
+                              : const Color(0xFF448361),
+                          size: 22,
                         ),
                         const SizedBox(width: 8),
                         Text(
                           isDone
                               ? context.l10n.toBuyAction
                               : context.l10n.purchasedSummary,
-                          style: AppTextStyles.authButtonLabel,
+                          style: AppTextStyles.bodyPrimary.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDone
+                                ? const Color(0xFF337EA9)
+                                : const Color(0xFF448361),
+                          ),
                         ),
                       ],
                     ),
@@ -172,12 +185,15 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
                         padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.lg),
                         decoration: BoxDecoration(
-                          color: AppColors.error,
+                          color: const Color(0xFFFDEBEC),
                           borderRadius: BorderRadius.vertical(
-                        top: widget.isFirst ? const Radius.circular(14) : Radius.zero,
-                        bottom: widget.isLast ? const Radius.circular(14) : Radius.zero,
-                      ),
-                          
+                            top: widget.isFirst ? const Radius.circular(14) : Radius.zero,
+                            bottom: widget.isLast ? const Radius.circular(14) : Radius.zero,
+                          ),
+                          border: Border.all(
+                            color: const Color(0xFFD44C47).withValues(alpha: 0.25),
+                            width: 1.0,
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -185,13 +201,17 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
                           children: [
                             Text(
                               context.l10n.deleteAction,
-                              style: AppTextStyles.authButtonLabel,
+                              style: AppTextStyles.bodyPrimary.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFFD44C47),
+                              ),
                             ),
                             const SizedBox(width: 8),
                             const Icon(
                               Icons.delete_outline_rounded,
-                              color: Colors.white,
-                              size: 24,
+                              color: Color(0xFFD44C47),
+                              size: 22,
                             ),
                           ],
                         ),

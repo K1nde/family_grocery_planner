@@ -99,7 +99,6 @@ class AppStore {
   static const List<AppStore> defaultStores = [
     walmart,
     kroger,
-    other,
   ];
 
   factory AppStore.custom(

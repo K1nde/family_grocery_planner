@@ -76,7 +76,7 @@ void main() {
 
     expect(find.text('Supermarket Trip'), findsOneWidget);
     expect(find.text('2/5 bought'), findsOneWidget);
-    expect(find.text('≈ \$42.50'), findsOneWidget);
+    expect(find.text('\$42.50'), findsOneWidget);
   });
 
   testWidgets('ShoppingListCard handles long press and edit button',
@@ -122,5 +122,38 @@ void main() {
     await tester.longPress(find.text('Party Supplies'));
     await tester.pumpAndSettle();
     expect(editCalls, equals(2));
+  });
+
+  testWidgets('ShoppingListCard renders progress bar when in progress',
+      (tester) async {
+    final testList = ShoppingList(
+      id: 'list_123',
+      familyId: 'family_123',
+      name: 'Pantry Restock',
+      createdBy: 'user_1',
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: Scaffold(
+          body: ShoppingListCard(
+            list: testList,
+            totalItems: 4,
+            purchasedItems: 2,
+            authorAvatarIndices: const [],
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pantry Restock'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
   });
 }

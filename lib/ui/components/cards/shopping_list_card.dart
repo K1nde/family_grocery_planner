@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/utils/string_utils.dart';
 import '../../../features/items/utils/list_icon_resolver.dart';
 import '../../../models/shopping_list.dart';
 import '../../theme/app_avatars.dart';
@@ -18,6 +19,8 @@ class ShoppingListCard extends StatelessWidget {
     this.totalCost = 0.0,
     required this.authorAvatarIndices,
     this.isDone = false,
+    this.isFirst = true,
+    this.isLast = true,
     this.onTap,
     this.onEdit,
     this.onRename,
@@ -30,20 +33,29 @@ class ShoppingListCard extends StatelessWidget {
   final double totalCost;
   final List<int> authorAvatarIndices;
   final bool isDone;
+  final bool isFirst;
+  final bool isLast;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onRename;
   final VoidCallback? onDelete;
 
   Widget _buildListGlyph() {
-    return SizedBox(
-      width: 32,
-      height: 32,
+    final accentColor = ListIconResolver.resolveColor(list.emoji);
+    final bgColor = ListIconResolver.resolveBackgroundColor(list.emoji);
+
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: isDone ? AppColors.surfaceVariant : bgColor,
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Center(
         child: Icon(
           isDone ? Icons.check_rounded : ListIconResolver.resolve(list.emoji),
-          size: 22,
-          color: isDone ? AppColors.textTertiary : AppColors.primary,
+          size: 19,
+          color: isDone ? AppColors.textTertiary : accentColor,
         ),
       ),
     );
@@ -55,7 +67,7 @@ class ShoppingListCard extends StatelessWidget {
     }
 
     final visibleAvatars = authorAvatarIndices.take(3).toList();
-    const double avatarSize = 19.0;
+    const double avatarSize = 20.0;
     const double overlap = 5.0;
 
     final double width =
@@ -74,7 +86,9 @@ class ShoppingListCard extends StatelessWidget {
                 height: avatarSize,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isDone ? AppColors.surfaceVariant : AppColors.surface,
+                  color: isDone
+                      ? AppColors.surfaceVariant
+                      : AppAvatars.getAvatarBackgroundColor(visibleAvatars[i]),
                   border: Border.all(
                     color: isDone ? const Color(0xFFFAFAFA) : AppColors.surface,
                     width: 1.5,
@@ -83,10 +97,10 @@ class ShoppingListCard extends StatelessWidget {
                 child: Center(
                   child: Icon(
                     AppAvatars.getAvatarIcon(visibleAvatars[i]),
-                    size: 11,
+                    size: 11.5,
                     color: isDone
                         ? AppColors.textTertiary
-                        : AppColors.primary,
+                        : AppAvatars.getAvatarColor(visibleAvatars[i]),
                   ),
                 ),
               ),
@@ -98,22 +112,53 @@ class ShoppingListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool hasProgress = !isDone && purchasedItems > 0 && totalItems > 0;
+    final double progress =
+        totalItems > 0 ? (purchasedItems / totalItems).clamp(0.0, 1.0) : 0.0;
+
+    final borderRadius = BorderRadius.vertical(
+      top: isFirst ? const Radius.circular(14) : Radius.zero,
+      bottom: isLast ? const Radius.circular(14) : Radius.zero,
+    );
+
     return Container(
       decoration: BoxDecoration(
         color: isDone ? const Color(0xFFFAFAFA) : AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDone
-              ? AppColors.outlineVariant.withValues(alpha: 0.7)
-              : AppColors.outlineVariant,
-          width: 1.0,
+        borderRadius: borderRadius,
+        border: Border(
+          top: isFirst
+              ? BorderSide(
+                  color: isDone
+                      ? AppColors.outlineVariant.withValues(alpha: 0.7)
+                      : AppColors.outlineVariant,
+                  width: 1.0,
+                )
+              : BorderSide.none,
+          bottom: BorderSide(
+            color: isDone
+                ? AppColors.outlineVariant.withValues(alpha: 0.7)
+                : AppColors.outlineVariant,
+            width: 1.0,
+          ),
+          left: BorderSide(
+            color: isDone
+                ? AppColors.outlineVariant.withValues(alpha: 0.7)
+                : AppColors.outlineVariant,
+            width: 1.0,
+          ),
+          right: BorderSide(
+            color: isDone
+                ? AppColors.outlineVariant.withValues(alpha: 0.7)
+                : AppColors.outlineVariant,
+            width: 1.0,
+          ),
         ),
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: borderRadius,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: borderRadius,
           onTap: onTap,
           onLongPress: onEdit ?? onRename,
           child: Padding(
@@ -121,7 +166,7 @@ class ShoppingListCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Лаконичный Notion-глиф списка
+                // Пастельный Notion-глиф списка (без лишних обводок)
                 _buildListGlyph(),
                 const SizedBox(width: 12),
 
@@ -137,7 +182,7 @@ class ShoppingListCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.titleMedium.copyWith(
-                          fontSize: 15.5,
+                          fontSize: 16,
                           fontWeight:
                               isDone ? FontWeight.w500 : FontWeight.w600,
                           color: isDone
@@ -146,82 +191,73 @@ class ShoppingListCard extends StatelessWidget {
                           decoration:
                               isDone ? TextDecoration.lineThrough : null,
                           decorationColor: AppColors.textTertiary,
-                          height: 1.25,
+                          height: 1.3,
                         ),
                       ),
+
                       const SizedBox(height: 5),
 
                       // Чипы: количество элементов/прогресс, общая стоимость и участники
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Чип количества товаров / прогресса
+                          // Чип количества товаров / прогресса в каноничной палитре Notion
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
+                              horizontal: 6.5,
                               vertical: 2.5,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.surfaceVariant,
-                              borderRadius: BorderRadius.circular(4),
+                              color: isDone
+                                  ? AppColors.surfaceVariant
+                                  : (hasProgress
+                                      ? const Color(0xFFEDF3EC)
+                                      : const Color(0xFFF1F1EF)),
+                              borderRadius: BorderRadius.circular(5),
                             ),
                             child: Text(
                               isDone
                                   ? context.l10n.purchasedSummary
-                                  : (purchasedItems > 0 && totalItems > 0
+                                  : (hasProgress
                                       ? context.l10n.listProgressBought(
                                           purchasedItems, totalItems)
                                       : context.l10n.itemsCount(totalItems)),
                               style: AppTextStyles.labelMedium.copyWith(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: isDone
                                     ? AppColors.textTertiary
-                                    : AppColors.textSecondary,
+                                    : (hasProgress
+                                        ? const Color(0xFF448361)
+                                        : const Color(0xFF787774)),
                               ),
                             ),
                           ),
 
-                          // Компактный бейдж общей стоимости в стиле Notion (∑ ≈ $XX.XX)
+                          // Лаконичный чип общей стоимости в стиле Notion ($XX.XX)
                           if (totalCost > 0) ...[
                             const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
+                                horizontal: 6.5,
                                 vertical: 2.5,
                               ),
                               decoration: BoxDecoration(
                                 color: isDone
                                     ? AppColors.surfaceVariant
                                         .withValues(alpha: 0.5)
-                                    : AppColors.surfaceVariant
-                                        .withValues(alpha: 0.7),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: AppColors.outlineVariant,
-                                  width: 0.8,
-                                ),
+                                    : const Color(0xFFF1F1EF),
+                                borderRadius: BorderRadius.circular(5),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.functions_rounded,
-                                    size: 11,
-                                    color: AppColors.textTertiary,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    '≈ \$${totalCost.toStringAsFixed(2)}',
-                                    style: AppTextStyles.labelMedium.copyWith(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDone
-                                          ? AppColors.textTertiary
-                                          : AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                formatUsd(totalCost),
+                                style: AppTextStyles.price(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDone
+                                      ? AppColors.textTertiary
+                                      : AppColors.textPrimary,
+                                ),
                               ),
                             ),
                           ],
@@ -232,6 +268,24 @@ class ShoppingListCard extends StatelessWidget {
                           ],
                         ],
                       ),
+
+                      // Тонкий минималистичный прогресс-бар Notion
+                      if (!isDone && totalItems > 0 && purchasedItems > 0) ...[
+                        const SizedBox(height: 7),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: SizedBox(
+                            height: 3,
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              backgroundColor: const Color(0xFFF1F1EF),
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                AppColors.primaryAccent,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

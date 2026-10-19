@@ -124,7 +124,7 @@ class AppButton extends StatelessWidget {
   ButtonStyle _getStyle(BuildContext context) {
     final theme = Theme.of(context);
 
-    final shape = const RoundedRectangleBorder(
+    const shape = RoundedRectangleBorder(
       borderRadius: AppRadius.largeBorder,
     );
 

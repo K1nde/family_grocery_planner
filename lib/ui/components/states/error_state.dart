@@ -1,25 +1,28 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/localization/app_localizations_ext.dart';
 import '../../theme/app_spacing.dart';
 import '../buttons/app_button.dart';
 
 class ErrorState extends StatelessWidget {
   const ErrorState({
     super.key,
-    this.title = 'Something went wrong',
+    this.title,
     required this.message,
-    this.retryLabel = 'Retry',
+    this.retryLabel,
     this.onRetry,
   });
 
-  final String title;
+  final String? title;
   final String message;
-  final String retryLabel;
+  final String? retryLabel;
   final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final effectiveTitle = title ?? context.l10n.somethingWentWrong;
+    final effectiveRetry = retryLabel ?? context.l10n.retryButton;
 
     return Center(
       child: Padding(
@@ -35,7 +38,7 @@ class ErrorState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              title,
+              effectiveTitle,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge,
             ),
@@ -48,7 +51,7 @@ class ErrorState extends StatelessWidget {
             if (onRetry != null) ...[
               const SizedBox(height: AppSpacing.xl),
               AppButton(
-                label: retryLabel,
+                label: effectiveRetry,
                 onPressed: onRetry,
               ),
             ],

@@ -8,11 +8,11 @@ import '../../../features/auth/controllers/auth_controller.dart';
 import '../../../features/auth/providers/pending_invite_provider.dart';
 import '../../../features/family/presentation/providers/family_setup_providers.dart';
 import '../../components/app_top_bar.dart';
+import '../../components/buttons/springy_button.dart';
 import '../../components/chips/app_segmented_control.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 
@@ -80,33 +80,52 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
   }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: AppTextStyles.authFieldHint,
-      prefixIcon: Icon(prefixIcon, color: AppColors.textTertiary, size: 20),
+      hintStyle: AppTextStyles.authFieldHint.copyWith(
+        color: AppColors.textTertiary,
+        fontSize: 14,
+      ),
+      prefixIcon: Icon(prefixIcon, color: AppColors.textTertiary, size: 18),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: AppColors.background,
-      border: const OutlineInputBorder(
-        borderRadius: AppRadius.mediumBorder,
-        borderSide: BorderSide(color: AppColors.divider),
+      fillColor: AppColors.surface,
+      isDense: true,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(
+          color: AppColors.outlineVariant,
+          width: 1.0,
+        ),
       ),
-      enabledBorder: const OutlineInputBorder(
-        borderRadius: AppRadius.mediumBorder,
-        borderSide: BorderSide(color: AppColors.divider),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(
+          color: AppColors.outlineVariant,
+          width: 1.0,
+        ),
       ),
-      focusedBorder: const OutlineInputBorder(
-        borderRadius: AppRadius.mediumBorder,
-        borderSide: BorderSide(color: AppColors.primaryShadow),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(
+          color: AppColors.textPrimary,
+          width: 1.2,
+        ),
       ),
-      errorBorder: const OutlineInputBorder(
-        borderRadius: AppRadius.mediumBorder,
-        borderSide: BorderSide(color: AppColors.error),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(
+          color: AppColors.error,
+          width: 1.0,
+        ),
       ),
-      focusedErrorBorder: const OutlineInputBorder(
-        borderRadius: AppRadius.mediumBorder,
-        borderSide: BorderSide(color: AppColors.error, width: 1.5),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(
+          color: AppColors.error,
+          width: 1.2,
+        ),
       ),
       contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
+        horizontal: 12,
         vertical: 12,
       ),
     );
@@ -155,8 +174,6 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
     final isLoading = isCreateLoading || isJoinLoading;
 
     final isCreate = _mode == FamilySetupMode.create;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final illustrationHeight = screenWidth < 360 ? 130.0 : 160.0;
     final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return GestureDetector(
@@ -172,66 +189,76 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
           bottom: false,
           child: Align(
             alignment: Alignment.topCenter,
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+              child: SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.screenPadding,
-                AppSpacing.sm,
+                16,
                 AppSpacing.screenPadding,
                 bottomInset + AppSpacing.xl,
               ),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
+                constraints: const BoxConstraints(maxWidth: 400),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Иллюстрация
-                      ClipRRect(
-                        borderRadius: AppRadius.mediumBorder,
-                        child: Image.asset(
-                          'lib/assets/images/family_setup.png',
-                          width: double.infinity,
-                          height: illustrationHeight,
-                          fit: BoxFit.contain,
-                          errorBuilder: (context, error, stackTrace) => Container(
-                            height: illustrationHeight,
-                            decoration: BoxDecoration(
-                              color: AppColors.background,
-                              borderRadius: AppRadius.mediumBorder,
-                              border: Border.all(color: AppColors.divider),
+                      const SizedBox(height: 12),
+
+                      // Notion Document Icon Badge
+                      Center(
+                        child: Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEDF3EC), // Notion pastel sage
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFF448361).withValues(alpha: 0.25),
+                              width: 1.0,
                             ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.image_outlined,
-                                size: 48,
-                                color: AppColors.border,
-                              ),
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.people_alt_outlined,
+                              size: 26,
+                              color: Color(0xFF448361),
                             ),
                           ),
                         ),
                       ),
-
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: 14),
 
                       // Заголовок и подзаголовок
                       Text(
                         context.l10n.familySetupTitle,
                         textAlign: TextAlign.center,
-                        style: AppTextStyles.authTitle,
+                        style: AppTextStyles.authTitle.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Text(
                         context.l10n.familySetupSubtitle,
                         textAlign: TextAlign.center,
-                        style: AppTextStyles.authSubtitle,
+                        style: AppTextStyles.authSubtitle.copyWith(
+                          fontSize: 13.5,
+                          color: AppColors.textSecondary,
+                          height: 1.4,
+                        ),
                       ),
 
-                      const SizedBox(height: AppSpacing.md),
+                      const SizedBox(height: 18),
 
                       // Переключатель Создать / Присоединиться
                       AppSegmentedControl<FamilySetupMode>(
@@ -240,7 +267,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                           AppSegmentItem(
                             value: FamilySetupMode.create,
                             label: context.l10n.createTab,
-                            icon: Icons.group_add_outlined,
+                            icon: Icons.add_circle_outline_rounded,
                           ),
                           AppSegmentItem(
                             value: FamilySetupMode.join,
@@ -257,23 +284,29 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                         },
                       ),
 
-                      const SizedBox(height: AppSpacing.md),
+                      const SizedBox(height: 18),
 
                       // Поле ввода в зависимости от режима
                       if (isCreate) ...[
                         Text(
                           context.l10n.familyNameLabel,
-                          style: AppTextStyles.authFieldLabel,
+                          style: AppTextStyles.authFieldLabel.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 5),
                         TextFormField(
                           controller: _familyNameController,
+                          onTapOutside: (_) =>
+                              FocusManager.instance.primaryFocus?.unfocus(),
                           textCapitalization: TextCapitalization.words,
                           textInputAction: TextInputAction.done,
                           style: AppTextStyles.authFieldText,
                           decoration: _buildInputDecoration(
                             hint: context.l10n.familyNameHint,
-                            prefixIcon: Icons.family_restroom_outlined,
+                            prefixIcon: Icons.badge_outlined,
                           ),
                           validator: (value) {
                             final input = value?.trim() ?? '';
@@ -290,11 +323,17 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                       ] else ...[
                         Text(
                           context.l10n.inviteCodeLabel,
-                          style: AppTextStyles.authFieldLabel,
+                          style: AppTextStyles.authFieldLabel.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 5),
                         TextFormField(
                           controller: _inviteCodeController,
+                          onTapOutside: (_) =>
+                              FocusManager.instance.primaryFocus?.unfocus(),
                           textCapitalization: TextCapitalization.characters,
                           textInputAction: TextInputAction.done,
                           inputFormatters: [
@@ -303,10 +342,13 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                               RegExp(r'[a-zA-Z0-9]'),
                             ),
                           ],
-                          style: AppTextStyles.authFieldText,
+                          style: AppTextStyles.authFieldText.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 4.0,
+                          ),
                           decoration: _buildInputDecoration(
                             hint: context.l10n.inviteCodeHint,
-                            prefixIcon: Icons.vpn_key_outlined,
+                            prefixIcon: Icons.key_outlined,
                           ),
                           validator: (value) {
                             final input = value?.trim() ?? '';
@@ -324,7 +366,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
 
                       // Ошибка сервера
                       if (_serverError != null) ...[
-                        const SizedBox(height: AppSpacing.sm),
+                        const SizedBox(height: 8),
                         Text(
                           _serverError!,
                           textAlign: TextAlign.center,
@@ -332,55 +374,52 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                         ),
                       ],
 
-                      const SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: 18),
 
-                      // Кнопка CTA
-                      Container(
-                        constraints: const BoxConstraints(minHeight: 50),
-                        decoration: const BoxDecoration(
-                          borderRadius: AppRadius.mediumBorder,
-                          
-                        ),
-                        child: ElevatedButton(
-                          onPressed: isLoading ? null : _submit,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primaryAccent,
-                            foregroundColor: Colors.white,
-                            shadowColor: Colors.transparent,
-                            elevation: 0,
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: AppRadius.mediumBorder,
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
+                      // Кнопка CTA (Notion Obsidian)
+                      SpringyButton(
+                        scaleDown: 0.97,
+                        onTap: isLoading ? null : _submit,
+                        child: Container(
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: AppColors.textPrimary,
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          child: isLoading
-                              ? const SizedBox(
-                                  height: 22,
-                                  width: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white,
+                          child: Center(
+                            child: isLoading
+                                ? const SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.white,
+                                      ),
                                     ),
+                                  )
+                                : Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        isCreate
+                                            ? context.l10n.createFamilyButton
+                                            : context.l10n.joinFamilyButton,
+                                        style: AppTextStyles.authButtonLabel.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 14.5,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      const Icon(
+                                        Icons.arrow_forward_rounded,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
+                                    ],
                                   ),
-                                )
-                              : Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      isCreate
-                                          ? context.l10n.createFamilyButton
-                                          : context.l10n.joinFamilyButton,
-                                      style: AppTextStyles.authButtonLabel,
-                                    ),
-                                    const SizedBox(width: AppSpacing.sm),
-                                    const Icon(
-                                      Icons.arrow_forward,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                  ],
-                                ),
+                          ),
                         ),
                       ),
 
@@ -390,6 +429,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                 ),
               ),
             ),
+          ),
           ),
         ),
       ),

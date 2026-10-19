@@ -1,6 +1,6 @@
 {
   "@@locale": "ru",
-  "appTitle": "Семейные покупки",
+  "appTitle": "Sambag",
   "welcomeTitle": "Добро пожаловать!",
   "welcomeSubtitle": "Начните планировать покупки вместе с семьёй уже сегодня",
   "emailTab": "Email",
@@ -80,6 +80,15 @@
   "codeExpiredError": "Срок действия кода истек. Запросите новый.",
   "tooManyAttemptsError": "Превышено количество попыток. Запросите новый код.",
   "codeSentSuccess": "Новый код отправлен на вашу почту.",
+  "debugCodeBanner": "Debug-код: {code}",
+  "@debugCodeBanner": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "pasteAction": "Вставить",
   "shoppingList": "Список покупок",
   "tabList": "Список",
   "tabStats": "Статистика",
@@ -109,6 +118,8 @@
   "filterByStore": "Фильтр по магазинам",
   "applyFilter": "Применить",
   "resetFilter": "Сбросить",
+  "resetAll": "Сбросить всё",
+  "resetAllTooltip": "Сбросить все параметры",
   "clearPurchased": "Очистить",
   "clearPurchasedTooltip": "Очистить купленное",
   "toBuyAction": "В список",
@@ -229,11 +240,11 @@
   "familySetupSubtitle": "Покупки лучше делать вместе. Создайте новую семью или присоединитесь к существующей",
   "createTab": "Создать",
   "joinTab": "Присоединиться",
-  "familyNameLabel": "НАЗВАНИЕ СЕМЬИ",
+  "familyNameLabel": "Название семьи",
   "familyNameHint": "Например, Семья Ивановых",
   "enterFamilyNameError": "Введите название семьи",
   "familyNameMinLengthError": "Название должно содержать не менее 2 символов",
-  "inviteCodeLabel": "INVITE CODE",
+  "inviteCodeLabel": "Код приглашения",
   "inviteCodeHint": "Например, K4T9LZ",
   "enterInviteCodeError": "Введите код приглашения",
   "inviteCodeLengthError": "Код должен содержать 6 символов",
@@ -405,6 +416,8 @@
   "authFailed": "Ошибка авторизации. Попробуйте еще раз.",
   "tagLabel": "Тег",
   "noTagLabel": "Без тега",
+  "noStoreLabel": "Без магазина",
+  "filterNoStore": "Без магазина",
   "tagSelectionComingSoon": "Выбор тегов скоро появится",
   "frequentlyBoughtLabel": "Часто покупаете",
   "productNotFound": "Указанного товара нет",
@@ -741,5 +754,123 @@
   "groupingNoGroups": "Без групп",
   "groupingNoGrouping": "Без группировки",
   "groupingByTags": "По тегам",
-  "groupingByStores": "По магазинам"
+  "groupingByStores": "По магазинам",
+  "detailsTooltip": "Детали",
+  "listsLoadError": "Ошибка загрузки списков",
+  "itemsLoadError": "Ошибка загрузки товаров",
+  "notificationFamilyMember": "Член семьи",
+  "notificationItemAdded": "{author} добавил(а) товар",
+  "@notificationItemAdded": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationItemDeleted": "{author} удалил(а) товар",
+  "@notificationItemDeleted": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationItemEdited": "{author} изменил(а) товар",
+  "@notificationItemEdited": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationItemPurchased": "{author} купил(а) товар",
+  "@notificationItemPurchased": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationItemRestored": "{author} вернул(а) товар в список",
+  "@notificationItemRestored": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationUserJoined": "{author} присоединился(ась) к семье!",
+  "@notificationUserJoined": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "todaySummaryTitle": "Сводка на сегодня",
+  "todayActiveLists": "{count, plural, one{{count} активный список} few{{count} активных списка} many{{count} активных списков} other{{count} активных списков}}",
+  "@todayActiveLists": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todayToBuyCount": "{count, plural, one{{count} к покупке} few{{count} к покупке} many{{count} к покупке} other{{count} к покупке}}",
+  "@todayToBuyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todaySummaryAllDone": "Все покупки на сегодня завершены ✨",
+  "todayProgressText": "{bought} из {total} куплено",
+  "@todayProgressText": {
+    "placeholders": {
+      "bought": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "archiveAction": "В архив",
+  "unarchiveAction": "Восстановить",
+  "archiveAllAction": "В архив все",
+  "archivedListsTitle": "Архив списков",
+  "archivedListsCount": "Архив ({count})",
+  "@archivedListsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "archivedListsEmptyTitle": "В архиве пусто",
+  "archivedListsEmptyPrompt": "Здесь будут храниться завершённые списки",
+  "listsArchivedSuccess": "{count, plural, one{{count} список перемещён в архив} few{{count} списка перемещены в архив} many{{count} списков перемещено в архив} other{{count} списков перемещено в архив}}",
+  "@listsArchivedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listArchivedSuccess": "Список перемещён в архив",
+  "listRestoredSuccess": "Список восстановлен из архива",
+  "undoAction": "Отменить",
+  "deletePermanentlyAction": "Удалить навсегда",
+  "deletePermanentlyConfirm": "Удалить этот список навсегда? Это действие нельзя отменить.",
+  "archiveListAction": "Архивировать список",
+  "archivedOnDate": "В архиве с {date}",
+  "@archivedOnDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "listTotalPrefix": "Итого:"
 }

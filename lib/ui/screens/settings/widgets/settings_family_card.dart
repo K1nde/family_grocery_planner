@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../models/family.dart';
 import '../../../components/feedback/app_snackbar.dart';
+import '../../../theme/app_avatars.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../controllers/settings_controller.dart';
@@ -31,30 +32,51 @@ class SettingsFamilyCard extends ConsumerWidget {
     if (family == null) return;
     final textController = TextEditingController(text: family!.name);
 
+    Future<void> save(BuildContext dialogCtx) async {
+      final newName = textController.text.trim();
+      if (newName.isNotEmpty && newName != family!.name) {
+        await controller.updateFamilyName(
+          ref: ref,
+          familyId: family!.id,
+          newName: newName,
+        );
+        if (context.mounted) {
+          showAppSnackBar(
+            context,
+            context.l10n.familyRenamedSuccess,
+          );
+        }
+      }
+      if (dialogCtx.mounted) {
+        Navigator.of(dialogCtx).pop();
+      }
+    }
+
     showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'RenameFamilyDialog',
-      transitionDuration: const Duration(milliseconds: 200),
+      barrierColor: Colors.black.withValues(alpha: 0.25),
+      transitionDuration: const Duration(milliseconds: 140),
       pageBuilder: (dialogCtx, anim1, anim2) {
         return Center(
           child: Material(
             color: Colors.transparent,
             child: Container(
               width: MediaQuery.of(dialogCtx).size.width * 0.88,
-              constraints: const BoxConstraints(maxWidth: 380),
+              constraints: const BoxConstraints(maxWidth: 360),
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: AppColors.outlineVariant,
                   width: 1.0,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
+                    color: Colors.black.withValues(alpha: 0.10),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
@@ -66,9 +88,9 @@ class SettingsFamilyCard extends ConsumerWidget {
                   Row(
                     children: [
                       const Icon(
-                        Icons.edit_note_rounded,
-                        size: 20,
-                        color: AppColors.primary,
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: AppColors.primaryAccent,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -76,92 +98,83 @@ class SettingsFamilyCard extends ConsumerWidget {
                           context.l10n.renameFamilyDialogTitle,
                           style: AppTextStyles.titleMedium.copyWith(
                             fontWeight: FontWeight.w700,
-                            fontSize: 15,
+                            fontSize: 15.5,
                             color: AppColors.textPrimary,
                           ),
                         ),
                       ),
+                      InkWell(
+                        splashColor: Colors.transparent,
+                        highlightColor: Colors.transparent,
+                        onTap: () => Navigator.of(dialogCtx).pop(),
+                        child: const Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.outlineVariant,
+                  ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: textController,
                     autofocus: true,
-                    style: AppTextStyles.bodyPrimary.copyWith(fontSize: 14),
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
+                    style: AppTextStyles.bodyPrimary.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                     decoration: InputDecoration(
                       hintText: context.l10n.renameFamilyDialogHint,
                       hintStyle: AppTextStyles.bodySecondary.copyWith(
                         color: AppColors.textTertiary,
-                        fontSize: 13,
+                        fontSize: 14,
                       ),
-                      filled: true,
-                      fillColor: AppColors.background,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+                      filled: false,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                      border: const UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.outlineVariant),
                       ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: AppColors.outlineVariant,
-                          width: 1.0,
-                        ),
+                      enabledBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.outlineVariant),
                       ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: AppColors.primary,
+                      focusedBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(
+                          color: AppColors.primaryAccent,
                           width: 1.5,
                         ),
                       ),
                     ),
+                    onSubmitted: (_) => save(dialogCtx),
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.textSecondary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        onPressed: () => Navigator.of(dialogCtx).pop(),
-                        child: Text(context.l10n.cancel),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => save(dialogCtx),
+                    child: Container(
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppColors.textPrimary,
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        context.l10n.renameFamilyDialogSave,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
                         ),
-                        onPressed: () async {
-                          final newName = textController.text.trim();
-                          if (newName.isNotEmpty && newName != family!.name) {
-                            await controller.updateFamilyName(
-                              ref: ref,
-                              familyId: family!.id,
-                              newName: newName,
-                            );
-                            if (context.mounted) {
-                              showAppSnackBar(
-                                context,
-                                context.l10n.familyRenamedSuccess,
-                              );
-                            }
-                          }
-                          if (dialogCtx.mounted) {
-                            Navigator.of(dialogCtx).pop();
-                          }
-                        },
-                        child: Text(context.l10n.renameFamilyDialogSave),
                       ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -171,9 +184,9 @@ class SettingsFamilyCard extends ConsumerWidget {
       },
       transitionBuilder: (ctx, anim1, anim2, child) {
         return FadeTransition(
-          opacity: CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic),
+          opacity: anim1,
           child: ScaleTransition(
-            scale: Tween<double>(begin: 0.96, end: 1.0).animate(
+            scale: Tween<double>(begin: 0.95, end: 1.0).animate(
               CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic),
             ),
             child: child,
@@ -227,17 +240,13 @@ class SettingsFamilyCard extends ConsumerWidget {
                       width: 32,
                       height: 32,
                       decoration: BoxDecoration(
-                        color: AppColors.background,
+                        color: const Color(0xFFEDF3EC),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: AppColors.outlineVariant,
-                          width: 1.0,
-                        ),
                       ),
                       child: const Icon(
                         Icons.group_outlined,
                         size: 16,
-                        color: AppColors.primary,
+                        color: Color(0xFF448361),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -278,7 +287,7 @@ class SettingsFamilyCard extends ConsumerWidget {
                     ),
                     const SizedBox(width: 8),
 
-                    // Чип кода приглашения в стиле Notion с копированием в 1 тап
+                    // Спокойный чип кода приглашения в стиле Notion с копированием в 1 тап
                     if (inviteCode.isNotEmpty)
                       InkWell(
                         splashColor: Colors.transparent,
@@ -298,12 +307,8 @@ class SettingsFamilyCard extends ConsumerWidget {
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.background,
+                            color: const Color(0xFFF1F1EF),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: AppColors.outlineVariant,
-                              width: 1.0,
-                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -312,7 +317,7 @@ class SettingsFamilyCard extends ConsumerWidget {
                                 context.l10n.familyInviteCodeChip(inviteCode),
                                 style: AppTextStyles.labelSmall.copyWith(
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.textPrimary,
                                   letterSpacing: 0.5,
                                 ),
@@ -321,7 +326,7 @@ class SettingsFamilyCard extends ConsumerWidget {
                               const Icon(
                                 Icons.copy_rounded,
                                 size: 12,
-                                color: AppColors.textSecondary,
+                                color: Color(0xFF787774),
                               ),
                             ],
                           ),
@@ -377,9 +382,7 @@ class SettingsFamilyCard extends ConsumerWidget {
 
                     final avatarIdx =
                         (member['avatarIndex'] as num?)?.toInt() ?? 0;
-                    final memberIcon = SettingsController.presetAvatars[
-                        avatarIdx.clamp(
-                            0, SettingsController.presetAvatars.length - 1)];
+                    final memberIcon = AppAvatars.getAvatarIcon(avatarIdx);
 
                     return _buildFamilyMemberTile(
                       context: context,
@@ -388,6 +391,7 @@ class SettingsFamilyCard extends ConsumerWidget {
                           : memberName,
                       email: memberEmail,
                       avatarIcon: memberIcon,
+                      avatarIndex: avatarIdx,
                       avatarFile: isSelf ? controller.customAvatarFile : null,
                       isOwner: isOwner,
                       canKick: canKick,
@@ -415,29 +419,29 @@ class SettingsFamilyCard extends ConsumerWidget {
     required String name,
     required String email,
     required IconData avatarIcon,
+    required int avatarIndex,
     File? avatarFile,
     required bool isOwner,
     required bool canKick,
     VoidCallback? onTap,
   }) {
+    final avatarColor = AppAvatars.getAvatarColor(avatarIndex);
+    final avatarBg = AppAvatars.getAvatarBackgroundColor(avatarIndex);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       child: Row(
         children: [
-          // Аватар участника
+          // Аватар участника в каноничной палитре Notion
           Container(
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: AppColors.background,
+              color: avatarBg,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: AppColors.outlineVariant,
-                width: 1.0,
-              ),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(8),
               child: avatarFile != null
                   ? Image.file(
                       avatarFile,
@@ -447,9 +451,7 @@ class SettingsFamilyCard extends ConsumerWidget {
                     )
                   : Icon(
                       avatarIcon,
-                      color: isOwner
-                          ? AppColors.primary
-                          : AppColors.textSecondary,
+                      color: avatarColor,
                       size: 20,
                     ),
             ),
@@ -488,20 +490,14 @@ class SettingsFamilyCard extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
 
-          // Роль участника (Notion Tag)
+          // Роль участника (Notion Select Chip)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+            padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2.5),
             decoration: BoxDecoration(
               color: isOwner
-                  ? AppColors.primary.withValues(alpha: 0.08)
-                  : AppColors.background,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: isOwner
-                    ? AppColors.primary.withValues(alpha: 0.25)
-                    : AppColors.outlineVariant,
-                width: 1.0,
-              ),
+                  ? const Color(0xFFEDF3EC)
+                  : const Color(0xFFF1F1EF),
+              borderRadius: BorderRadius.circular(5),
             ),
             child: Text(
               isOwner
@@ -510,7 +506,9 @@ class SettingsFamilyCard extends ConsumerWidget {
               style: AppTextStyles.labelSmall.copyWith(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
-                color: isOwner ? AppColors.primary : AppColors.textSecondary,
+                color: isOwner
+                    ? const Color(0xFF448361)
+                    : const Color(0xFF787774),
               ),
             ),
           ),

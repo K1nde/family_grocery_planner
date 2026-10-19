@@ -50,7 +50,7 @@ class _SpringyButtonState extends State<SpringyButton>
     HapticFeedback.lightImpact();
   }
 
-  void _onTapUp(TapUpDetails details) async {
+  Future<void> _onTapUp(TapUpDetails details) async {
     if (widget.onTap == null) return;
     if (_controller.value < 0.6) {
       await _controller.forward();

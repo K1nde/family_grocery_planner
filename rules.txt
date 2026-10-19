@@ -29,6 +29,16 @@ service cloud.firestore {
     }
 
     // =========================================================
+    // КОЛЛЕКЦИЯ: registered_emails (Индекс зарегистрированных email)
+    // =========================================================
+    match /registered_emails/{email} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isSignedIn();
+      allow delete: if false;
+    }
+
+    // =========================================================
     // КОЛЛЕКЦИЯ: mail (Очередь отправки писем)
     // =========================================================
     match /mail/{mailId} {

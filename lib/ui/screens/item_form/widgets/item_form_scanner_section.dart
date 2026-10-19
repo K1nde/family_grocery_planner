@@ -4,7 +4,6 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../components/buttons/springy_button.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../controllers/item_form_controller.dart';
@@ -24,9 +23,8 @@ class ItemFormScannerSection extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: AppRadius.largeBorder,
-        border: Border.all(color: AppColors.outlineVariant),
-        
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.outlineVariant, width: 1.0),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -34,15 +32,18 @@ class ItemFormScannerSection extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(6),
+                width: 28,
+                height: 28,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryAccent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
+                  color: const Color(0xFFE7F3F8),
+                  borderRadius: BorderRadius.circular(7),
                 ),
-                child: const Icon(
-                  Icons.qr_code_scanner_rounded,
-                  size: 16,
-                  color: AppColors.primaryShadow,
+                child: const Center(
+                  child: Icon(
+                    Icons.qr_code_scanner_rounded,
+                    size: 16,
+                    color: Color(0xFF337EA9),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -51,6 +52,7 @@ class ItemFormScannerSection extends StatelessWidget {
                   context.l10n.scanBarcodePrompt,
                   style: AppTextStyles.titleMedium.copyWith(
                     fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -60,21 +62,21 @@ class ItemFormScannerSection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
-          // Видоискатель сканера с реальной камерой и анимированным лазером
+          // Видоискатель сканера с реальной камерой и анимированным лазером Notion
           Center(
             child: Container(
               width: double.infinity,
-              height: 140,
+              height: 135,
               decoration: BoxDecoration(
-                color: const Color(0xFF1E293B),
-                borderRadius: AppRadius.largeBorder,
+                color: const Color(0xFF1E2022),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: AppColors.primaryAccent.withValues(alpha: 0.4),
-                  width: 1.5,
+                  color: AppColors.outlineVariant,
+                  width: 1.0,
                 ),
               ),
               child: ClipRRect(
-                borderRadius: AppRadius.largeBorder,
+                borderRadius: BorderRadius.circular(9),
                 child: Stack(
                   children: [
                     // Реальный видоискатель камеры MobileScanner
@@ -95,23 +97,23 @@ class ItemFormScannerSection extends StatelessWidget {
                         },
                       ),
 
-                    // Сетка видоискателя
+                    // Сетка видоискателя Notion
                     Center(
                       child: Container(
-                        width: 170,
-                        height: 80,
+                        width: 160,
+                        height: 75,
                         decoration: BoxDecoration(
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.4),
-                            width: 1.5,
+                            color: Colors.white.withValues(alpha: 0.35),
+                            width: 1.2,
                           ),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: const Center(
                           child: Icon(
                             Icons.barcode_reader,
-                            color: Colors.white30,
-                            size: 44,
+                            color: Colors.white24,
+                            size: 38,
                           ),
                         ),
                       ),
@@ -123,14 +125,13 @@ class ItemFormScannerSection extends StatelessWidget {
                         animation: controller.scannerLaserAnim!,
                         builder: (context, child) {
                           return Positioned(
-                            top: controller.scannerLaserAnim!.value * 140,
+                            top: controller.scannerLaserAnim!.value * 135,
                             left: 20,
                             right: 20,
                             child: Container(
-                              height: 2,
-                              decoration: BoxDecoration(
-                                color: AppColors.error,
-                                
+                              height: 1.5,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFD44C47),
                               ),
                             ),
                           );
@@ -146,6 +147,7 @@ class ItemFormScannerSection extends StatelessWidget {
                         context.l10n.scanBarcodePrompt,
                         style: AppTextStyles.labelSmall.copyWith(
                           color: Colors.white70,
+                          fontSize: 11,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -157,33 +159,34 @@ class ItemFormScannerSection extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // 1. Индикатор активного поиска в базах данных
+          // 1. Индикатор активного поиска в базах данных (Notion Blue)
           if (controller.isScanningLookup)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.primaryAccent.withValues(alpha: 0.08),
-                borderRadius: AppRadius.mediumBorder,
+                color: const Color(0xFFE7F3F8),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: AppColors.primaryAccent.withValues(alpha: 0.3),
+                  color: const Color(0xFF337EA9).withValues(alpha: 0.25),
+                  width: 1.0,
                 ),
               ),
               child: Row(
                 children: [
                   const SizedBox(
-                    width: 16,
-                    height: 16,
+                    width: 14,
+                    height: 14,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.primaryAccent,
+                      strokeWidth: 1.8,
+                      color: Color(0xFF337EA9),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       context.l10n.barcodeSearchingBases,
                       style: AppTextStyles.labelSmall.copyWith(
-                        color: AppColors.primaryShadow,
+                        color: const Color(0xFF337EA9),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -192,16 +195,17 @@ class ItemFormScannerSection extends StatelessWidget {
               ),
             ),
 
-          // 2. Результат сканирования (карточка найденного товара с фото)
+          // 2. Результат сканирования (карточка найденного товара с фото в стиле Notion)
           if (!controller.isScanningLookup &&
               controller.lastScannedProduct != null)
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.08),
-                borderRadius: AppRadius.mediumBorder,
+                color: const Color(0xFFEDF3EC),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: AppColors.success.withValues(alpha: 0.3),
+                  color: const Color(0xFF448361).withValues(alpha: 0.25),
+                  width: 1.0,
                 ),
               ),
               child: Row(
@@ -216,14 +220,14 @@ class ItemFormScannerSection extends StatelessWidget {
                                 .startsWith('http://')
                             ? 'https://${controller.lastScannedProduct!.imageUrl!.substring(7)}'
                             : controller.lastScannedProduct!.imageUrl!,
-                        width: 46,
-                        height: 46,
+                        width: 44,
+                        height: 44,
                         fit: BoxFit.cover,
                         loadingBuilder: (context, child, progress) {
                           if (progress == null) return child;
                           return Container(
-                            width: 46,
-                            height: 46,
+                            width: 44,
+                            height: 44,
                             color: AppColors.surfaceVariant,
                             child: const Center(
                               child: SizedBox(
@@ -231,19 +235,19 @@ class ItemFormScannerSection extends StatelessWidget {
                                 height: 14,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 1.5,
-                                  color: AppColors.primaryAccent,
+                                  color: Color(0xFF448361),
                                 ),
                               ),
                             ),
                           );
                         },
                         errorBuilder: (_, _, _) => Container(
-                          width: 46,
-                          height: 46,
+                          width: 44,
+                          height: 44,
                           color: AppColors.surfaceVariant,
                           child: const Icon(
                             Icons.shopping_bag_outlined,
-                            size: 22,
+                            size: 20,
                             color: AppColors.textTertiary,
                           ),
                         ),
@@ -254,13 +258,15 @@ class ItemFormScannerSection extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: AppColors.success.withValues(alpha: 0.15),
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
-                        Icons.check_circle_rounded,
-                        color: AppColors.success,
-                        size: 22,
+                      child: const Center(
+                        child: Icon(
+                          Icons.check_circle_rounded,
+                          color: Color(0xFF448361),
+                          size: 20,
+                        ),
                       ),
                     ),
                   const SizedBox(width: 10),
@@ -286,8 +292,7 @@ class ItemFormScannerSection extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.primaryAccent
-                                    .withValues(alpha: 0.12),
+                                color: const Color(0xFFE7F3F8),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -296,8 +301,8 @@ class ItemFormScannerSection extends StatelessWidget {
                                     ? context.l10n.customSource
                                     : controller.lastScannedProduct!.source,
                                 style: AppTextStyles.labelSmall.copyWith(
-                                  color: AppColors.primaryShadow,
-                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF337EA9),
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 10,
                                 ),
                               ),
@@ -309,15 +314,15 @@ class ItemFormScannerSection extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.surfaceVariant,
+                                color: const Color(0xFFF1F1EF),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 controller
                                     .lastScannedProduct!.suggestedStore.label,
                                 style: AppTextStyles.labelSmall.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF787774),
+                                  fontWeight: FontWeight.w500,
                                   fontSize: 10,
                                 ),
                               ),
@@ -329,7 +334,7 @@ class ItemFormScannerSection extends StatelessWidget {
                               Text(
                                 '\$${controller.lastScannedProduct!.estimatedPrice!.toStringAsFixed(2)}',
                                 style: AppTextStyles.labelSmall.copyWith(
-                                  color: AppColors.success,
+                                  color: AppColors.textPrimary,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 11,
                                 ),
@@ -344,27 +349,28 @@ class ItemFormScannerSection extends StatelessWidget {
               ),
             ),
 
-          // 3. Ошибка сканирования (Указанного товара нет)
+          // 3. Ошибка сканирования (Notion Red)
           if (!controller.isScanningLookup &&
               controller.scanErrorMessage != null)
             Container(
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.1),
-                borderRadius: AppRadius.mediumBorder,
+                color: const Color(0xFFFDEBEC),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: AppColors.error.withValues(alpha: 0.35),
+                  color: const Color(0xFFD44C47).withValues(alpha: 0.25),
+                  width: 1.0,
                 ),
               ),
               child: Row(
                 children: [
                   const Icon(
                     Icons.error_outline_rounded,
-                    color: AppColors.error,
-                    size: 20,
+                    color: Color(0xFFD44C47),
+                    size: 18,
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -372,12 +378,12 @@ class ItemFormScannerSection extends StatelessWidget {
                         Text(
                           controller.scanErrorMessage!,
                           style: AppTextStyles.bodyPrimary.copyWith(
-                            color: AppColors.error,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
+                            color: const Color(0xFFD44C47),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12.5,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 1),
                         Text(
                           context.l10n.barcodeNotFoundDetails,
                           style: AppTextStyles.labelSmall.copyWith(
@@ -392,39 +398,49 @@ class ItemFormScannerSection extends StatelessWidget {
               ),
             ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
-          // Поле ручного ввода штрихкода
+          // Поле ручного ввода штрихкода в стиле Notion
           Row(
             children: [
               Expanded(
-                child: SizedBox(
-                  height: 40,
+                child: Container(
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppColors.outlineVariant,
+                      width: 1.0,
+                    ),
+                  ),
                   child: TextField(
                     controller: controller.barcodeController,
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
                     keyboardType: TextInputType.number,
-                    style: AppTextStyles.bodyPrimary,
+                    style: AppTextStyles.bodyPrimary.copyWith(fontSize: 13),
                     decoration: InputDecoration(
                       hintText: context.l10n.scanBarcodeHint,
                       hintStyle: AppTextStyles.bodySecondary.copyWith(
                         color: AppColors.textTertiary,
+                        fontSize: 13,
                       ),
-                      filled: true,
-                      fillColor: AppColors.segmentBackground,
+                      filled: false,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 8,
                       ),
-                      border: OutlineInputBorder(
-                        borderRadius: AppRadius.mediumBorder,
-                        borderSide: BorderSide.none,
-                      ),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               SpringyButton(
+                scaleDown: 0.95,
                 onTap: () {
                   final code = controller.barcodeController.text.trim();
                   if (code.isNotEmpty) {
@@ -435,18 +451,19 @@ class ItemFormScannerSection extends StatelessWidget {
                   }
                 },
                 child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  height: 38,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryAccent,
-                    borderRadius: AppRadius.mediumBorder,
+                    color: AppColors.textPrimary,
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     context.l10n.scanManualAction,
                     style: AppTextStyles.labelSmall.copyWith(
                       color: Colors.white,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
                     ),
                   ),
                 ),

@@ -141,7 +141,7 @@ void main() {
 
       // Today header is visible
       expect(find.text('Сегодня'), findsOneWidget);
-      expect(find.text('(2)'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
 
       // The first day is expanded by default
       expect(find.text('Молоко 3.2%'), findsOneWidget);
@@ -210,29 +210,20 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Find the two marker containers
+      // Find tag marker container (rendered only for tagged item)
       final containerFinders = find.byType(Container);
       final dotContainers = tester.widgetList<Container>(containerFinders).where((c) {
         final dec = c.decoration;
         return dec is BoxDecoration &&
             dec.shape == BoxShape.circle &&
-            c.constraints?.maxWidth == 5.5;
+            c.constraints?.maxWidth == 6.0;
       }).toList();
 
-      expect(dotContainers.length, 2);
+      expect(dotContainers.length, 1);
 
       final dairyDotDec = dotContainers[0].decoration as BoxDecoration;
-      final untaggedDotDec = dotContainers[1].decoration as BoxDecoration;
-
       // Tagged item dot must match the tag color (Blue)
       expect(dairyDotDec.color, const Color(0xFF2196F3));
-
-      // Untagged item dot must be neutral gray, NOT green (AppColors.primary = 0xFF4A7C59)
-      expect(untaggedDotDec.color, isNot(const Color(0xFF4A7C59)));
-      expect(
-        untaggedDotDec.color,
-        const Color(0xFF6B7280).withValues(alpha: 0.35),
-      );
     });
   });
 

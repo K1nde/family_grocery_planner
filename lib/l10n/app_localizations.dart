@@ -101,7 +101,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'Family Shopping Planner'**
+  /// **'Sambag'**
   String get appTitle;
 
   /// No description provided for @welcomeTitle.
@@ -452,6 +452,18 @@ abstract class AppLocalizations {
   /// **'A new code has been sent to your email.'**
   String get codeSentSuccess;
 
+  /// No description provided for @debugCodeBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug code: {code}'**
+  String debugCodeBanner(String code);
+
+  /// No description provided for @pasteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get pasteAction;
+
   /// No description provided for @shoppingList.
   ///
   /// In en, this message translates to:
@@ -583,6 +595,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset'**
   String get resetFilter;
+
+  /// No description provided for @resetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all'**
+  String get resetAll;
+
+  /// No description provided for @resetAllTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all attributes'**
+  String get resetAllTooltip;
 
   /// No description provided for @clearPurchased.
   ///
@@ -1055,7 +1079,7 @@ abstract class AppLocalizations {
   /// No description provided for @familyNameLabel.
   ///
   /// In en, this message translates to:
-  /// **'FAMILY NAME'**
+  /// **'Family name'**
   String get familyNameLabel;
 
   /// No description provided for @familyNameHint.
@@ -1079,7 +1103,7 @@ abstract class AppLocalizations {
   /// No description provided for @inviteCodeLabel.
   ///
   /// In en, this message translates to:
-  /// **'INVITE CODE'**
+  /// **'Invite code'**
   String get inviteCodeLabel;
 
   /// No description provided for @inviteCodeHint.
@@ -1711,6 +1735,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No tag'**
   String get noTagLabel;
+
+  /// No description provided for @noStoreLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Without store'**
+  String get noStoreLabel;
+
+  /// No description provided for @filterNoStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Without store'**
+  String get filterNoStore;
 
   /// No description provided for @tagSelectionComingSoon.
   ///
@@ -2569,6 +2605,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'By stores'**
   String get groupingByStores;
+
+  /// No description provided for @detailsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get detailsTooltip;
+
+  /// No description provided for @listsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error loading lists'**
+  String get listsLoadError;
+
+  /// No description provided for @itemsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error loading items'**
+  String get itemsLoadError;
+
+  /// No description provided for @notificationFamilyMember.
+  ///
+  /// In en, this message translates to:
+  /// **'Family member'**
+  String get notificationFamilyMember;
+
+  /// No description provided for @notificationItemAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{author} added an item'**
+  String notificationItemAdded(String author);
+
+  /// No description provided for @notificationItemDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{author} removed an item'**
+  String notificationItemDeleted(String author);
+
+  /// No description provided for @notificationItemEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'{author} edited an item'**
+  String notificationItemEdited(String author);
+
+  /// No description provided for @notificationItemPurchased.
+  ///
+  /// In en, this message translates to:
+  /// **'{author} bought an item'**
+  String notificationItemPurchased(String author);
+
+  /// No description provided for @notificationItemRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'{author} restored item to list'**
+  String notificationItemRestored(String author);
+
+  /// No description provided for @notificationUserJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'{author} joined the family!'**
+  String notificationUserJoined(String author);
+
+  /// No description provided for @todaySummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s summary'**
+  String get todaySummaryTitle;
+
+  /// No description provided for @todayActiveLists.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} active list} other{{count} active lists}}'**
+  String todayActiveLists(int count);
+
+  /// No description provided for @todayToBuyCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} to buy} other{{count} to buy}}'**
+  String todayToBuyCount(int count);
+
+  /// No description provided for @todaySummaryAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'All shopping for today is done ✨'**
+  String get todaySummaryAllDone;
+
+  /// No description provided for @todayProgressText.
+  ///
+  /// In en, this message translates to:
+  /// **'{bought} of {total} bought'**
+  String todayProgressText(int bought, int total);
+
+  /// No description provided for @archiveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get archiveAction;
+
+  /// No description provided for @unarchiveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get unarchiveAction;
+
+  /// No description provided for @archiveAllAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive all'**
+  String get archiveAllAction;
+
+  /// No description provided for @archivedListsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived lists'**
+  String get archivedListsTitle;
+
+  /// No description provided for @archivedListsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive ({count})'**
+  String archivedListsCount(int count);
+
+  /// No description provided for @archivedListsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive is empty'**
+  String get archivedListsEmptyTitle;
+
+  /// No description provided for @archivedListsEmptyPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed shopping lists will appear here'**
+  String get archivedListsEmptyPrompt;
+
+  /// No description provided for @listsArchivedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} list moved to archive} other{{count} lists moved to archive}}'**
+  String listsArchivedSuccess(int count);
+
+  /// No description provided for @listArchivedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'List moved to archive'**
+  String get listArchivedSuccess;
+
+  /// No description provided for @listRestoredSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'List restored from archive'**
+  String get listRestoredSuccess;
+
+  /// No description provided for @undoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undoAction;
+
+  /// No description provided for @deletePermanentlyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get deletePermanentlyAction;
+
+  /// No description provided for @deletePermanentlyConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this list permanently? This action cannot be undone.'**
+  String get deletePermanentlyConfirm;
+
+  /// No description provided for @archiveListAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive list'**
+  String get archiveListAction;
+
+  /// No description provided for @archivedOnDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived on {date}'**
+  String archivedOnDate(String date);
+
+  /// No description provided for @listTotalPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Total:'**
+  String get listTotalPrefix;
 }
 
 class _AppLocalizationsDelegate

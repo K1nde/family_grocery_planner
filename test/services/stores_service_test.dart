@@ -10,14 +10,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('AppStore Model Tests', () {
-    test('содержит стандартные магазины Walmart, Kroger, Other', () {
-      expect(AppStore.defaultStores.length, 3);
+    test('содержит стандартные магазины Walmart, Kroger', () {
+      expect(AppStore.defaultStores.length, 2);
       expect(AppStore.walmart.name, 'Walmart');
       expect(AppStore.walmart.storeType, StoreType.walmart);
       expect(AppStore.kroger.name, 'Kroger');
       expect(AppStore.kroger.storeType, StoreType.kroger);
-      expect(AppStore.other.name, 'Other');
-      expect(AppStore.other.storeType, StoreType.other);
     });
 
     test('создает кастомный магазин с флагом isCustom = true', () {
@@ -47,10 +45,9 @@ void main() {
 
     test('resolveAllStores возвращает стандартные магазины при пустом списке', () {
       final stores = service.resolveAllStores();
-      expect(stores.length, 3);
+      expect(stores.length, 2);
       expect(stores[0].name, 'Walmart');
       expect(stores[1].name, 'Kroger');
-      expect(stores[2].name, 'Other');
     });
 
     test('resolveAllStores объединяет магазины семьи и локальные магазины без дубликатов', () {
@@ -67,9 +64,9 @@ void main() {
         localCustomStores: ['Costco', 'Target', 'ВкусВилл'],
       );
 
-      expect(stores.length, 7); // 3 standard + 4 unique custom
+      expect(stores.length, 6); // 2 standard + 4 unique custom
       final names = stores.map((s) => s.name).toList();
-      expect(names, containsAll(['Walmart', 'Kroger', 'Other', 'Costco', 'Trader Joe\'s', 'Target', 'ВкусВилл']));
+      expect(names, containsAll(['Walmart', 'Kroger', 'Costco', 'Trader Joe\'s', 'Target', 'ВкусВилл']));
     });
 
     test('addCustomStore добавляет новый магазин и сохраняет в SharedPreferences', () async {

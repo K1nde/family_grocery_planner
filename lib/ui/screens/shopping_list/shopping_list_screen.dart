@@ -7,6 +7,7 @@ import '../../../features/items/providers/items_providers.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/icons/rounded_bar_chart_icon.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_fonts.dart';
 import '../../theme/app_text_styles.dart';
 import '../settings/settings_screen.dart';
 import '../statistics/statistics_screen.dart';
@@ -56,6 +57,10 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final activeShoppingList = ref.watch(activeShoppingListProvider);
+    final isInsideSingleList =
+        _currentTabIndex == 0 && activeShoppingList != null;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: PageView(
@@ -67,16 +72,29 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           const SettingsScreen(isTab: true),
         ],
       ),
-      bottomNavigationBar: _buildBottomNavBar(context),
+      bottomNavigationBar:
+          isInsideSingleList ? null : _buildBottomNavBar(context),
     );
   }
 
   Widget _buildShoppingListTab() {
     final activeShoppingList = ref.watch(activeShoppingListProvider);
-    if (activeShoppingList != null) {
-      return SingleShoppingListScreen(shoppingList: activeShoppingList);
-    }
-    return const ShoppingListsOverviewScreen();
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        return FadeTransition(opacity: animation, child: child);
+      },
+      child: activeShoppingList != null
+          ? SingleShoppingListScreen(
+              key: ValueKey('single_${activeShoppingList.id}'),
+              shoppingList: activeShoppingList,
+            )
+          : const ShoppingListsOverviewScreen(
+              key: ValueKey('overview_screen'),
+            ),
+    );
   }
 
   Widget _buildBottomNavBar(BuildContext context) {
@@ -95,15 +113,15 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       child: Padding(
         padding: EdgeInsets.only(
           top: 6,
-          bottom: bottomInset > 0 ? math.max(6.0, bottomInset - 16.0) : 6.0,
+          bottom: bottomInset > 0 ? math.max(6.0, bottomInset - 8.0) : 6.0,
         ),
         child: Row(
           children: [
             _buildNavBarItem(
               index: 0,
               label: context.l10n.tabList,
-              icon: Icons.shopping_cart_outlined,
-              activeIcon: Icons.shopping_cart_rounded,
+              icon: Icons.checklist_rounded,
+              activeIcon: Icons.checklist_rounded,
               badgeCount: 0,
             ),
             _buildNavBarItem(
@@ -113,7 +131,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   RoundedBarChartIcon(
                 color: color,
                 filled: isSelected,
-                size: 24,
+                size: 22,
               ),
             ),
             _buildNavBarItem(
@@ -138,19 +156,19 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     int badgeCount = 0,
   }) {
     final isSelected = _currentTabIndex == index;
-    final color = isSelected ? AppColors.primaryShadow : AppColors.textTertiary;
+    final color = isSelected ? AppColors.textPrimary : AppColors.textTertiary;
 
     final iconWidget = customIconBuilder != null
         ? customIconBuilder(context, color, isSelected)
         : Icon(
             isSelected ? activeIcon : icon,
-            size: 24,
+            size: 22,
             color: color,
           );
 
     return Expanded(
       child: SpringyButton(
-        scaleDown: 0.90,
+        scaleDown: 0.96,
         onTap: () => _onTabTapped(index),
         child: Container(
           color: Colors.transparent,
@@ -168,21 +186,20 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   ),
                 ),
                 backgroundColor: AppColors.error,
-                child: AnimatedScale(
-                  scale: isSelected ? 1.08 : 1.0,
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutBack,
-                  child: iconWidget,
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Center(child: iconWidget),
                 ),
               ),
               const SizedBox(height: 3),
               AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 200),
-                style: (isSelected
-                        ? AppTextStyles.authTabActive
-                        : AppTextStyles.authTabInactive)
-                    .copyWith(
+                duration: const Duration(milliseconds: 150),
+                style: AppFonts.body(
+                  fontSize: AppFontSizes.label,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: color,
+                  letterSpacing: 0.1,
                 ),
                 child: Text(
                   label,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../theme/app_avatars.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../controllers/settings_controller.dart';
@@ -15,31 +16,31 @@ void showAvatarPickerSheet(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'AvatarPickerModal',
-    barrierColor: Colors.black.withValues(alpha: 0.35),
-    transitionDuration: const Duration(milliseconds: 180),
+    barrierColor: Colors.black.withValues(alpha: 0.25),
+    transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (dialogCtx, anim1, anim2) {
       return Center(
         child: Material(
           color: Colors.transparent,
           child: Container(
             width: MediaQuery.of(dialogCtx).size.width * 0.88,
-            constraints: const BoxConstraints(maxWidth: 360),
+            constraints: const BoxConstraints(maxWidth: 350),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: AppColors.outlineVariant,
                 width: 1.0,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
+                  color: Colors.black.withValues(alpha: 0.10),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
               ],
             ),
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(16),
             child: ListenableBuilder(
               listenable: controller,
               builder: (context, _) {
@@ -76,7 +77,8 @@ void showAvatarPickerSheet(
                     // Кнопка «Выбрать из галереи» в стиле Notion
                     InkWell(
                       splashColor: Colors.transparent,
-                      highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
+                      highlightColor:
+                          AppColors.outlineVariant.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                       onTap: () {
                         Navigator.of(dialogCtx).pop();
@@ -102,7 +104,7 @@ void showAvatarPickerSheet(
                             const Icon(
                               Icons.photo_library_outlined,
                               size: 18,
-                              color: AppColors.primary,
+                              color: AppColors.primaryAccent,
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -126,7 +128,11 @@ void showAvatarPickerSheet(
                     ),
 
                     const SizedBox(height: 14),
-                    const Divider(height: 1, thickness: 1, color: AppColors.divider),
+                    const Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: AppColors.outlineVariant,
+                    ),
                     const SizedBox(height: 12),
 
                     // Сетка пресетных аватаров в стиле Notion
@@ -148,8 +154,12 @@ void showAvatarPickerSheet(
                       children: List.generate(
                         SettingsController.presetAvatars.length,
                         (index) {
-                          final isSelected = controller.customAvatarFile == null &&
+                          final isSelected =
+                              controller.customAvatarFile == null &&
                               controller.selectedPresetAvatar == index;
+                          final avatarColor = AppAvatars.getAvatarColor(index);
+                          final avatarBg =
+                              AppAvatars.getAvatarBackgroundColor(index);
                           return InkWell(
                             splashColor: Colors.transparent,
                             highlightColor: Colors.transparent,
@@ -162,56 +172,28 @@ void showAvatarPickerSheet(
                               Navigator.of(dialogCtx).pop();
                             },
                             child: Container(
-                              width: 50,
-                              height: 50,
+                              width: 48,
+                              height: 48,
                               decoration: BoxDecoration(
-                                color: isSelected
-                                    ? AppColors.primary.withValues(alpha: 0.1)
-                                    : AppColors.background,
+                                color: avatarBg,
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                   color: isSelected
-                                      ? AppColors.primary
-                                      : AppColors.outlineVariant,
-                                  width: isSelected ? 1.5 : 1.0,
+                                      ? avatarColor
+                                      : avatarColor.withValues(alpha: 0.22),
+                                  width: isSelected ? 1.8 : 0.9,
                                 ),
                               ),
                               child: Center(
                                 child: Icon(
-                                  SettingsController.presetAvatars[index],
-                                  color: isSelected
-                                      ? AppColors.primary
-                                      : AppColors.textSecondary,
-                                  size: 26,
+                                  AppAvatars.getAvatarIcon(index),
+                                  color: avatarColor,
+                                  size: 24,
                                 ),
                               ),
                             ),
                           );
                         },
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Кнопка закрытия
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.textSecondary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                        ),
-                        onPressed: () => Navigator.of(dialogCtx).pop(),
-                        child: Text(
-                          context.l10n.closeButton,
-                          style: const TextStyle(fontSize: 13),
-                        ),
                       ),
                     ),
                   ],
@@ -223,13 +205,12 @@ void showAvatarPickerSheet(
       );
     },
     transitionBuilder: (ctx, anim1, anim2, child) {
-      return ScaleTransition(
-        scale: CurvedAnimation(
-          parent: anim1,
-          curve: Curves.easeOutCubic,
-        ),
-        child: FadeTransition(
-          opacity: anim1,
+      return FadeTransition(
+        opacity: anim1,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.95, end: 1.0).animate(
+            CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic),
+          ),
           child: child,
         ),
       );

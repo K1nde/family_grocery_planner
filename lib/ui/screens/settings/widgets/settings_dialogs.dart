@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../components/buttons/springy_button.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../statistics/widgets/notion_pro_teaser_card.dart';
 
@@ -16,55 +18,43 @@ void showInviteDialog(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'InviteDialog',
-    barrierColor: Colors.black.withValues(alpha: 0.35),
-    transitionDuration: const Duration(milliseconds: 180),
+    barrierColor: Colors.black.withValues(alpha: 0.25),
+    transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (dialogCtx, anim1, anim2) {
       return Center(
         child: Material(
           color: Colors.transparent,
           child: Container(
             width: MediaQuery.of(dialogCtx).size.width * 0.88,
-            constraints: const BoxConstraints(maxWidth: 380),
+            constraints: const BoxConstraints(maxWidth: 360),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: AppColors.outlineVariant,
                 width: 1.0,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
+                  color: Colors.black.withValues(alpha: 0.10),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
               ],
             ),
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(7),
-                        border: Border.all(
-                          color: AppColors.outlineVariant,
-                          width: 1.0,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.group_add_outlined,
-                        size: 16,
-                        color: AppColors.primary,
-                      ),
+                    const Icon(
+                      Icons.group_add_outlined,
+                      size: 18,
+                      color: AppColors.primaryAccent,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         context.l10n.inviteFamilyDialogTitle,
@@ -87,7 +77,7 @@ void showInviteDialog(
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
                 Text(
                   context.l10n.inviteFamilyDialogMessage(familyName),
@@ -96,11 +86,14 @@ void showInviteDialog(
                     color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
 
                 // Notion Code Box
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.background,
                     borderRadius: BorderRadius.circular(8),
@@ -124,49 +117,40 @@ void showInviteDialog(
                     ],
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
 
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      onPressed: () => Navigator.of(dialogCtx).pop(),
-                      child: Text(context.l10n.closeButton),
+                SpringyButton(
+                  scaleDown: 0.97,
+                  onTap: () {
+                    onCopy();
+                    Navigator.of(dialogCtx).pop();
+                  },
+                  child: Container(
+                    height: 42,
+                    decoration: const BoxDecoration(
+                      color: AppColors.textPrimary,
+                      borderRadius: AppRadius.mediumBorder,
                     ),
-                    const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.copy_rounded,
+                          size: 15,
+                          color: Colors.white,
                         ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
+                        const SizedBox(width: 8),
+                        Text(
+                          context.l10n.copyCodeButton,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      onPressed: () {
-                        onCopy();
-                        Navigator.of(dialogCtx).pop();
-                      },
-                      icon: const Icon(Icons.copy_rounded, size: 14),
-                      label: Text(
-                        context.l10n.copyCodeButton,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -175,13 +159,12 @@ void showInviteDialog(
       );
     },
     transitionBuilder: (ctx, anim1, anim2, child) {
-      return ScaleTransition(
-        scale: CurvedAnimation(
-          parent: anim1,
-          curve: Curves.easeOutCubic,
-        ),
-        child: FadeTransition(
-          opacity: anim1,
+      return FadeTransition(
+        opacity: anim1,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.95, end: 1.0).animate(
+            CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic),
+          ),
           child: child,
         ),
       );
@@ -204,8 +187,8 @@ void showSettingsInfoDialog(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'SettingsInfoDialog',
-    barrierColor: Colors.black.withValues(alpha: 0.35),
-    transitionDuration: const Duration(milliseconds: 180),
+    barrierColor: Colors.black.withValues(alpha: 0.25),
+    transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (dialogCtx, anim1, anim2) {
       return Center(
         child: Material(
@@ -215,20 +198,20 @@ void showSettingsInfoDialog(
             constraints: const BoxConstraints(maxWidth: 380),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: AppColors.outlineVariant,
                 width: 1.0,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
+                  color: Colors.black.withValues(alpha: 0.10),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
               ],
             ),
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -241,7 +224,7 @@ void showSettingsInfoDialog(
                         title,
                         style: AppTextStyles.titleMedium.copyWith(
                           fontWeight: FontWeight.w700,
-                          fontSize: 16,
+                          fontSize: 15.5,
                           color: AppColors.textPrimary,
                         ),
                       ),
@@ -258,6 +241,12 @@ void showSettingsInfoDialog(
                     ),
                   ],
                 ),
+                const SizedBox(height: 10),
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: AppColors.outlineVariant,
+                ),
                 const SizedBox(height: 12),
                 Text(
                   message,
@@ -267,32 +256,6 @@ void showSettingsInfoDialog(
                     height: 1.45,
                   ),
                 ),
-                const SizedBox(height: 18),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                    ),
-                    onPressed: () => Navigator.of(dialogCtx).pop(),
-                    child: Text(
-                      context.l10n.closeButton,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -300,13 +263,12 @@ void showSettingsInfoDialog(
       );
     },
     transitionBuilder: (ctx, anim1, anim2, child) {
-      return ScaleTransition(
-        scale: CurvedAnimation(
-          parent: anim1,
-          curve: Curves.easeOutCubic,
-        ),
-        child: FadeTransition(
-          opacity: anim1,
+      return FadeTransition(
+        opacity: anim1,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.95, end: 1.0).animate(
+            CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic),
+          ),
           child: child,
         ),
       );

@@ -1,10 +1,10 @@
-﻿/// Barrel-С„Р°Р№Р» вЂ” СЌРєСЃРїРѕСЂС‚РёСЂСѓРµС‚ СѓС‚РёР»РёС‚С‹ СЏРґСЂР° РїСЂРёР»РѕР¶РµРЅРёСЏ.
+/// Barrel-файл — экспортирует утилиты ядра приложения.
 ///
-/// РСЃРїРѕР»СЊР·РѕРІР°РЅРёРµ:
+/// Использование:
 /// ```dart
 /// import 'package:family_grocery_planner/core/utils/utils.dart';
 /// ```
 library;
+
 export 'string_utils.dart';
 export 'user_display_name.dart';
-

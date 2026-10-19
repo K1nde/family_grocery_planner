@@ -24,7 +24,7 @@ void showItemImagePickerSheet(
         backgroundColor: AppColors.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           side: const BorderSide(color: AppColors.outlineVariant, width: 1.0),
         ),
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -64,17 +64,18 @@ void showItemImagePickerSheet(
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 leading: Container(
-                  padding: const EdgeInsets.all(7),
+                  width: 32,
+                  height: 32,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryAccent.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
+                    color: const Color(0xFFE7F3F8),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Icon(
                     Icons.camera_alt_rounded,
-                    color: AppColors.primaryShadow,
+                    color: Color(0xFF337EA9),
                     size: 18,
                   ),
                 ),
@@ -103,17 +104,18 @@ void showItemImagePickerSheet(
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 leading: Container(
-                  padding: const EdgeInsets.all(7),
+                  width: 32,
+                  height: 32,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryAccent.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
+                    color: const Color(0xFFF4F0F7),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Icon(
                     Icons.photo_library_rounded,
-                    color: AppColors.primaryShadow,
+                    color: Color(0xFF9065B0),
                     size: 18,
                   ),
                 ),
@@ -144,17 +146,18 @@ void showItemImagePickerSheet(
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   leading: Container(
-                    padding: const EdgeInsets.all(7),
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
-                      color: AppColors.error.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
+                      color: const Color(0xFFFDEBEC),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(
                       Icons.delete_outline_rounded,
-                      color: AppColors.error,
+                      color: Color(0xFFD44C47),
                       size: 18,
                     ),
                   ),
@@ -163,7 +166,7 @@ void showItemImagePickerSheet(
                     style: AppTextStyles.bodyPrimary.copyWith(
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
-                      color: AppColors.error,
+                      color: const Color(0xFFD44C47),
                     ),
                   ),
                   onTap: () {
@@ -206,14 +209,14 @@ class ItemImagePreviewWidget extends StatelessWidget {
           loadingBuilder: (context, child, loadingProgress) {
             if (loadingProgress == null) return child;
             return Container(
-              color: AppColors.primaryAccent.withValues(alpha: 0.08),
+              color: AppColors.surfaceVariant,
               child: const Center(
                 child: SizedBox(
-                  width: 22,
-                  height: 22,
+                  width: 20,
+                  height: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.primaryAccent,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ),

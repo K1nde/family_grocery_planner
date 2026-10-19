@@ -5,6 +5,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../core/utils/string_utils.dart';
 import '../../../features/items/utils/product_icon_resolver.dart';
+import '../../theme/app_avatars.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../chips/store_badge.dart';
@@ -63,11 +64,11 @@ class ShoppingItemTile extends StatelessWidget {
           img.startsWith('http://') ? 'https://${img.substring(7)}' : img;
       if (secureUrl.startsWith('https://')) {
         return ClipRRect(
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(8),
           child: Image.network(
             secureUrl,
-            width: 32,
-            height: 32,
+            width: 34,
+            height: 34,
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => _buildPlaceholderGlyph(isPurchased),
           ),
@@ -76,11 +77,11 @@ class ShoppingItemTile extends StatelessWidget {
       final file = File(img);
       if (file.existsSync()) {
         return ClipRRect(
-          borderRadius: BorderRadius.circular(7),
+          borderRadius: BorderRadius.circular(8),
           child: Image.file(
             file,
-            width: 32,
-            height: 32,
+            width: 34,
+            height: 34,
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => _buildPlaceholderGlyph(isPurchased),
           ),
@@ -94,18 +95,18 @@ class ShoppingItemTile extends StatelessWidget {
     final iconInfo = ProductIconResolver.resolve(name);
 
     return Container(
-      width: 32,
-      height: 32,
+      width: 34,
+      height: 34,
       decoration: BoxDecoration(
         color: isPurchased
             ? AppColors.surfaceVariant
-            : iconInfo.backgroundColor.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(7),
+            : iconInfo.backgroundColor,
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Center(
         child: FaIcon(
           iconInfo.icon,
-          size: 14,
+          size: 14.5,
           color: isPurchased ? AppColors.textTertiary : iconInfo.color,
         ),
       ),
@@ -115,19 +116,19 @@ class ShoppingItemTile extends StatelessWidget {
   Widget _buildTagChip(bool isPurchased) {
     final color = tagColor != null ? Color(tagColor!) : AppColors.textSecondary;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2.5),
       decoration: BoxDecoration(
         color: isPurchased
             ? AppColors.surfaceVariant
-            : color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(4),
+            : color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(5),
       ),
       child: Text(
         tagName!,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: AppTextStyles.labelMedium.copyWith(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
           color: isPurchased ? AppColors.textTertiary : color,
         ),
@@ -137,40 +138,56 @@ class ShoppingItemTile extends StatelessWidget {
 
   Widget _buildQuantityChip(BuildContext context, bool isPurchased) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2.5),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
       decoration: BoxDecoration(
-        color: AppColors.surfaceVariant,
-        borderRadius: BorderRadius.circular(4),
+        color: isPurchased
+            ? AppColors.surfaceVariant
+            : const Color(0xFFF1F1EF),
+        borderRadius: BorderRadius.circular(5),
       ),
       child: Text(
         '$quantity ${context.l10n.qtySuffix}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: AppTextStyles.labelMedium.copyWith(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: isPurchased ? AppColors.textTertiary : AppColors.textSecondary,
+          color: isPurchased ? AppColors.textTertiary : const Color(0xFF787774),
         ),
       ),
     );
   }
 
   Widget _buildAuthorChip(bool isPurchased) {
+    final avatarColor = AppAvatars.getColorForIcon(authorIcon);
+    final avatarBg = AppAvatars.getBackgroundColorForIcon(authorIcon);
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          authorIcon ?? Icons.face_rounded,
-          size: 11,
-          color: isPurchased ? AppColors.textTertiary : AppColors.textSecondary,
+        Container(
+          width: 17,
+          height: 17,
+          decoration: BoxDecoration(
+            color: isPurchased ? AppColors.surfaceVariant : avatarBg,
+            shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: Icon(
+              authorIcon ?? Icons.face_rounded,
+              size: 10.5,
+              color: isPurchased ? AppColors.textTertiary : avatarColor,
+            ),
+          ),
         ),
-        const SizedBox(width: 3),
+        const SizedBox(width: 4),
         Text(
           addedBy!,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppTextStyles.bodySecondary.copyWith(
-            fontSize: 11,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
             color: isPurchased ? AppColors.textTertiary : AppColors.textSecondary,
           ),
         ),
@@ -252,7 +269,7 @@ class ShoppingItemTile extends StatelessWidget {
                                       : null,
                                   color: titleColor,
                                   fontSize: 15,
-                                  height: 1.25,
+                                  height: 1.3,
                                 ),
                               ),
                             ),
@@ -262,10 +279,12 @@ class ShoppingItemTile extends StatelessWidget {
                                 formatUsd(lineTotal ?? price),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.titleSmall.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: priceColor,
+                                style: AppTextStyles.price(
                                   fontSize: 13,
+                                  fontWeight: isPurchased
+                                      ? FontWeight.w500
+                                      : FontWeight.w600,
+                                  color: priceColor,
                                 ),
                               ),
                             ],

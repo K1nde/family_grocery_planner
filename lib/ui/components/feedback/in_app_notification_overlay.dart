@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/localization/app_localizations_ext.dart';
+
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/data/family_activity_repository.dart';
 import '../../../models/family_event.dart';
@@ -156,22 +158,24 @@ class _InAppNotificationOverlayState
     });
   }
 
-  String _getNotificationTitle(FamilyEvent event) {
-    final author = event.authorName.isNotEmpty ? event.authorName : 'Член семьи';
+  String _getNotificationTitle(BuildContext context, FamilyEvent event) {
+    final author = event.authorName.isNotEmpty
+        ? event.authorName
+        : context.l10n.notificationFamilyMember;
     switch (event.type) {
       case FamilyEventType.itemAdded:
-        return '$author добавил(а) товар';
+        return context.l10n.notificationItemAdded(author);
       case FamilyEventType.itemDeleted:
-        return '$author удалил(а) товар';
+        return context.l10n.notificationItemDeleted(author);
       case FamilyEventType.itemEdited:
-        return '$author изменил(а) товар';
+        return context.l10n.notificationItemEdited(author);
       case FamilyEventType.itemStatusChanged:
         if (event.details == 'Куплено') {
-          return '$author купил(а) товар';
+          return context.l10n.notificationItemPurchased(author);
         }
-        return '$author вернул(а) товар в список';
+        return context.l10n.notificationItemRestored(author);
       case FamilyEventType.userJoined:
-        return '$author присоединился(ась) к семье!';
+        return context.l10n.notificationUserJoined(author);
     }
   }
 
@@ -323,6 +327,7 @@ class _InAppNotificationOverlayState
                                           Expanded(
                                             child: Text(
                                               _getNotificationTitle(
+                                                context,
                                                 _currentNotification!,
                                               ),
                                               style: AppTextStyles.labelLarge

@@ -1,16 +1,18 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/items/models/store_type.dart';
 import '../../../features/stores/models/app_store.dart';
 import '../../../features/stores/services/stores_service.dart';
-import '../../screens/settings/store_form_screen.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../popovers/notion_anchored_popover.dart';
 
 // StoreType enum lives in lib/features/items/models/store_type.dart
 // Re-exported here for backwards compatibility with code that imports from store_selector.dart
@@ -24,9 +26,9 @@ extension StoreTypeX on StoreType {
       };
 
   String description(BuildContext context) => switch (this) {
-        StoreType.walmart => 'Крупнейшая торговая сеть',
-        StoreType.kroger => 'Сеть продуктовых супермаркетов',
-        StoreType.other => 'Любой другой магазин или рынок',
+        StoreType.walmart => context.l10n.walmartDescription,
+        StoreType.kroger => context.l10n.krogerDescription,
+        StoreType.other => context.l10n.otherStoreDescription,
       };
 }
 
@@ -44,7 +46,6 @@ class WalmartLogo extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF0071DC),
         borderRadius: BorderRadius.circular(size * 0.22),
-        
       ),
       padding: EdgeInsets.all(size * 0.12),
       child: Center(
@@ -82,7 +83,6 @@ class KrogerLogo extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF0C479D),
         borderRadius: BorderRadius.circular(size * 0.22),
-        
       ),
       padding: EdgeInsets.all(size * 0.12),
       child: Center(
@@ -113,7 +113,7 @@ class KrogerLogo extends StatelessWidget {
   }
 }
 
-/// Иконка для других / кастомных магазинов.
+/// Иконка для других / кастомных магазинов в спокойной палитре Notion.
 class OtherStoreLogo extends StatelessWidget {
   const OtherStoreLogo({
     super.key,
@@ -128,17 +128,20 @@ class OtherStoreLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const bg = Color(0xFFEDF3EC);
+    const fg = Color(0xFF448361);
+
     if (customImagePath != null && customImagePath!.trim().isNotEmpty) {
       final file = File(customImagePath!);
       return Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: AppColors.primaryAccent.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(size * 0.22),
+          color: bg,
+          borderRadius: BorderRadius.circular(size * 0.24),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(size * 0.22),
+          borderRadius: BorderRadius.circular(size * 0.24),
           child: Image.file(
             file,
             width: size,
@@ -147,8 +150,8 @@ class OtherStoreLogo extends StatelessWidget {
             errorBuilder: (_, _, _) => Center(
               child: Icon(
                 StoreIcons.getIcon(iconName),
-                color: AppColors.primaryShadow,
-                size: size * 0.88,
+                color: fg,
+                size: size * 0.62,
               ),
             ),
           ),
@@ -160,25 +163,25 @@ class OtherStoreLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.primaryAccent.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(size * 0.22),
+        color: bg,
+        borderRadius: BorderRadius.circular(size * 0.24),
       ),
       child: Center(
         child: Icon(
           StoreIcons.getIcon(iconName),
-          color: AppColors.primaryShadow,
-          size: size * 0.88,
+          color: fg,
+          size: size * 0.62,
         ),
       ),
     );
   }
 }
 
-/// Выбор магазина в стиле полей авторизации и модальных шторок приложения.
+/// Выбор магазина в стиле Notion.
 class StoreSelector extends StatelessWidget {
   const StoreSelector({
     super.key,
-    required this.selected,
+    this.selected,
     this.selectedStoreName,
     this.availableStores,
     this.onChanged,
@@ -187,15 +190,19 @@ class StoreSelector extends StatelessWidget {
     this.enabled = true,
   });
 
-  final StoreType selected;
+  final StoreType? selected;
   final String? selectedStoreName;
   final List<String>? availableStores;
-  final ValueChanged<StoreType>? onChanged;
-  final ValueChanged<String>? onStoreNameChanged;
+  final ValueChanged<StoreType?>? onChanged;
+  final ValueChanged<String?>? onStoreNameChanged;
   final String? errorText;
   final bool enabled;
 
-  static Widget buildStoreLogo(StoreType store, {double size = 26, String? customName}) {
+  static Widget buildStoreLogo(
+    StoreType? store, {
+    double size = 26,
+    String? customName,
+  }) {
     switch (store) {
       case StoreType.walmart:
         return WalmartLogo(size: size);
@@ -203,6 +210,22 @@ class StoreSelector extends StatelessWidget {
         return KrogerLogo(size: size);
       case StoreType.other:
         return OtherStoreLogo(size: size);
+      case null:
+        return Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F1EF),
+            borderRadius: BorderRadius.circular(size * 0.24),
+          ),
+          child: Center(
+            child: Icon(
+              Icons.storefront_outlined,
+              color: const Color(0xFF787774),
+              size: size * 0.58,
+            ),
+          ),
+        );
     }
   }
 
@@ -213,6 +236,26 @@ class StoreSelector extends StatelessWidget {
     String? customImagePath,
   }) {
     final clean = storeName?.trim().toLowerCase() ?? '';
+    if (clean.isEmpty ||
+        clean == 'without_store' ||
+        clean == 'other' ||
+        clean == 'другой') {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF1F1EF),
+          borderRadius: BorderRadius.circular(size * 0.24),
+        ),
+        child: Center(
+          child: Icon(
+            Icons.storefront_outlined,
+            color: const Color(0xFF787774),
+            size: size * 0.58,
+          ),
+        ),
+      );
+    }
     if (clean == 'walmart') return WalmartLogo(size: size);
     if (clean == 'kroger') return KrogerLogo(size: size);
     return OtherStoreLogo(
@@ -222,15 +265,19 @@ class StoreSelector extends StatelessWidget {
     );
   }
 
-  static void showStorePicker(
+  /// Показывает компактный поповер выбора магазина в стиле Notion.
+  static Future<void> showStorePicker(
     BuildContext context, {
-    required StoreType currentStore,
+    StoreType? currentStore,
     String? currentStoreName,
     List<String>? customStores,
-    required ValueChanged<StoreType> onSelect,
-    ValueChanged<String>? onSelectName,
+    required ValueChanged<StoreType?> onSelect,
+    ValueChanged<String?>? onSelectName,
+    VoidCallback? onClear,
+    bool hasSelection = true,
+    GlobalKey? anchorKey,
   }) {
-    final effectiveCurrentName = currentStoreName ?? currentStore.name;
+    final effectiveCurrentName = currentStoreName ?? currentStore?.name ?? '';
     final allStoreOptions = <_StoreOption>[
       _StoreOption(
         type: StoreType.walmart,
@@ -243,12 +290,6 @@ class StoreSelector extends StatelessWidget {
         name: 'Kroger',
         displayName: 'Kroger',
         description: context.l10n.krogerDescription,
-      ),
-      _StoreOption(
-        type: StoreType.other,
-        name: 'Other',
-        displayName: context.l10n.storeOther,
-        description: context.l10n.otherStoreDescription,
       ),
     ];
 
@@ -276,207 +317,285 @@ class StoreSelector extends StatelessWidget {
       }
     }
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        return Container(
-          decoration: const BoxDecoration(
+    Widget buildPopoverCard(double maxCardHeight, VoidCallback close) {
+      return Material(
+        color: Colors.transparent,
+        child: Container(
+          width: 236,
+          constraints: BoxConstraints(maxHeight: maxCardHeight),
+          decoration: BoxDecoration(
             color: AppColors.background,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: AppColors.outlineVariant,
+              width: 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 8),
-                Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryAccent
-                                  .withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(
-                              Icons.storefront_rounded,
-                              size: 20,
-                              color: AppColors.primaryShadow,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            context.l10n.storeLabel,
-                            style: AppTextStyles.titleMedium.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Компактная шапка поповера в стиле Notion
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.storefront_outlined,
+                      size: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        context.l10n.storeLabel,
+                        style: AppTextStyles.labelMedium.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          color: AppColors.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 20),
-                        onPressed: () => Navigator.of(sheetCtx).pop(),
-                      ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1, color: AppColors.outlineVariant),
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                    itemCount: allStoreOptions.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final option = allStoreOptions[index];
-                      final isSelected = option.name.toLowerCase() ==
-                              effectiveCurrentName.toLowerCase() ||
-                          (option.isCustom == false &&
-                              option.type == currentStore &&
-                              (currentStoreName == null ||
-                                  currentStoreName.isEmpty ||
-                                  currentStoreName.toLowerCase() ==
-                                      option.type.name));
-
-                      return InkWell(
-                        borderRadius: AppRadius.mediumBorder,
+                    ),
+                    if (hasSelection && onClear != null)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: () {
-                          Navigator.of(sheetCtx).pop();
-                          onSelect(option.type);
-                          if (onSelectName != null) {
-                            onSelectName(option.name);
-                          }
+                          unawaited(HapticFeedback.selectionClick());
+                          close();
+                          onClear();
                         },
-                        child: Container(
+                        child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
+                            horizontal: 4,
+                            vertical: 2,
                           ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primaryAccent
-                                    .withValues(alpha: 0.08)
-                                : AppColors.surface,
-                            borderRadius: AppRadius.mediumBorder,
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.primaryAccent
-                                  : AppColors.outlineVariant,
-                              width: isSelected ? 1.5 : 1.0,
+                          child: Text(
+                            context.l10n.filterResetSection,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textTertiary,
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              buildStoreLogoForName(
-                                option.name,
-                                size: 32,
-                                iconName: option.iconName,
-                                customImagePath: option.customImagePath,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const Divider(
+                height: 1,
+                thickness: 1,
+                color: AppColors.outlineVariant,
+              ),
+
+              // Список магазинов
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Опция «Без магазина»
+                      Builder(
+                        builder: (context) {
+                          final isNoStoreSelected = hasSelection &&
+                              ((currentStore == null &&
+                                      (currentStoreName == null ||
+                                          currentStoreName.isEmpty)) ||
+                                  effectiveCurrentName.toLowerCase() ==
+                                      'without_store' ||
+                                  effectiveCurrentName.toLowerCase() ==
+                                      'other' ||
+                                  effectiveCurrentName.toLowerCase() ==
+                                      'другой');
+
+                          return InkWell(
+                            splashColor: Colors.transparent,
+                            highlightColor: AppColors.outlineVariant
+                                .withValues(alpha: 0.15),
+                            onTap: () {
+                              unawaited(HapticFeedback.selectionClick());
+                              close();
+                              onSelect(null);
+                              onSelectName?.call(null);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 20,
+                                    height: 20,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF1F1EF),
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.storefront_outlined,
+                                        size: 12,
+                                        color: Color(0xFF787774),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      context.l10n.noStoreLabel,
+                                      style: AppTextStyles.bodyPrimary.copyWith(
+                                        fontSize: 13,
+                                        fontWeight: isNoStoreSelected
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                        color: isNoStoreSelected
+                                            ? AppColors.primary
+                                            : AppColors.textPrimary,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (isNoStoreSelected) ...[
+                                    const SizedBox(width: 8),
+                                    const Icon(
+                                      Icons.check_rounded,
+                                      size: 16,
+                                      color: AppColors.primary,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+
+                      for (final option in allStoreOptions)
+                        Builder(
+                          builder: (context) {
+                            final isSelected = hasSelection &&
+                                (option.name.toLowerCase() ==
+                                        effectiveCurrentName.toLowerCase() ||
+                                    (option.isCustom == false &&
+                                        option.type == currentStore &&
+                                        (currentStoreName == null ||
+                                            currentStoreName.isEmpty ||
+                                            currentStoreName.toLowerCase() ==
+                                                option.type.name)));
+
+                            return InkWell(
+                              splashColor: Colors.transparent,
+                              highlightColor: AppColors.outlineVariant
+                                  .withValues(alpha: 0.15),
+                              onTap: () {
+                                unawaited(HapticFeedback.selectionClick());
+                                close();
+                                onSelect(option.type);
+                                onSelectName?.call(option.name);
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                child: Row(
                                   children: [
-                                    Text(
-                                      option.displayName,
-                                      style:
-                                          AppTextStyles.bodyPrimary.copyWith(
-                                        fontWeight: isSelected
-                                            ? FontWeight.w700
-                                            : FontWeight.w600,
-                                        color: isSelected
-                                            ? AppColors.textPrimary
-                                            : AppColors.textSecondary,
+                                    buildStoreLogoForName(
+                                      option.name,
+                                      size: 20,
+                                      iconName: option.iconName,
+                                      customImagePath:
+                                          option.customImagePath,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        option.displayName,
+                                        style: AppTextStyles.bodyPrimary
+                                            .copyWith(
+                                          fontSize: 13,
+                                          fontWeight: isSelected
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                          color: isSelected
+                                              ? AppColors.primary
+                                              : AppColors.textPrimary,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      option.description,
-                                      style: AppTextStyles.bodySecondary
-                                          .copyWith(
-                                        color: AppColors.textTertiary,
-                                        fontSize: 12,
+                                    if (isSelected) ...[
+                                      const SizedBox(width: 8),
+                                      const Icon(
+                                        Icons.check_rounded,
+                                        size: 16,
+                                        color: AppColors.primary,
                                       ),
-                                    ),
+                                    ],
                                   ],
                                 ),
                               ),
-                              if (isSelected)
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  color: AppColors.primaryShadow,
-                                  size: 22,
-                                ),
-                            ],
-                          ),
+                            );
+                          },
                         ),
-                      );
-                    },
+                    ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () async {
-                      Navigator.of(sheetCtx).pop();
-                      final created = await StoreFormScreen.show(context);
-                      if (created != null) {
-                        onSelect(StoreType.other);
-                        onSelectName?.call(created.name);
-                      }
-                    },
-                    child: Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.outlineVariant,
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.add_rounded,
-                            size: 18,
-                            color: AppColors.textPrimary,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            context.l10n.addCustomStore,
-                            style: AppTextStyles.labelLarge.copyWith(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final hasAnchor =
+        anchorKey?.currentContext?.findRenderObject() is RenderBox;
+
+    if (hasAnchor) {
+      return showNotionAnchoredOverlay(
+        context: context,
+        anchorKey: anchorKey!,
+        width: 236.0,
+        builder: (ctx, maxHeight, close) => buildPopoverCard(maxHeight, close),
+      );
+    }
+
+    return showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'StorePickerModal',
+      barrierColor: Colors.black.withValues(alpha: 0.18),
+      transitionDuration: const Duration(milliseconds: 140),
+      transitionBuilder: (ctx, anim1, anim2, child) {
+        return FadeTransition(
+          opacity: anim1,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.95, end: 1.0).animate(
+              CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic),
             ),
+            child: child,
+          ),
+        );
+      },
+      pageBuilder: (dialogCtx, anim1, anim2) {
+        return Center(
+          child: buildPopoverCard(
+            340.0,
+            () => Navigator.of(dialogCtx).pop(),
           ),
         );
       },
@@ -485,13 +604,20 @@ class StoreSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayName = (selectedStoreName != null &&
-            selectedStoreName!.isNotEmpty &&
-            selectedStoreName!.toLowerCase() != 'other' &&
-            selectedStoreName!.toLowerCase() != 'walmart' &&
-            selectedStoreName!.toLowerCase() != 'kroger')
-        ? selectedStoreName!
-        : selected.localizedLabel(context);
+    final isNoStore = (selected == null &&
+            (selectedStoreName == null || selectedStoreName!.isEmpty)) ||
+        selectedStoreName?.toLowerCase() == 'without_store' ||
+        selectedStoreName?.toLowerCase() == 'other' ||
+        selectedStoreName?.toLowerCase() == 'другой';
+
+    final displayName = isNoStore
+        ? context.l10n.noStoreLabel
+        : ((selectedStoreName != null &&
+                selectedStoreName!.isNotEmpty &&
+                selectedStoreName!.toLowerCase() != 'walmart' &&
+                selectedStoreName!.toLowerCase() != 'kroger')
+            ? selectedStoreName!
+            : selected!.localizedLabel(context));
 
     // Find custom store metadata if available
     String? customIcon;
@@ -542,7 +668,7 @@ class StoreSelector extends StatelessWidget {
             child: Row(
               children: [
                 buildStoreLogoForName(
-                  selectedStoreName ?? selected.name,
+                  selectedStoreName ?? selected?.name,
                   size: 24,
                   iconName: customIcon,
                   customImagePath: customImg,
@@ -551,7 +677,12 @@ class StoreSelector extends StatelessWidget {
                 Expanded(
                   child: Text(
                     displayName,
-                    style: AppTextStyles.authFieldText,
+                    style: isNoStore
+                        ? AppTextStyles.bodySecondary.copyWith(
+                            color: AppColors.textTertiary,
+                            fontSize: 14,
+                          )
+                        : AppTextStyles.authFieldText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

@@ -16,8 +16,8 @@ void main() {
       expect(controller.quantityController.text, '1');
       expect(controller.priceController.text, isEmpty);
       expect(controller.noteController.text, isEmpty);
-      expect(controller.selectedStore, StoreType.walmart);
-      expect(controller.selectedStoreName, 'Walmart');
+      expect(controller.selectedStore, isNull);
+      expect(controller.selectedStoreName, isNull);
       expect(controller.currentMode, ItemInputMode.manual);
       expect(controller.selectedImageUrl, isNull);
 
@@ -165,7 +165,7 @@ void main() {
     });
 
     test('инициализируется с переданными initialName, initialQuantity, initialStoreKey, initialTag', () {
-      final tag = ItemTag(id: 'tag_veg', name: 'Овощи', colorValue: 0xFF4CAF50);
+      const tag = ItemTag(id: 'tag_veg', name: 'Овощи', colorValue: 0xFF4CAF50);
       final controller = ItemFormController(
         initialName: 'Томаты',
         initialQuantity: 4,
@@ -183,7 +183,7 @@ void main() {
     });
 
     test('resetForNextItem очищает имя, цену, заметку и сбрасывает количество, сохраняя магазин и категорию', () {
-      final tag = ItemTag(id: 'tag_fruits', name: 'Фрукты', colorValue: 0xFFFF9800);
+      const tag = ItemTag(id: 'tag_fruits', name: 'Фрукты', colorValue: 0xFFFF9800);
       final controller = ItemFormController(
         initialName: 'Бананы',
         initialQuantity: 3,

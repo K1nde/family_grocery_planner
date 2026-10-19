@@ -151,7 +151,7 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
         final userProfile = ref.read(authStateProvider).value;
         final memberName = resolveDisplayName(userProfile);
 
-        ref.read(familyActivityRepositoryProvider).logUserJoined(
+        await ref.read(familyActivityRepositoryProvider).logUserJoined(
               familyId: family.id,
               memberId: userId,
               memberName: memberName,

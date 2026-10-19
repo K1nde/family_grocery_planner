@@ -24,7 +24,8 @@ class NotionKpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveBadgeColor = badgeColor ?? AppColors.primary;
+    final effectiveBadgeColor = badgeColor ?? const Color(0xFF448361);
+    final effectiveBadgeBg = effectiveBadgeColor.withValues(alpha: 0.12);
 
     return Container(
       decoration: BoxDecoration(
@@ -49,11 +50,11 @@ class NotionKpiCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Микро-лейбл в стиле Notion
+                // Спокойный микро-лейбл в стиле Notion
                 Text(
                   label,
                   style: const TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.6,
                     color: AppColors.textTertiary,
@@ -79,31 +80,41 @@ class NotionKpiCard extends StatelessWidget {
                 ),
 
                 if (badgeText != null) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (badgeIcon != null) ...[
-                        Icon(
-                          badgeIcon,
-                          size: 12,
-                          color: effectiveBadgeColor,
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                      Flexible(
-                        child: Text(
-                          badgeText!,
-                          style: AppTextStyles.labelSmall.copyWith(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6.5,
+                      vertical: 2.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: effectiveBadgeBg,
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (badgeIcon != null) ...[
+                          Icon(
+                            badgeIcon,
+                            size: 11.5,
                             color: effectiveBadgeColor,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: Text(
+                            badgeText!,
+                            style: AppTextStyles.labelSmall.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: effectiveBadgeColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ],

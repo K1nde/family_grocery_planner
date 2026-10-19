@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../components/buttons/springy_button.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
 
-/// Компактный диалог установки/редактирования месячного бюджета семьи в стиле Notion.
+/// Модальный экран установки и редактирования месячного бюджета семьи в стиле Notion (Modal Page Sheet).
+/// Выезжает снизу с карточкой свойств и фиксированной нижней кнопкой сохранения,
+/// полностью повторяя паттерн экранов редактирования товара, списка, магазина и тега.
 class NotionEditBudgetDialog extends StatefulWidget {
   const NotionEditBudgetDialog({
     super.key,
@@ -21,30 +27,14 @@ class NotionEditBudgetDialog extends StatefulWidget {
     required double? initialBudget,
     required ValueChanged<double?> onSave,
   }) {
-    return showGeneralDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'NotionEditBudgetDialog',
-      barrierColor: Colors.black.withValues(alpha: 0.35),
-      transitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (ctx, anim1, anim2) {
-        return NotionEditBudgetDialog(
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => NotionEditBudgetDialog(
           initialBudget: initialBudget,
           onSave: onSave,
-        );
-      },
-      transitionBuilder: (ctx, anim1, anim2, child) {
-        return ScaleTransition(
-          scale: CurvedAnimation(
-            parent: anim1,
-            curve: Curves.easeOutBack,
-          ),
-          child: FadeTransition(
-            opacity: anim1,
-            child: child,
-          ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -53,7 +43,10 @@ class NotionEditBudgetDialog extends StatefulWidget {
 }
 
 class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
+  static const List<int> _presetBudgets = [200, 400, 600, 800, 1000];
+
   late final TextEditingController _controller;
+  late final FocusNode _focusNode;
 
   @override
   void initState() {
@@ -62,11 +55,19 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
     _controller = TextEditingController(
       text: initial != null && initial > 0 ? initial.toStringAsFixed(0) : '',
     );
+    _focusNode = FocusNode();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _focusNode.requestFocus();
+      }
+    });
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -82,174 +83,339 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
         widget.onSave(null);
       }
     }
+    unawaited(HapticFeedback.selectionClick());
     Navigator.of(context).pop();
   }
 
   void _handleReset() {
+    unawaited(HapticFeedback.selectionClick());
     widget.onSave(null);
     Navigator.of(context).pop();
   }
 
+  Widget _buildPropertyRow({
+    required IconData icon,
+    required String label,
+    required Widget child,
+    double minHeight = 46,
+  }) {
+    return Container(
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      alignment: Alignment.centerLeft,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 112,
+            child: Row(
+              children: [
+                Icon(icon, size: 16, color: AppColors.textTertiary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: AppTextStyles.bodySecondary.copyWith(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: Center(
-        child: Container(
-          width: 320,
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppColors.outlineVariant,
-              width: 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.08),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
+    final currentValue = double.tryParse(
+      _controller.text.trim().replaceAll(',', '.'),
+    );
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.background,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.close_rounded,
+            size: 22,
+            color: AppColors.textPrimary,
           ),
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Заголовок диалога
-              Row(
-                children: [
-                  const Icon(
-                    Icons.account_balance_wallet_outlined,
-                    size: 18,
-                    color: AppColors.primary,
+          tooltip: context.l10n.cancel,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        titleSpacing: 0,
+        title: Text(
+          context.l10n.statsBudgetDialogTitle,
+          style: AppTextStyles.titleMedium.copyWith(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColors.outlineVariant,
+          ),
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        bottom: true,
+        child: Column(
+          children: [
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      context.l10n.statsBudgetDialogTitle,
-                      style: AppTextStyles.titleMedium.copyWith(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Notion Property Card
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.outlineVariant,
+                            width: 1.0,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Свойство 1: Сумма бюджета
+                            _buildPropertyRow(
+                              icon: Icons.account_balance_wallet_outlined,
+                              label: context.l10n.priceLabel,
+                              child: TextField(
+                                controller: _controller,
+                                focusNode: _focusNode,
+                                onTapOutside: (_) =>
+                                    FocusManager.instance.primaryFocus?.unfocus(),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'^\d+[\.,]?\d{0,2}'),
+                                ),
+                              ],
+                              style: AppTextStyles.bodyPrimary.copyWith(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 15,
+                                color: AppColors.textPrimary,
+                              ),
+                              decoration: InputDecoration(
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                filled: false,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                                prefixText: '\$ ',
+                                prefixStyle: AppTextStyles.bodyPrimary.copyWith(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textSecondary,
+                                ),
+                                hintText: '500',
+                                hintStyle: AppTextStyles.bodySecondary.copyWith(
+                                  fontSize: 15,
+                                  color: AppColors.textTertiary,
+                                ),
+                              ),
+                              onChanged: (_) => setState(() {}),
+                              onSubmitted: (_) => _handleSave(),
+                            ),
+                          ),
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AppColors.outlineVariant,
+                          ),
+
+                          // Свойство 2: Быстрые пресеты суммы
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: _presetBudgets.map((preset) {
+                                final isSelected =
+                                    currentValue != null &&
+                                    currentValue.round() == preset;
+                                return InkWell(
+                                  borderRadius: BorderRadius.circular(6),
+                                  onTap: () {
+                                    setState(() {
+                                      _controller.text = preset.toString();
+                                      _controller.selection =
+                                          TextSelection.collapsed(
+                                        offset: _controller.text.length,
+                                      );
+                                    });
+                                    unawaited(HapticFeedback.selectionClick());
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? AppColors.primaryAccent
+                                              .withValues(alpha: 0.14)
+                                          : AppColors.surfaceVariant
+                                              .withValues(alpha: 0.4),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? AppColors.primaryAccent
+                                            : AppColors.outlineVariant,
+                                        width: isSelected ? 1.2 : 0.8,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '\$$preset',
+                                      style:
+                                          AppTextStyles.bodySecondary.copyWith(
+                                        fontSize: 12.5,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                        color: isSelected
+                                            ? AppColors.primaryAccent
+                                            : AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  InkWell(
-                    splashColor: Colors.transparent,
-                    highlightColor: Colors.transparent,
-                    onTap: () => Navigator.of(context).pop(),
-                    child: const Icon(
-                      Icons.close_rounded,
-                      size: 18,
-                      color: AppColors.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
 
-              // Поле ввода бюджета
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
+                    // Опция сброса установленного бюджета
+                    if (widget.initialBudget != null &&
+                        widget.initialBudget! > 0) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.outlineVariant,
+                            width: 1.0,
+                          ),
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: _handleReset,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 17,
+                                  color: AppColors.error,
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  context.l10n.statsBudgetDialogRemove,
+                                  style: AppTextStyles.bodyPrimary.copyWith(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.error,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+            // Фиксированная нижняя контрастная кнопка сохранения
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(
+                  top: BorderSide(
                     color: AppColors.outlineVariant,
                     width: 1.0,
                   ),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                child: TextField(
-                  controller: _controller,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d+[\.,]?\d{0,2}')),
-                  ],
-                  style: AppTextStyles.titleLarge.copyWith(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
+              ),
+              child: SpringyButton(
+                scaleDown: 0.98,
+                onTap: _handleSave,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  decoration: const BoxDecoration(
                     color: AppColors.textPrimary,
+                    borderRadius: AppRadius.mediumBorder,
                   ),
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                    prefixText: '\$ ',
-                    prefixStyle: AppTextStyles.titleLarge.copyWith(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
-                    ),
-                    hintText: '500',
-                    hintStyle: AppTextStyles.titleLarge.copyWith(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.textTertiary.withValues(alpha: 0.5),
-                    ),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.check_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        context.l10n.statsBudgetDialogSave,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-
-              const SizedBox(height: 16),
-
-              // Кнопки действий
-              Row(
-                children: [
-                  if (widget.initialBudget != null) ...[
-                    InkWell(
-                      splashColor: Colors.transparent,
-                      highlightColor: Colors.transparent,
-                      onTap: _handleReset,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
-                        ),
-                        child: Text(
-                          context.l10n.statsBudgetDialogRemove,
-                          style: AppTextStyles.labelMedium.copyWith(
-                            fontSize: 12,
-                            color: AppColors.errorShadow,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-
-                  // Кнопка Сохранить
-                  FilledButton(
-                    onPressed: _handleSave,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.onPrimary,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                    ),
-                    child: Text(
-                      context.l10n.statsBudgetDialogSave,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

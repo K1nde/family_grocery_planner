@@ -25,7 +25,7 @@ class AuthController extends Notifier<AsyncValue<void>> {
   @override
   AsyncValue<void> build() => const AsyncData(null);
 
-  /// Шаг 1 регистрации: отправка 6-значного кода подтверждения на email.
+  /// Шаг 1 регистрации: проверка email и отправка 6-значного кода подтверждения.
   Future<bool> startRegistration({
     required String email,
     required String password,
@@ -33,10 +33,21 @@ class AuthController extends Notifier<AsyncValue<void>> {
   }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
+      final cleanEmail = email.trim().toLowerCase();
+      final isRegistered = await ref
+          .read(authServiceProvider)
+          .isEmailRegistered(email: cleanEmail, password: password);
+      if (isRegistered) {
+        throw const AuthException(
+          AuthErrorCode.emailAlreadyInUse,
+          'This email is already registered',
+        );
+      }
+
       final verificationService = ref.read(emailVerificationServiceProvider);
-      await verificationService.sendVerificationCode(email: email);
+      await verificationService.sendVerificationCode(email: cleanEmail);
       _pendingRegistration = PendingRegistration(
-        email: email,
+        email: cleanEmail,
         password: password,
         displayName: displayName,
       );

@@ -258,6 +258,8 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
           children: [
             Expanded(
               child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
                 ),
@@ -285,6 +287,8 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
                             child: TextField(
                               controller: _nameController,
                               focusNode: _nameFocusNode,
+                              onTapOutside: (_) =>
+                                  FocusManager.instance.primaryFocus?.unfocus(),
                               maxLength: 10,
                               style: AppTextStyles.bodyPrimary.copyWith(
                                 fontWeight: FontWeight.w500,
@@ -444,7 +448,7 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
                 onTap: _save,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: AppColors.textPrimary,
                     borderRadius: AppRadius.mediumBorder,
                   ),

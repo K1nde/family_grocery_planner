@@ -145,6 +145,51 @@ class ShoppingListsRepository {
     } catch (_) {}
   }
 
+  /// Поместить список в архив или восстановить из архива
+  Future<void> archiveList({
+    required String familyId,
+    required String listId,
+    required bool isArchived,
+  }) async {
+    await _listsCol(familyId).doc(listId).update({
+      'isArchived': isArchived,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Массовое архивирование завершённых списков
+  Future<List<String>> archiveAllCompletedLists({
+    required String familyId,
+    required List<String> listIds,
+  }) async {
+    if (listIds.isEmpty) return [];
+    final batch = _firestore.batch();
+    for (final id in listIds) {
+      batch.update(_listsCol(familyId).doc(id), {
+        'isArchived': true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    return listIds;
+  }
+
+  /// Массовое разархивирование списков
+  Future<void> unarchiveLists({
+    required String familyId,
+    required List<String> listIds,
+  }) async {
+    if (listIds.isEmpty) return;
+    final batch = _firestore.batch();
+    for (final id in listIds) {
+      batch.update(_listsCol(familyId).doc(id), {
+        'isArchived': false,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  }
+
   /// Удаление списка и всех привязанных к нему товаров
   Future<void> deleteList({
     required String familyId,
