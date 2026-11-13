@@ -217,6 +217,8 @@ abstract class ProductIconResolver {
   };
 
 
+  static final Map<String, ProductCategoryInfo> _resolveCache = {};
+
   /// Определяет схематическую иконку и категорию товара по его названию.
   static ProductCategoryInfo resolve(String? itemName) {
     if (itemName == null || itemName.trim().isEmpty) {
@@ -224,13 +226,17 @@ abstract class ProductIconResolver {
     }
 
     final lower = itemName.trim().toLowerCase();
+    final cached = _resolveCache[lower];
+    if (cached != null) {
+      return cached;
+    }
 
     // 1. Поиск в точечных правилах (200+ точных товаров)
     for (final pattern in productItemPatterns) {
       for (final keyword in pattern.keywords) {
         if (lower.contains(keyword)) {
           final baseCat = _categories[pattern.category]!;
-          return ProductCategoryInfo(
+          final result = ProductCategoryInfo(
             category: pattern.category,
             nameRu: baseCat.nameRu,
             nameEn: baseCat.nameEn,
@@ -238,6 +244,9 @@ abstract class ProductIconResolver {
             color: pattern.color ?? baseCat.color,
             backgroundColor: pattern.backgroundColor ?? baseCat.backgroundColor,
           );
+          if (_resolveCache.length > 500) _resolveCache.clear();
+          _resolveCache[lower] = result;
+          return result;
         }
       }
     }
@@ -246,13 +255,19 @@ abstract class ProductIconResolver {
     for (final pattern in productCategoryPatterns) {
       for (final keyword in pattern.keywords) {
         if (lower.contains(keyword)) {
-          return _categories[pattern.category]!;
+          final result = _categories[pattern.category]!;
+          if (_resolveCache.length > 500) _resolveCache.clear();
+          _resolveCache[lower] = result;
+          return result;
         }
       }
     }
 
     // 3. Если категория не найдена, возвращаем 'other' со схематической корзиной
-    return _categories[ProductCategory.other]!;
+    final fallback = _categories[ProductCategory.other]!;
+    if (_resolveCache.length > 500) _resolveCache.clear();
+    _resolveCache[lower] = fallback;
+    return fallback;
   }
 
   /// Возвращает базовую информацию о категории по enum.

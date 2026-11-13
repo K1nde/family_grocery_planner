@@ -224,79 +224,91 @@ class ItemFormVoiceSection extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: controller.parsedVoiceItems.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 6),
-                    itemBuilder: (context, index) {
-                      final item = controller.parsedVoiceItems[index];
-                      final iconInfo = ProductIconResolver.resolve(item.name);
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: AppColors.outlineVariant),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 28,
-                              height: 28,
-                              alignment: Alignment.center,
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (int index = 0;
+                          index < controller.parsedVoiceItems.length;
+                          index++) ...[
+                        if (index > 0) const SizedBox(height: 6),
+                        Builder(
+                          builder: (context) {
+                            final item = controller.parsedVoiceItems[index];
+                            final iconInfo =
+                                ProductIconResolver.resolve(item.name);
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
                               decoration: BoxDecoration(
-                                color: iconInfo.backgroundColor,
-                                borderRadius: BorderRadius.circular(6),
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: AppColors.outlineVariant,
+                                ),
                               ),
-                              child: FaIcon(
-                                iconInfo.icon,
-                                size: 13,
-                                color: iconInfo.color,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                              child: Row(
                                 children: [
-                                  Text(
-                                    item.name,
-                                    style: AppTextStyles.bodyPrimary.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 13,
+                                  Container(
+                                    width: 28,
+                                    height: 28,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: iconInfo.backgroundColor,
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    child: FaIcon(
+                                      iconInfo.icon,
+                                      size: 13,
+                                      color: iconInfo.color,
+                                    ),
                                   ),
-                                  Text(
-                                    '${item.quantity} ${item.unit ?? context.l10n.qtySuffix} • ${item.store.label}${item.estimatedPrice != null ? " • \$${item.estimatedPrice!.toStringAsFixed(2)}" : ""}',
-                                    style: AppTextStyles.labelSmall.copyWith(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 11,
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.name,
+                                          style: AppTextStyles.bodyPrimary
+                                              .copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 13,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        Text(
+                                          '${item.quantity} ${item.unit ?? context.l10n.qtySuffix} • ${item.store.label}${item.estimatedPrice != null ? " • \$${item.estimatedPrice!.toStringAsFixed(2)}" : ""}',
+                                          style: AppTextStyles.labelSmall
+                                              .copyWith(
+                                            color: AppColors.textSecondary,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ],
                                     ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 16,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    onPressed: () =>
+                                        controller.removeParsedVoiceItem(index),
                                   ),
                                 ],
                               ),
-                            ),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                size: 16,
-                                color: AppColors.textTertiary,
-                              ),
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                              onPressed: () =>
-                                  controller.removeParsedVoiceItem(index),
-                            ),
-                          ],
+                            );
+                          },
                         ),
-                      );
-                    },
+                      ],
+                    ],
                   ),
                 ],
               ),

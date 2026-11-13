@@ -165,7 +165,7 @@ class SettingsCatalogsCard extends ConsumerWidget {
 
               // 2. Теги товаров (Notion Purple)
               _buildSettingsTile(
-                icon: Icons.local_offer_outlined,
+                icon: Icons.label_outline_rounded,
                 iconColor: const Color(0xFF9065B0),
                 iconBackgroundColor: const Color(0xFFF4F0F7),
                 title: context.l10n.tagsSettings,

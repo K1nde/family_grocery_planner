@@ -13,10 +13,12 @@ import '../../../features/tags/models/item_tag.dart';
 import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../../models/shopping_list.dart';
+import '../../components/app_top_bar.dart';
 import '../../components/popovers/notion_anchored_popover.dart';
 import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import 'widgets/notion_breakdown_section.dart';
@@ -196,37 +198,75 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
             }
           }
 
-          // Для магазинов не из allStores
+          // Для магазинов не из allStores (включая "Без магазина", "Другой" и пользовательские)
           for (final key in storeMap.keys) {
             if (!handledStores.contains(key)) {
               final amount = storeMap[key] ?? 0.0;
               if (amount > 0) {
-                const otherStoreColor = Color(0xFFCB912F);
-                storeBreakdownItems.add(
-                  NotionBreakdownItem(
-                    id: key,
-                    name: key == 'other' ? context.l10n.storeOther : key,
-                    amount: amount,
-                    percentage: totalSpent > 0 ? (amount / totalSpent) : 0.0,
-                    color: otherStoreColor,
-                    subtitle: context.l10n.statsBoughtItemsCount(
-                      storeCounts[key] ?? 0,
-                    ),
-                    leading: Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFBF3DB),
-                        borderRadius: BorderRadius.circular(6),
+                if (key.isEmpty) {
+                  // По аналогии с "Без тега": "Без магазина"
+                  const noStoreColor = Color(0xFF787774);
+                  storeBreakdownItems.add(
+                    NotionBreakdownItem(
+                      id: '',
+                      name: context.l10n.noStoreLabel,
+                      amount: amount,
+                      percentage: totalSpent > 0 ? (amount / totalSpent) : 0.0,
+                      color: noStoreColor,
+                      subtitle: context.l10n.statsBoughtItemsCount(
+                        storeCounts[''] ?? 0,
                       ),
-                      child: const Icon(
-                        Icons.storefront_outlined,
-                        size: 13,
-                        color: otherStoreColor,
+                      leading: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F1EF),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Icon(
+                          Icons.storefront_outlined,
+                          size: 13,
+                          color: noStoreColor,
+                        ),
                       ),
                     ),
-                  ),
-                );
+                  );
+                } else {
+                  final isOther = key == 'other';
+                  final storeName = isOther ? context.l10n.storeOther : key;
+                  final storeColor = isOther
+                      ? const Color(0xFFCB912F)
+                      : const Color(0xFF448361);
+                  final bgColor = isOther
+                      ? const Color(0xFFFBF3DB)
+                      : storeColor.withValues(alpha: 0.12);
+
+                  storeBreakdownItems.add(
+                    NotionBreakdownItem(
+                      id: key,
+                      name: storeName,
+                      amount: amount,
+                      percentage: totalSpent > 0 ? (amount / totalSpent) : 0.0,
+                      color: storeColor,
+                      subtitle: context.l10n.statsBoughtItemsCount(
+                        storeCounts[key] ?? 0,
+                      ),
+                      leading: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: bgColor,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Icon(
+                          Icons.storefront_outlined,
+                          size: 13,
+                          color: storeColor,
+                        ),
+                      ),
+                    ),
+                  );
+                }
                 handledStores.add(key);
               }
             }
@@ -319,53 +359,64 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           }
           tagBreakdownItems.sort((a, b) => b.amount.compareTo(a.amount));
 
-          return CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: CustomScrollView(
+            scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
+            physics: const SnappyBouncingScrollPhysics(),
             slivers: [
               // Notion AppBar — согласован с главным экраном списков и настроек
-              SliverAppBar(
-                title: Text(
-                  context.l10n.tabStats,
-                  style: AppTextStyles.headlineSmall,
-                ),
-                centerTitle: true,
-                backgroundColor: AppColors.background,
-                surfaceTintColor: Colors.transparent,
-                elevation: 0,
-                scrolledUnderElevation: 0,
-                floating: false,
-                pinned: false,
-                automaticallyImplyLeading: false,
-                bottom: const PreferredSize(
-                  preferredSize: Size.fromHeight(1.0),
-                  child: Divider(
-                    height: 1.0,
-                    thickness: 1.0,
-                    color: AppColors.divider,
+              AppTopBar.wrapSliver(
+                context,
+                SliverAppBar(
+                  toolbarHeight: AppTopBar.toolbarHeightFor(context),
+                  title: Text(
+                    context.l10n.tabStats,
+                    style: AppTextStyles.headlineSmall,
+                  ),
+                  centerTitle: true,
+                  backgroundColor: AppColors.background,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  floating: false,
+                  pinned: false,
+                  automaticallyImplyLeading: false,
+                  bottom: const PreferredSize(
+                    preferredSize: Size.fromHeight(1.0),
+                    child: Divider(
+                      height: 1.0,
+                      thickness: 1.0,
+                      color: AppColors.divider,
+                    ),
                   ),
                 ),
               ),
 
               // Notion Панель фильтров: Селектор списка + Селектор периода
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenPadding,
-                    12,
-                    AppSpacing.screenPadding,
-                    6,
-                  ),
-                  child: Row(
-                    children: [
-                      // Селектор списков
-                      _buildListSelectorPill(lists, context),
-                      const SizedBox(width: 8),
+                child: RepaintBoundary(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenPadding,
+                      12,
+                      AppSpacing.screenPadding,
+                      6,
+                    ),
+                    child: Row(
+                      children: [
+                        // Селектор списков
+                        _buildListSelectorPill(lists, context),
+                        const SizedBox(width: 8),
 
-                      // Селектор периода
-                      _buildPeriodSelectorPill(context),
-                    ],
+                        // Селектор периода
+                        _buildPeriodSelectorPill(context),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -376,126 +427,146 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     // 1. БЛОК: Семейный бюджет и прогноз темпа трат
-                    NotionBudgetCard(
-                      monthlyBudget: family?.monthlyBudget,
-                      totalSpent: totalSpent,
-                      onEditBudget: () {
-                        NotionEditBudgetDialog.show(
-                          context: context,
-                          initialBudget: family?.monthlyBudget,
-                          onSave: (newBudget) {
-                            ref
-                                .read(familyRepositoryProvider)
-                                .updateMonthlyBudget(familyId, newBudget);
-                          },
-                        );
-                      },
+                    RepaintBoundary(
+                      child: NotionBudgetCard(
+                        monthlyBudget: family?.monthlyBudget,
+                        totalSpent: totalSpent,
+                        onEditBudget: () {
+                          NotionEditBudgetDialog.show(
+                            context: context,
+                            initialBudget: family?.monthlyBudget,
+                            onSave: (newBudget) {
+                              ref
+                                  .read(familyRepositoryProvider)
+                                  .updateMonthlyBudget(familyId, newBudget);
+                            },
+                          );
+                        },
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
 
                     // 2. БЛОК: Ключевые метрики (KPI Карточки)
-                    Row(
-                      children: [
-                        // Траты (Notion Green)
-                        Expanded(
-                          child: NotionKpiCard(
-                            label: context.l10n.statsTotalSpentLabel,
-                            value: formatCurrencySmart(totalSpent),
-                            badgeText: context.l10n.statsBoughtItemsCount(
-                              purchasedItems.length,
+                    RepaintBoundary(
+                      child: Row(
+                        children: [
+                          // Траты (Notion Green)
+                          Expanded(
+                            child: NotionKpiCard(
+                              label: context.l10n.statsTotalSpentLabel,
+                              value: formatCurrencySmart(totalSpent),
+                              badgeText: context.l10n.statsBoughtItemsCount(
+                                purchasedItems.length,
+                              ),
+                              badgeIcon: Icons.check_circle_outline_rounded,
+                              badgeColor: const Color(0xFF448361),
                             ),
-                            badgeIcon: Icons.check_circle_outline_rounded,
-                            badgeColor: const Color(0xFF448361),
                           ),
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 8),
 
-                        // В планах (Notion Blue)
-                        Expanded(
-                          child: NotionKpiCard(
-                            label: context.l10n.statsPlannedLabel,
-                            value: formatCurrencySmart(totalPlanned),
-                            badgeText: context.l10n.statsPlannedItemsCount(
-                              pendingItems.length,
+                          // В планах (Notion Blue)
+                          Expanded(
+                            child: NotionKpiCard(
+                              label: context.l10n.statsPlannedLabel,
+                              value: formatCurrencySmart(totalPlanned),
+                              badgeText: context.l10n.statsPlannedItemsCount(
+                                pendingItems.length,
+                              ),
+                              badgeIcon: Icons.access_time_rounded,
+                              badgeColor: const Color(0xFF337EA9),
                             ),
-                            badgeIcon: Icons.access_time_rounded,
-                            badgeColor: const Color(0xFF337EA9),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 8),
 
                     // Средний чек/товар (Notion Warm Stone)
-                    NotionKpiCard(
-                      label: context.l10n.statsAvgItemPrice,
-                      value: formatCurrencySmart(avgPrice),
-                      badgeText: purchasedItems.isNotEmpty
-                          ? context.l10n.itemsCount(purchasedItems.length)
-                          : null,
-                      badgeIcon: Icons.analytics_outlined,
-                      badgeColor: const Color(0xFF787774),
+                    RepaintBoundary(
+                      child: NotionKpiCard(
+                        label: context.l10n.statsAvgItemPrice,
+                        value: formatCurrencySmart(avgPrice),
+                        badgeText: purchasedItems.isNotEmpty
+                            ? context.l10n.itemsCount(purchasedItems.length)
+                            : null,
+                        badgeIcon: Icons.analytics_outlined,
+                        badgeColor: const Color(0xFF787774),
+                      ),
                     ),
 
                     const SizedBox(height: AppSpacing.md),
 
                     // 3. БЛОК: Смарт-инсайты (Notion Callout)
-                    NotionInsightsCard(
-                      purchasedItems: purchasedItems,
-                      pendingItems: pendingItems,
-                      avgPrice: avgPrice,
+                    RepaintBoundary(
+                      child: NotionInsightsCard(
+                        purchasedItems: purchasedItems,
+                        pendingItems: pendingItems,
+                        avgPrice: avgPrice,
+                      ),
                     ),
 
                     const SizedBox(height: AppSpacing.md),
 
                     // 4. БЛОК: Разбивка по магазинам (если есть покупки)
                     if (storeBreakdownItems.isNotEmpty) ...[
-                      NotionBreakdownSection(
-                        title: context.l10n.statsStoreBreakdown,
-                        items: storeBreakdownItems,
+                      RepaintBoundary(
+                        child: NotionBreakdownSection(
+                          title: context.l10n.statsStoreBreakdown,
+                          items: storeBreakdownItems,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.md),
                     ],
 
                     // 5. БЛОК: Разбивка по тегам и категориям (если есть покупки)
                     if (tagBreakdownItems.isNotEmpty) ...[
-                      NotionBreakdownSection(
-                        title: context.l10n.statsTagBreakdown,
-                        items: tagBreakdownItems,
+                      RepaintBoundary(
+                        child: NotionBreakdownSection(
+                          title: context.l10n.statsTagBreakdown,
+                          items: tagBreakdownItems,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.md),
                     ],
 
                     // 6. БЛОК: Вклад участников семьи
                     if (purchasedItems.isNotEmpty) ...[
-                      NotionFamilyContribution(
-                        purchasedItems: purchasedItems,
-                        familyMembers: familyMembers,
+                      RepaintBoundary(
+                        child: NotionFamilyContribution(
+                          purchasedItems: purchasedItems,
+                          familyMembers: familyMembers,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.md),
                     ],
 
                     // 7. БЛОК: История покупок
-                    NotionPurchaseHistory(
-                      purchasedItems: purchasedItems,
-                      allStores: allStores,
-                      tagsMap: {...allTagsMap, ...customTagInfo},
+                    RepaintBoundary(
+                      child: NotionPurchaseHistory(
+                        purchasedItems: purchasedItems,
+                        allStores: allStores,
+                        tagsMap: {...allTagsMap, ...customTagInfo},
+                      ),
                     ),
 
                     const SizedBox(height: AppSpacing.md),
 
                     // 8. БЛОК: Тизер Pro-возможностей (Paywall)
-                    const NotionProTeaserCard(),
+                    const RepaintBoundary(
+                      child: NotionProTeaserCard(),
+                    ),
 
                     const SizedBox(height: AppSpacing.xl),
                   ]),
                 ),
               ),
             ],
-          );
-        },
-      ),
-    );
+          ),
+        ),
+      );
+    },
+  ),
+);
   }
 
   /// Спокойный фильтр-пилл выбора списка покупок в стиле Notion

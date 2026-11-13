@@ -70,9 +70,14 @@ ImagePaths: [
    Белый фон удаляется, а линии туши сохраняют субпиксельное сглаживание (alpha-канал). Файл сжимается до ~60 КБ.
 2. **Размещение в проекте**:
    Файлы помещаются в `lib/assets/images/` и регистрируются в `MascotAssets`:
-   - `lib/assets/images/sam_empty_bag.png` — Список пуст
-   - `lib/assets/images/sam_all_done.png` — Все товары куплены
+   - `lib/assets/images/sam_welcome.png` — Экран входа / авторизации (Сэм приветливо встречает и машет рукой)
+   - `lib/assets/images/sam_empty_bag.png` — Список товаров пуст
+   - `lib/assets/images/sam_all_done.png` — Все товары внутри конкретного списка куплены (Сэм с полным пакетом)
+   - `lib/assets/images/sam_all_lists_done.png` — Все списки покупок завершены (Сэм с отмеченным мастер-чеклистом и кружкой)
    - `lib/assets/images/sam_empty_lists.png` — Нет списков покупок
+   - `lib/assets/images/sam_empty_stats.png` — Нет данных в статистике
+   - `lib/assets/images/sam_empty_tags_stores.png` — Нет кастомных магазинов или тегов
+   - `lib/assets/images/sam_empty_search.png` — Ничего не найдено в поиске / фильтре
 3. **Адаптация к тёмной теме**:
    Виджет `MascotIllustration` автоматически окрашивает прозрачный PNG:
    - В светлой теме: контур `#111111` (глубокий угольный цвет текста);

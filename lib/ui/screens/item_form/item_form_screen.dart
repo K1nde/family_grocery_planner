@@ -13,6 +13,7 @@ import '../../components/buttons/springy_button.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
+import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import 'controllers/item_form_controller.dart';
@@ -273,14 +274,21 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
                         width: 0.8,
                       ),
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(9),
-                      child: ItemImagePreviewWidget(
-                        imageUrl: _controller.selectedImageUrl,
-                        itemName: _controller.nameController.text.trim(),
-                        categoryInfo: _controller.currentCategoryInfo,
-                      ),
-                    ),
+                    child: _controller.selectedImageUrl != null &&
+                            _controller.selectedImageUrl!.trim().isNotEmpty
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(9),
+                            child: ItemImagePreviewWidget(
+                              imageUrl: _controller.selectedImageUrl,
+                              itemName: _controller.nameController.text.trim(),
+                              categoryInfo: _controller.currentCategoryInfo,
+                            ),
+                          )
+                        : ItemImagePreviewWidget(
+                            imageUrl: _controller.selectedImageUrl,
+                            itemName: _controller.nameController.text.trim(),
+                            categoryInfo: _controller.currentCategoryInfo,
+                          ),
                   ),
                   Positioned(
                     right: -3,
@@ -419,8 +427,8 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
             scrolledUnderElevation: 0,
             leading: IconButton(
               icon: const Icon(
-                Icons.close_rounded,
-                size: 22,
+                Icons.arrow_back_ios_new_rounded,
+                size: 18,
                 color: AppColors.textPrimary,
               ),
               onPressed: () => Navigator.of(context).pop(),
@@ -449,7 +457,13 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
           body: SafeArea(
             top: false,
             bottom: true,
-            child: Column(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSpacing.maxContentWidth,
+                ),
+                child: Column(
               children: [
                 // Прокручиваемое содержимое формы
                 Expanded(
@@ -457,6 +471,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
                     behavior: HitTestBehavior.opaque,
                     onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
                     child: SingleChildScrollView(
+                      physics: const SnappyBouncingScrollPhysics(),
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: EdgeInsets.fromLTRB(
@@ -496,9 +511,11 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
 
                           // 4. Основные свойства Notion (магазин, тег, количество, цена, заметка)
                           if (showPropertyCard)
-                            ItemFormPropertiesCard(
-                              key: ValueKey(_resetGeneration),
-                              controller: _controller,
+                            RepaintBoundary(
+                              child: ItemFormPropertiesCard(
+                                key: ValueKey(_resetGeneration),
+                                controller: _controller,
+                              ),
                             ),
 
                           // Подсказки товаров на основе истории семьи (только для ручного ввода)
@@ -506,22 +523,24 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
                               _controller.currentMode ==
                                   ItemInputMode.manual) ...[
                             const SizedBox(height: AppSpacing.sm),
-                            Consumer(
-                              builder: (context, ref, _) {
-                                final familyId =
-                                    ref.watch(currentFamilyIdProvider) ?? '';
-                                final suggestions = ref.watch(
-                                  familyItemSuggestionsProvider(familyId),
-                                );
-                                return ItemFormSuggestionsSection(
-                                  suggestions: suggestions,
-                                  currentQuery:
-                                      _controller.nameController.text,
-                                  onSelect: (suggestion) {
-                                    _controller.applySuggestion(suggestion);
-                                  },
-                                );
-                              },
+                            RepaintBoundary(
+                              child: Consumer(
+                                builder: (context, ref, _) {
+                                  final familyId =
+                                      ref.watch(currentFamilyIdProvider) ?? '';
+                                  final suggestions = ref.watch(
+                                    familyItemSuggestionsProvider(familyId),
+                                  );
+                                  return ItemFormSuggestionsSection(
+                                    suggestions: suggestions,
+                                    currentQuery:
+                                        _controller.nameController.text,
+                                    onSelect: (suggestion) {
+                                      _controller.applySuggestion(suggestion);
+                                    },
+                                  );
+                                },
+                              ),
                             ),
                           ],
                         ],
@@ -675,8 +694,10 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
               ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
+  },
+);
   }
 }

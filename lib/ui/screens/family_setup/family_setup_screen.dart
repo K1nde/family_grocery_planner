@@ -13,6 +13,7 @@ import '../../components/chips/app_segmented_control.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 
@@ -175,6 +176,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
 
     final isCreate = _mode == FamilySetupMode.create;
     final bottomInset = MediaQuery.of(context).padding.bottom;
+    final hasKeyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -194,10 +196,10 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
               onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
               child: SingleChildScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              padding: EdgeInsets.fromLTRB(
+                physics: hasKeyboard
+                    ? const SnappyBouncingScrollPhysics()
+                    : const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
                 AppSpacing.screenPadding,
                 16,
                 AppSpacing.screenPadding,

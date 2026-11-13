@@ -123,6 +123,36 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
     final isRightSwipe = _dragExtent > 1.0;
     final isLeftSwipe = _dragExtent < -1.0;
 
+    final tile = ShoppingItemTile(
+      name: item.name,
+      store: _storeKeyToType(item.storeKey),
+      storeName: item.storeKey,
+      tagName: item.tagName,
+      tagColor: item.tagColor,
+      quantity: item.quantity,
+      estimatedPrice: item.estimatedPrice,
+      note: item.note,
+      status: isDone
+          ? ShoppingItemStatus.purchased
+          : ShoppingItemStatus.planned,
+      addedBy: item.addedBy,
+      authorIcon: widget.authorIcon ??
+          AppAvatars.getAvatarIcon(item.authorAvatarIndex),
+      imageUrl: item.imageUrl,
+      isFirst: widget.isFirst,
+      isLast: widget.isLast,
+      onTap: widget.onTap,
+      onToggle: widget.onToggle,
+    );
+
+    if (_dragExtent == 0.0) {
+      return GestureDetector(
+        onHorizontalDragUpdate: _onHorizontalDragUpdate,
+        onHorizontalDragEnd: _onHorizontalDragEnd,
+        child: tile,
+      );
+    }
+
     return GestureDetector(
       onHorizontalDragUpdate: _onHorizontalDragUpdate,
       onHorizontalDragEnd: _onHorizontalDragEnd,
@@ -222,27 +252,7 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
           // Сдвигаемая карточка товара с собственным скруглением и тенью
           Transform.translate(
             offset: Offset(_dragExtent, 0),
-            child: ShoppingItemTile(
-              name: item.name,
-              store: _storeKeyToType(item.storeKey),
-              storeName: item.storeKey,
-              tagName: item.tagName,
-              tagColor: item.tagColor,
-              quantity: item.quantity,
-              estimatedPrice: item.estimatedPrice,
-              note: item.note,
-              status: isDone
-                  ? ShoppingItemStatus.purchased
-                  : ShoppingItemStatus.planned,
-              addedBy: item.addedBy,
-              authorIcon: widget.authorIcon ??
-                  AppAvatars.getAvatarIcon(item.authorAvatarIndex),
-              imageUrl: item.imageUrl,
-              isFirst: widget.isFirst,
-              isLast: widget.isLast,
-              onTap: widget.onTap,
-              onToggle: widget.onToggle,
-            ),
+            child: tile,
           ),
         ],
       ),

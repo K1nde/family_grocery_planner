@@ -9,6 +9,8 @@ import '../../components/buttons/springy_button.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
+import '../../theme/app_scroll_physics.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 
 /// Модальный экран создания и редактирования тега / категории в стиле Notion (Modal Page Sheet).
@@ -172,44 +174,80 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
     }
   }
 
-  Widget _buildPropertyRow({
-    required IconData icon,
-    required String label,
-    required Widget child,
-    double minHeight = 46,
-  }) {
-    return Container(
-      constraints: BoxConstraints(minHeight: minHeight),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      alignment: Alignment.centerLeft,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Row(
-              children: [
-                Icon(icon, size: 16, color: AppColors.textTertiary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: AppTextStyles.bodySecondary.copyWith(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
+  Widget _buildTitleSection() {
+    final currentColor = Color(_selectedColorValue);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: currentColor.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: currentColor.withValues(alpha: 0.35),
+              width: 1.0,
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(child: child),
-        ],
-      ),
+          child: Center(
+            child: Icon(
+              Icons.label_rounded,
+              size: 26,
+              color: currentColor,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextField(
+            controller: _nameController,
+            focusNode: _nameFocusNode,
+            onTapOutside: (_) =>
+                FocusManager.instance.primaryFocus?.unfocus(),
+            maxLength: 10,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(10),
+            ],
+            style: AppTextStyles.titleMedium.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+              height: 1.25,
+            ),
+            decoration: InputDecoration(
+              hintText: context.l10n.tagNameLabel,
+              hintStyle: AppTextStyles.titleMedium.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: 18,
+                color: AppColors.textTertiary,
+              ),
+              errorText: _errorText,
+              errorStyle: AppTextStyles.bodySecondary.copyWith(
+                color: AppColors.error,
+                fontSize: 11,
+              ),
+              filled: false,
+              fillColor: Colors.transparent,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              isDense: true,
+              counterText: '',
+              contentPadding:
+                  const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
+            ),
+            onChanged: (_) {
+              setState(() {
+                if (_errorText != null) _errorText = null;
+              });
+            },
+            onSubmitted: (_) => _save(),
+          ),
+        ),
+      ],
     );
   }
 
@@ -223,8 +261,8 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(
-            Icons.close_rounded,
-            size: 22,
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
             color: AppColors.textPrimary,
           ),
           tooltip: context.l10n.cancel,
@@ -254,21 +292,41 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
       body: SafeArea(
         top: false,
         bottom: true,
-        child: Column(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: Column(
           children: [
             Expanded(
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
+                physics: const SnappyBouncingScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Notion Property Card
+                    // Чистый заголовок Notion: Иконка тега + Название
+                    _buildTitleSection(),
+                    const SizedBox(height: 16),
+
+                    // Сетка выбора цвета (Notion Color Palette)
+                    Text(
+                      context.l10n.tagColorLabel.toUpperCase(),
+                      style: AppTextStyles.labelSmall.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textSecondary,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
                     Container(
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(12),
@@ -278,69 +336,81 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
                         ),
                       ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Свойство 1: Название тега
-                          _buildPropertyRow(
-                            icon: Icons.label_outline_rounded,
-                            label: context.l10n.tagNameLabel,
-                            child: TextField(
-                              controller: _nameController,
-                              focusNode: _nameFocusNode,
-                              onTapOutside: (_) =>
-                                  FocusManager.instance.primaryFocus?.unfocus(),
-                              maxLength: 10,
-                              style: AppTextStyles.bodyPrimary.copyWith(
-                                fontWeight: FontWeight.w500,
-                                fontSize: 14,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: context.l10n.tagNameHint,
-                                hintStyle: AppTextStyles.bodySecondary.copyWith(
-                                  color: AppColors.textTertiary,
-                                  fontSize: 14,
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: ItemTag.presetColorValues.map((colorValue) {
+                              final isSelected = _selectedColorValue == colorValue;
+                              final color = Color(colorValue);
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(18),
+                                onTap: () {
+                                  setState(() {
+                                    _selectedColorValue = colorValue;
+                                  });
+                                  HapticFeedback.selectionClick();
+                                },
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: color,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? AppColors.textPrimary
+                                          : Colors.transparent,
+                                      width: 2.5,
+                                    ),
+                                  ),
+                                  child: isSelected
+                                      ? const Center(
+                                          child: Icon(
+                                            Icons.check_rounded,
+                                            size: 16,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : null,
                                 ),
-                                errorText: _errorText,
-                                errorStyle: AppTextStyles.bodySecondary.copyWith(
-                                  color: AppColors.error,
-                                  fontSize: 11,
-                                ),
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                isDense: true,
-                                counterText: '',
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              onChanged: (_) {
-                                setState(() {
-                                  if (_errorText != null) _errorText = null;
-                                });
-                              },
-                              onSubmitted: (_) => _save(),
-                            ),
+                              );
+                            }).toList(),
                           ),
+                          const SizedBox(height: 14),
                           const Divider(
                             height: 1,
                             thickness: 1,
                             color: AppColors.outlineVariant,
                           ),
-
-                          // Свойство 2: Превью тега
-                          _buildPropertyRow(
-                            icon: Icons.remove_red_eye_outlined,
-                            label: context.l10n.tagPreviewLabel,
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Container(
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.remove_red_eye_outlined,
+                                size: 16,
+                                color: AppColors.textTertiary,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                context.l10n.tagPreviewLabel,
+                                style: AppTextStyles.bodySecondary.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const Spacer(),
+                              Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
+                                  horizontal: 10,
+                                  vertical: 5,
                                 ),
                                 decoration: BoxDecoration(
                                   color: Color(_selectedColorValue)
                                       .withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(4),
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   _nameController.text.trim().isEmpty
@@ -355,75 +425,9 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                            ),
+                            ],
                           ),
                         ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Сетка выбора цвета (Notion Color Palette)
-                    Text(
-                      context.l10n.tagColorLabel,
-                      style: AppTextStyles.labelSmall.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.outlineVariant,
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: ItemTag.presetColorValues.map((colorValue) {
-                          final isSelected = _selectedColorValue == colorValue;
-                          final color = Color(colorValue);
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(18),
-                            onTap: () {
-                              setState(() {
-                                _selectedColorValue = colorValue;
-                              });
-                              HapticFeedback.selectionClick();
-                            },
-                            child: Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: color,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: isSelected
-                                      ? AppColors.textPrimary
-                                      : Colors.transparent,
-                                  width: 2.5,
-                                ),
-                              ),
-                              child: isSelected
-                                  ? const Center(
-                                      child: Icon(
-                                        Icons.check_rounded,
-                                        size: 16,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                          );
-                        }).toList(),
                       ),
                     ),
                   ],
@@ -494,6 +498,8 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
           ],
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 }

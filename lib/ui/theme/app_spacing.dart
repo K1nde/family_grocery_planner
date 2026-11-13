@@ -12,6 +12,9 @@ abstract class AppSpacing {
 
   static const double screenPadding = 20;
 
+  /// Максимальная ширина одноколоночного контента на планшетах / в ландшафтной ориентации (стиль Notion).
+  static const double maxContentWidth = 680.0;
+
   /// Проверяет, является ли экран компактным (ширина <= 360dp, например Asus X008D 720p)
   static bool isCompact(BuildContext context) =>
       MediaQuery.sizeOf(context).width <= 360;

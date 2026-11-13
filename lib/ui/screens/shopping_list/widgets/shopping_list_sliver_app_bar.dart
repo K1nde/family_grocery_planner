@@ -5,6 +5,7 @@ import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../features/items/providers/items_providers.dart';
 import '../../../../features/items/utils/list_icon_resolver.dart';
 import '../../../../models/shopping_list.dart';
+import '../../../components/app_top_bar.dart';
 import '../../../components/buttons/springy_button.dart';
 import '../../../components/feedback/app_snackbar.dart';
 import '../../../theme/app_colors.dart';
@@ -140,29 +141,19 @@ class _ShoppingListSliverAppBarState
       _listNameController.text = current.name;
     }
 
-    return SliverAppBar(
-      leading: SpringyButton(
-        scaleDown: 0.88,
-        onTap: widget.onNavigateBack,
-        child: Container(
-          margin: const EdgeInsets.only(left: 14, top: 8, bottom: 8),
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.divider),
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: 18,
-              color: AppColors.textPrimary,
-            ),
-          ),
+    return AppTopBar.wrapSliver(
+      context,
+      SliverAppBar(
+        toolbarHeight: AppTopBar.toolbarHeightFor(context),
+        leading: IconButton(
+        icon: const Icon(
+          Icons.arrow_back_ios_new_rounded,
+          size: 18,
+          color: AppColors.textPrimary,
         ),
+        onPressed: widget.onNavigateBack,
       ),
-      leadingWidth: 52,
+      leadingWidth: 36,
       title: _isEditingListName
           ? Row(
               mainAxisSize: MainAxisSize.min,
@@ -301,12 +292,13 @@ class _ShoppingListSliverAppBarState
       scrolledUnderElevation: 0,
       floating: false,
       snap: false,
-      bottom: const PreferredSize(
-        preferredSize: Size.fromHeight(1.0),
-        child: Divider(
-          height: 1.0,
-          thickness: 1.0,
-          color: AppColors.divider,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1.0),
+          child: Divider(
+            height: 1.0,
+            thickness: 1.0,
+            color: AppColors.divider,
+          ),
         ),
       ),
     );

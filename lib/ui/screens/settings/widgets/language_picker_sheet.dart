@@ -183,9 +183,11 @@ Widget _buildLanguageOptionRow({
             option.code != null ? Locale(option.code!) : null,
           );
     },
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      child: Row(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
         children: [
           SizedBox(
             width: 24,
@@ -248,5 +250,6 @@ Widget _buildLanguageOptionRow({
         ],
       ),
     ),
+  ),
   );
 }

@@ -1832,6 +1832,12 @@ abstract class AppLocalizations {
   /// **'Please enter a list name'**
   String get listNameEmptyError;
 
+  /// No description provided for @listPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'List Preview'**
+  String get listPreviewLabel;
+
   /// No description provided for @createListButton.
   ///
   /// In en, this message translates to:

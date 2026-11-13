@@ -13,6 +13,8 @@ import '../../../components/buttons/springy_button.dart';
 import '../../../components/fields/store_selector.dart';
 import '../../../components/fields/tag_selector.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_scroll_physics.dart';
+import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../item_form/controllers/item_form_controller.dart';
 
@@ -73,7 +75,10 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
       left: 0,
       right: 0,
       bottom: 0,
-      child: Container(
+      child: RepaintBoundary(
+        child: TapRegion(
+          groupId: 'smart_dock',
+          child: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -88,15 +93,22 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
         ),
         padding: EdgeInsets.fromLTRB(
           16,
-          8,
+          10,
           16,
           bottomInset > 0
               ? bottomInset + 8
               : math.max(12.0, bottomPadding + 6),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          heightFactor: 1.0,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Панель быстрых атрибутов (чипы) над строкой ввода
             AnimatedSize(
@@ -110,7 +122,7 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                   : const SizedBox.shrink(),
             ),
 
-            // Основная строка ввода: масштабируется от 1 до 4 строк (minHeight: 48, maxHeight: 120)
+            // Основная строка ввода: высота от 48 px (идеально совпадает со списком), масштабируется до 120 px
             Container(
               constraints: const BoxConstraints(
                 minHeight: 48,
@@ -136,43 +148,21 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                   ),
                 ],
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Левая функциональная кнопка добавления / активации ввода
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: SpringyButton(
-                      scaleDown: 0.88,
-                      onTap: () {
-                        final text = widget.controller.text.trim();
-                        if (text.isNotEmpty) {
-                          unawaited(HapticFeedback.mediumImpact());
-                          widget.onQuickAdd(text);
-                          widget.controller.clear();
-                          widget.focusNode.requestFocus();
-                        } else {
-                          unawaited(HapticFeedback.selectionClick());
-                          widget.focusNode.requestFocus();
-                        }
-                      },
-                      child: Tooltip(
-                        message: context.l10n.addItemButton,
-                        child: Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.add_rounded,
-                              size: 17,
-                              color: AppColors.primary,
-                            ),
-                          ),
+                  // Левый индикатор строки (+) - строго отцентрирован по вертикали
+                  GestureDetector(
+                    onTap: () => widget.focusNode.requestFocus(),
+                    child: const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: Center(
+                        child: Icon(
+                          Icons.add_rounded,
+                          size: 20,
+                          color: AppColors.textTertiary,
                         ),
                       ),
                     ),
@@ -182,10 +172,12 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                   // Поле ввода: динамически масштабируется при наборе большого текста
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
                       child: TextField(
                         controller: widget.controller,
                         focusNode: widget.focusNode,
+                        groupId: 'smart_dock',
+                        onTapOutside: (_) => widget.focusNode.unfocus(),
                         textInputAction: TextInputAction.done,
                         keyboardType: TextInputType.text,
                         minLines: 1,
@@ -203,7 +195,7 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                         decoration: InputDecoration(
                           isDense: true,
                           contentPadding:
-                              const EdgeInsets.symmetric(vertical: 2),
+                              const EdgeInsets.symmetric(vertical: 4),
                           hintText: context.l10n.addItemButton,
                           hintStyle: AppTextStyles.bodySecondary.copyWith(
                             color: AppColors.textTertiary,
@@ -211,29 +203,6 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                             height: 1.3,
                           ),
                           border: InputBorder.none,
-                          suffixIcon: widget.hasInlineText
-                              ? SpringyButton(
-                                  scaleDown: 0.85,
-                                  onTap: () {
-                                    unawaited(HapticFeedback.selectionClick());
-                                    widget.controller.clear();
-                                    widget.focusNode.requestFocus();
-                                  },
-                                  child: const Padding(
-                                    padding:
-                                        EdgeInsets.symmetric(horizontal: 4),
-                                    child: Icon(
-                                      Icons.cancel_rounded,
-                                      size: 16,
-                                      color: AppColors.textTertiary,
-                                    ),
-                                  ),
-                                )
-                              : null,
-                          suffixIconConstraints: const BoxConstraints(
-                            minWidth: 24,
-                            minHeight: 24,
-                          ),
                         ),
                         onSubmitted: (val) {
                           if (val.trim().isNotEmpty) {
@@ -246,65 +215,63 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                     ),
                   ),
 
-                  // Правый блок действий: единая иконка разворота (Icons.open_in_full_rounded)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        if (widget.hasInlineText) ...[
-                          // Кнопка разворота в полную форму
-                          _buildActionIconButton(
-                            icon: Icons.open_in_full_rounded,
-                            tooltip: context.l10n.detailsTooltip,
-                            onTap: widget.onOpenFullForm,
-                          ),
-                          const SizedBox(width: 4),
+                  // Правый блок действий: единая иконка разворота или разворот + отправка
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      if (widget.hasInlineText) ...[
+                        // Кнопка разворота в полную форму
+                        _buildActionIconButton(
+                          icon: Icons.open_in_full_rounded,
+                          tooltip: context.l10n.detailsTooltip,
+                          onTap: widget.onOpenFullForm,
+                        ),
+                        const SizedBox(width: 4),
 
-                          // Кнопка быстрого добавления в спокойном Notion-стиле (темный круг)
-                          SpringyButton(
-                            scaleDown: 0.90,
-                            onTap: () {
-                              final text = widget.controller.text.trim();
-                              if (text.isNotEmpty) {
-                                widget.onQuickAdd(text);
-                                widget.controller.clear();
-                                widget.focusNode.requestFocus();
-                              }
-                            },
-                            child: SizedBox(
-                              width: 32,
-                              height: 32,
-                              child: Center(
-                                child: Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.textPrimary,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Center(
-                                    child: Icon(
-                                      Icons.arrow_upward_rounded,
-                                      size: 16,
-                                      color: Colors.white,
-                                    ),
+                        // Кнопка быстрого добавления в спокойном Notion-стиле (темный круг)
+                        SpringyButton(
+                          scaleDown: 0.90,
+                          onTap: () {
+                            final text = widget.controller.text.trim();
+                            if (text.isNotEmpty) {
+                              unawaited(HapticFeedback.mediumImpact());
+                              widget.onQuickAdd(text);
+                              widget.controller.clear();
+                              widget.focusNode.requestFocus();
+                            }
+                          },
+                          child: SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: Center(
+                              child: Container(
+                                width: 28,
+                                height: 28,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.textPrimary,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.arrow_upward_rounded,
+                                    size: 16,
+                                    color: Colors.white,
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ] else ...[
-                          // Полная форма добавления товара в стиле Notion
-                          _buildActionIconButton(
-                            icon: Icons.open_in_full_rounded,
-                            tooltip: context.l10n.addItemTitle,
-                            onTap: widget.onOpenFullForm,
-                          ),
-                        ],
+                        ),
+                      ] else ...[
+                        // Полная форма добавления товара в стиле Notion
+                        _buildActionIconButton(
+                          icon: Icons.open_in_full_rounded,
+                          tooltip: context.l10n.addItemTitle,
+                          onTap: widget.onOpenFullForm,
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ],
               ),
@@ -312,7 +279,11 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
           ],
         ),
       ),
-    );
+    ),
+  ),
+  ),
+  ),
+);
   }
 
   Widget _buildQuickAttributeChips(BuildContext context) {
@@ -322,7 +293,7 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
+      physics: const SnappyBouncingScrollPhysics(),
       child: Row(
         children: [
           // 1. Чип количества [ -  N шт  + ]
@@ -544,14 +515,24 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.local_offer_outlined,
-                    size: 13,
-                    color: quickTag != null
-                        ? quickTag.color
-                        : AppColors.textSecondary,
-                  ),
-                  const SizedBox(width: 5),
+                  if (quickTag != null) ...[
+                    Container(
+                      width: 6.5,
+                      height: 6.5,
+                      decoration: BoxDecoration(
+                        color: quickTag.color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                  ] else ...[
+                    const Icon(
+                      Icons.label_outline_rounded,
+                      size: 13.5,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 5),
+                  ],
                   Text(
                     quickTag?.name ?? context.l10n.tagLabel,
                     style: AppTextStyles.bodySecondary.copyWith(

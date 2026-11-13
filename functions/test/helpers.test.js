@@ -1,0 +1,80 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const {
+  MAX_ATTEMPTS,
+  normalizeEmail,
+  generateCode,
+  hashCode,
+  newSalt,
+  bumpWindow,
+  evaluateAttempt,
+} = require('../helpers');
+
+function makeRecord(email, code, overrides = {}) {
+  const salt = newSalt();
+  return {
+    codeHash: hashCode(email, code, salt),
+    salt,
+    attempts: 0,
+    expiresAtMs: Date.now() + 60_000,
+    ...overrides,
+  };
+}
+
+test('normalizeEmail нормализует и отклоняет мусор', () => {
+  assert.equal(normalizeEmail('  User@Example.COM '), 'user@example.com');
+  assert.equal(normalizeEmail('not-an-email'), null);
+  assert.equal(normalizeEmail('a/b@c.de'), null);
+  assert.equal(normalizeEmail(42), null);
+});
+
+test('generateCode всегда 6 цифр', () => {
+  for (let i = 0; i < 200; i++) {
+    assert.match(generateCode(), /^\d{6}$/);
+  }
+});
+
+test('evaluateAttempt: верный код', () => {
+  const rec = makeRecord('u@e.com', '123456');
+  assert.equal(evaluateAttempt(rec, 'u@e.com', '123456', Date.now()).status, 'ok');
+});
+
+test('evaluateAttempt: неверный код увеличивает попытки', () => {
+  const rec = makeRecord('u@e.com', '123456');
+  const res = evaluateAttempt(rec, 'u@e.com', '654321', Date.now());
+  assert.equal(res.status, 'invalid');
+  assert.equal(res.attempts, 1);
+});
+
+test('evaluateAttempt: код привязан к email', () => {
+  const rec = makeRecord('u@e.com', '123456');
+  assert.equal(
+    evaluateAttempt(rec, 'other@e.com', '123456', Date.now()).status,
+    'invalid',
+  );
+});
+
+test('evaluateAttempt: просроченный код и лимит попыток', () => {
+  const expired = makeRecord('u@e.com', '123456', { expiresAtMs: Date.now() - 1 });
+  assert.equal(evaluateAttempt(expired, 'u@e.com', '123456', Date.now()).status, 'expired');
+
+  const locked = makeRecord('u@e.com', '123456', { attempts: MAX_ATTEMPTS });
+  assert.equal(
+    evaluateAttempt(locked, 'u@e.com', '123456', Date.now()).status,
+    'too-many-attempts',
+  );
+});
+
+test('evaluateAttempt: нет записи', () => {
+  assert.equal(evaluateAttempt(null, 'u@e.com', '123456', Date.now()).status, 'not-found');
+});
+
+test('bumpWindow: счёт внутри окна и сброс после его окончания', () => {
+  const now = 1_000_000;
+  assert.deepEqual(bumpWindow(undefined, undefined, now), { windowStart: now, count: 1 });
+  assert.deepEqual(bumpWindow(now - 1000, 2, now), { windowStart: now - 1000, count: 3 });
+  assert.deepEqual(bumpWindow(now - 4_000_000, 9, now), { windowStart: now, count: 1 });
+});

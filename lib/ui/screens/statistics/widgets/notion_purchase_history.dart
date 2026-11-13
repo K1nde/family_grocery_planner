@@ -32,6 +32,8 @@ class NotionPurchaseHistory extends StatefulWidget {
 }
 
 class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
+  static final Map<String, DateFormat> _dayFormatCache = {};
+
   // По умолчанию раскрываем первый (самый свежий) день
   final Set<DateTime> _expandedDays = {};
   bool _didInitExpanded = false;
@@ -57,7 +59,11 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
     } else if (date == yesterday) {
       return context.l10n.yesterday;
     } else {
-      return DateFormat('d MMMM yyyy', locale).format(date);
+      final formatter = _dayFormatCache.putIfAbsent(
+        locale,
+        () => DateFormat('d MMMM yyyy', locale),
+      );
+      return formatter.format(date);
     }
   }
 
@@ -226,106 +232,105 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
             padding: const EdgeInsets.only(left: 18, bottom: 8, top: 2),
             child: Column(
               children: [
-                for (final item in items)
-                  Builder(
-                    builder: (context) {
-                      final categoryInfo = ProductIconResolver.resolve(item.name);
-                      final tagId = item.tagId?.trim() ?? '';
-                      final tag = tagId.isNotEmpty ? widget.tagsMap[tagId] : null;
-                      final Color? resolvedTagColor = tag?.color ??
-                          (item.tagColor != null ? Color(item.tagColor!) : null);
-
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            // Плоский пастельный значок категории товара
-                            Container(
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                color: categoryInfo.backgroundColor,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Center(
-                                child: FaIcon(
-                                  categoryInfo.icon,
-                                  size: 11,
-                                  color: categoryInfo.color,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-
-                            if (resolvedTagColor != null) ...[
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: resolvedTagColor,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                            ],
-
-                            // Название товара
-                            Expanded(
-                              child: Text(
-                                item.name,
-                                style: AppTextStyles.bodyPrimary.copyWith(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textPrimary,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-
-                            // Количество
-                            if (item.quantity > 1) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 1.5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF1F1EF),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  '${item.quantity} ${context.l10n.qtySuffix}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF787774),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-
-                            // Сумма в спокойном нейтральном цвете
-                            Text(
-                              formatCurrencySmart(item.estimatedTotal),
-                              style: AppTextStyles.labelSmall.copyWith(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                for (final item in items) _buildHistoryItemRow(item),
               ],
             ),
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildHistoryItemRow(ShoppingItem item) {
+    final categoryInfo = ProductIconResolver.resolve(item.name);
+    final tagId = item.tagId?.trim() ?? '';
+    final tag = tagId.isNotEmpty ? widget.tagsMap[tagId] : null;
+    final Color? resolvedTagColor =
+        tag?.color ?? (item.tagColor != null ? Color(item.tagColor!) : null);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          // Плоский пастельный значок категории товара
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              color: categoryInfo.backgroundColor,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Center(
+              child: FaIcon(
+                categoryInfo.icon,
+                size: 11,
+                color: categoryInfo.color,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+
+          if (resolvedTagColor != null) ...[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: resolvedTagColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+
+          // Название товара
+          Expanded(
+            child: Text(
+              item.name,
+              style: AppTextStyles.bodyPrimary.copyWith(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 6),
+
+          // Количество
+          if (item.quantity > 1) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 5,
+                vertical: 1.5,
+              ),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F1EF),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                '${item.quantity} ${context.l10n.qtySuffix}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF787774),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+
+          // Сумма в спокойном нейтральном цвете
+          Text(
+            formatCurrencySmart(item.estimatedTotal),
+            style: AppTextStyles.labelSmall.copyWith(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

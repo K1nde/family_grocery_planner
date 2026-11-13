@@ -9,6 +9,8 @@ import '../../../../features/items/utils/list_icon_resolver.dart';
 import '../../../components/buttons/springy_button.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
+import '../../../theme/app_scroll_physics.dart';
+import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import 'create_list_sheet.dart';
 
@@ -20,12 +22,14 @@ class NotionEditListDialog extends StatefulWidget {
     super.key,
     required this.initialName,
     required this.initialIcon,
+    this.isCreate = false,
     this.onArchive,
     this.onDelete,
   });
 
   final String initialName;
   final String initialIcon;
+  final bool isCreate;
   final VoidCallback? onArchive;
   final VoidCallback? onDelete;
 
@@ -33,6 +37,7 @@ class NotionEditListDialog extends StatefulWidget {
     BuildContext context, {
     required String initialName,
     required String initialIcon,
+    bool isCreate = false,
     VoidCallback? onArchive,
     VoidCallback? onDelete,
   }) {
@@ -42,6 +47,7 @@ class NotionEditListDialog extends StatefulWidget {
         builder: (_) => NotionEditListDialog(
           initialName: initialName,
           initialIcon: initialIcon,
+          isCreate: isCreate,
           onArchive: onArchive,
           onDelete: onDelete,
         ),
@@ -94,53 +100,92 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
     );
   }
 
-  Widget _buildPropertyRow({
-    required IconData icon,
-    required String label,
-    required Widget child,
-    double minHeight = 46,
-  }) {
-    return Container(
-      constraints: BoxConstraints(minHeight: minHeight),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      alignment: Alignment.centerLeft,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Row(
-              children: [
-                Icon(icon, size: 16, color: AppColors.textTertiary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: AppTextStyles.bodySecondary.copyWith(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
+  Widget _buildTitleSection() {
+    final bgColor = ListIconResolver.resolveBackgroundColor(_selectedIcon);
+    final iconColor = ListIconResolver.resolveColor(_selectedIcon);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: iconColor.withValues(alpha: 0.25),
+              width: 1.0,
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(child: child),
-        ],
-      ),
+          child: Center(
+            child: Icon(
+              ListIconResolver.resolve(_selectedIcon),
+              size: 26,
+              color: iconColor,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextField(
+            controller: _nameController,
+            focusNode: _nameFocusNode,
+            onTapOutside: (_) =>
+                FocusManager.instance.primaryFocus?.unfocus(),
+            textCapitalization: TextCapitalization.sentences,
+            maxLength: 40,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(40),
+            ],
+            style: AppTextStyles.titleMedium.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+              height: 1.25,
+            ),
+            decoration: InputDecoration(
+              hintText: widget.isCreate
+                  ? context.l10n.newListPlaceholder
+                  : context.l10n.listNameLabel,
+              hintStyle: AppTextStyles.titleMedium.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: 18,
+                color: AppColors.textTertiary,
+              ),
+              errorText: _errorMessage,
+              errorStyle: AppTextStyles.bodySecondary.copyWith(
+                color: AppColors.error,
+                fontSize: 11,
+              ),
+              filled: false,
+              fillColor: Colors.transparent,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              isDense: true,
+              counterText: '',
+              contentPadding:
+                  const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
+            ),
+            onChanged: (_) {
+              setState(() {
+                if (_errorMessage != null) {
+                  _errorMessage = null;
+                }
+              });
+            },
+            onSubmitted: (_) => _submit(),
+          ),
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final previewName = _nameController.text.trim().isEmpty
-        ? context.l10n.listNameHint
-        : _nameController.text.trim();
-
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -149,8 +194,8 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(
-            Icons.close_rounded,
-            size: 22,
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
             color: AppColors.textPrimary,
           ),
           tooltip: context.l10n.cancel,
@@ -158,7 +203,9 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
         ),
         titleSpacing: 0,
         title: Text(
-          context.l10n.editListTitle,
+          widget.isCreate
+              ? context.l10n.createListTitle
+              : context.l10n.editListTitle,
           style: AppTextStyles.titleMedium.copyWith(
             fontWeight: FontWeight.w700,
             fontSize: 18,
@@ -178,7 +225,13 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
       body: SafeArea(
         top: false,
         bottom: true,
-        child: Column(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: Column(
           children: [
             Expanded(
               child: GestureDetector(
@@ -187,15 +240,30 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
                 child: SingleChildScrollView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
+                  physics: const SnappyBouncingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Notion Property Card
+                      // Чистый заголовок Notion: Иконка списка + Название
+                      _buildTitleSection(),
+                      const SizedBox(height: 16),
+
+                      // Заголовок секции выбора иконки
+                      Text(
+                        context.l10n.listIconTitle.toUpperCase(),
+                        style: AppTextStyles.labelSmall.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textSecondary,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Карточка сетки иконок Notion
                       Container(
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(12),
@@ -204,140 +272,7 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
                             width: 1.0,
                           ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Свойство 1: Название списка
-                            _buildPropertyRow(
-                              icon: Icons.edit_outlined,
-                              label: context.l10n.listNameLabel,
-                              child: TextField(
-                                controller: _nameController,
-                                focusNode: _nameFocusNode,
-                                onTapOutside: (_) =>
-                                    FocusManager.instance.primaryFocus?.unfocus(),
-                                textCapitalization: TextCapitalization.sentences,
-                                style: AppTextStyles.bodyPrimary.copyWith(
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 14,
-                                ),
-                              decoration: InputDecoration(
-                                hintText: context.l10n.listNameHint,
-                                hintStyle: AppTextStyles.bodySecondary.copyWith(
-                                  color: AppColors.textTertiary,
-                                  fontSize: 14,
-                                ),
-                                errorText: _errorMessage,
-                                errorStyle: AppTextStyles.bodySecondary.copyWith(
-                                  color: AppColors.error,
-                                  fontSize: 11,
-                                ),
-                                filled: false,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              onChanged: (_) {
-                                setState(() {
-                                  if (_errorMessage != null) {
-                                    _errorMessage = null;
-                                  }
-                                });
-                              },
-                              onSubmitted: (_) => _submit(),
-                            ),
-                          ),
-                          const Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: AppColors.outlineVariant,
-                          ),
-
-                          // Свойство 2: Превью списка
-                          _buildPropertyRow(
-                            icon: Icons.remove_red_eye_outlined,
-                            label: context.l10n.tagPreviewLabel,
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: ListIconResolver.resolveBackgroundColor(
-                                    _selectedIcon,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: ListIconResolver.resolveColor(
-                                      _selectedIcon,
-                                    ).withValues(alpha: 0.22),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      ListIconResolver.resolve(_selectedIcon),
-                                      size: 16,
-                                      color: ListIconResolver.resolveColor(
-                                        _selectedIcon,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 7),
-                                    Flexible(
-                                      child: Text(
-                                        previewName,
-                                        style: AppTextStyles.bodyPrimary.copyWith(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: ListIconResolver.resolveColor(
-                                            _selectedIcon,
-                                          ),
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Заголовок секции выбора иконки
-                    Text(
-                      context.l10n.listIconTitle.toUpperCase(),
-                      style: AppTextStyles.labelSmall.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Карточка сетки иконок Notion
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.outlineVariant,
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Wrap(
+                        child: Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: [
@@ -496,14 +431,18 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
-                        Icons.check_rounded,
+                      Icon(
+                        widget.isCreate
+                            ? Icons.add_rounded
+                            : Icons.check_rounded,
                         color: Colors.white,
                         size: 20,
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        context.l10n.saveAction,
+                        widget.isCreate
+                            ? context.l10n.createListButton
+                            : context.l10n.saveAction,
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
@@ -518,7 +457,9 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
           ],
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 }
 

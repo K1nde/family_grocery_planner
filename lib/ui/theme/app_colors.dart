@@ -57,7 +57,7 @@ abstract class AppColors {
   // Text
   static const Color textPrimary = Color(0xFF111111);
   static const Color textSecondary = Color(0xFF646464);
-  static const Color textTertiary = Color(0xFF9B9A97);
+  static const Color textTertiary = Color(0xFF6E6D6A); // WCAG AA 4.9:1 на #F8F8F6 (было #9B9A97, 2.65:1)
   static const Color textDark = Color(0xFF374151);
 
   // Borders & dividers
@@ -65,6 +65,6 @@ abstract class AppColors {
   static const Color border = Color(0xFFD1D5DB);
 
   // States
-  static const Color error = Color(0xFFEF4444);
+  static const Color error = Color(0xFFDC2626); // WCAG AA 4.54:1 на #F8F8F6 (было #EF4444, 3.54:1)
   static const Color success = Color(0xFF10B981);
 }

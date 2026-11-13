@@ -353,59 +353,64 @@ class SettingsFamilyCard extends ConsumerWidget {
                   ),
                 )
               else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: EdgeInsets.zero,
-                  itemCount: membersList.length,
-                  separatorBuilder: (_, _) => const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: AppColors.divider,
-                  ),
-                  itemBuilder: (context, index) {
-                    final member = membersList[index];
-                    final memberUid = member['uid'] as String? ?? '';
-                    final memberEmail = member['email'] as String? ?? '';
-                    final memberNameRaw = member['displayName'] as String?;
-                    final memberName = (memberNameRaw != null &&
-                            memberNameRaw.isNotEmpty)
-                        ? memberNameRaw
-                        : (memberEmail.isNotEmpty
-                            ? memberEmail.split('@').first
-                            : 'Member');
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (int index = 0; index < membersList.length; index++) ...[
+                      if (index > 0)
+                        const Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: AppColors.divider,
+                        ),
+                      Builder(
+                        builder: (context) {
+                          final member = membersList[index];
+                          final memberUid = member['uid'] as String? ?? '';
+                          final memberEmail = member['email'] as String? ?? '';
+                          final memberNameRaw = member['displayName'] as String?;
+                          final memberName = (memberNameRaw != null &&
+                                  memberNameRaw.isNotEmpty)
+                              ? memberNameRaw
+                              : (memberEmail.isNotEmpty
+                                  ? memberEmail.split('@').first
+                                  : 'Member');
 
-                    final isOwner =
-                        family != null && memberUid == family!.ownerId;
-                    final isSelf = memberUid == currentUserId;
-                    final canKick = isCreator && !isOwner && !isSelf;
+                          final isOwner =
+                              family != null && memberUid == family!.ownerId;
+                          final isSelf = memberUid == currentUserId;
+                          final canKick = isCreator && !isOwner && !isSelf;
 
-                    final avatarIdx =
-                        (member['avatarIndex'] as num?)?.toInt() ?? 0;
-                    final memberIcon = AppAvatars.getAvatarIcon(avatarIdx);
+                          final avatarIdx =
+                              (member['avatarIndex'] as num?)?.toInt() ?? 0;
+                          final memberIcon = AppAvatars.getAvatarIcon(avatarIdx);
 
-                    return _buildFamilyMemberTile(
-                      context: context,
-                      name: isSelf
-                          ? '$memberName (${context.l10n.youLabel})'
-                          : memberName,
-                      email: memberEmail,
-                      avatarIcon: memberIcon,
-                      avatarIndex: avatarIdx,
-                      avatarFile: isSelf ? controller.customAvatarFile : null,
-                      isOwner: isOwner,
-                      canKick: canKick,
-                      onTap: canKick && family != null
-                          ? () => controller.confirmRemoveMember(
-                                context: context,
-                                ref: ref,
-                                familyId: family!.id,
-                                memberId: memberUid,
-                                memberName: memberName,
-                              )
-                          : null,
-                    );
-                  },
+                          return _buildFamilyMemberTile(
+                            context: context,
+                            name: isSelf
+                                ? '$memberName (${context.l10n.youLabel})'
+                                : memberName,
+                            email: memberEmail,
+                            avatarIcon: memberIcon,
+                            avatarIndex: avatarIdx,
+                            avatarFile:
+                                isSelf ? controller.customAvatarFile : null,
+                            isOwner: isOwner,
+                            canKick: canKick,
+                            onTap: canKick && family != null
+                                ? () => controller.confirmRemoveMember(
+                                      context: context,
+                                      ref: ref,
+                                      familyId: family!.id,
+                                      memberId: memberUid,
+                                      memberName: memberName,
+                                    )
+                                : null,
+                          );
+                        },
+                      ),
+                    ],
+                  ],
                 ),
             ],
           ),
@@ -440,21 +445,21 @@ class SettingsFamilyCard extends ConsumerWidget {
               color: avatarBg,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: avatarFile != null
-                  ? Image.file(
+            child: avatarFile != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.file(
                       avatarFile,
                       width: 34,
                       height: 34,
                       fit: BoxFit.cover,
-                    )
-                  : Icon(
-                      avatarIcon,
-                      color: avatarColor,
-                      size: 20,
                     ),
-            ),
+                  )
+                : Icon(
+                    avatarIcon,
+                    color: avatarColor,
+                    size: 20,
+                  ),
           ),
           const SizedBox(width: 10),
 

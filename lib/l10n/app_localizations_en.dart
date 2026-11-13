@@ -994,6 +994,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listNameEmptyError => 'Please enter a list name';
 
   @override
+  String get listPreviewLabel => 'List Preview';
+
+  @override
   String get createListButton => 'Create List';
 
   @override

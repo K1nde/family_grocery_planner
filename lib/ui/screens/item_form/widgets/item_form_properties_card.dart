@@ -86,14 +86,14 @@ class _ItemFormPropertiesCardState
     required Widget child,
   }) {
     return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       alignment: Alignment.centerLeft,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           SizedBox(
-            width: 112,
+            width: 125,
             child: Row(
               children: [
                 Icon(icon, size: 16, color: AppColors.textTertiary),
@@ -105,8 +105,9 @@ class _ItemFormPropertiesCardState
                       color: AppColors.textSecondary,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
+                      height: 1.15,
                     ),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

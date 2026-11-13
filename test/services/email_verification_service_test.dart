@@ -1,133 +1,95 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:family_grocery_planner/core/errors/auth_exception.dart';
 import 'package:family_grocery_planner/features/auth/data/email_verification_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  late FakeFirebaseFirestore fakeFirestore;
-  late EmailVerificationService service;
-
-  setUp(() {
-    fakeFirestore = FakeFirebaseFirestore();
-    service = EmailVerificationService(firestore: fakeFirestore);
-  });
+  const testEmail = 'User@Example.com';
 
   group('EmailVerificationService', () {
-    const testEmail = 'user@example.com';
-
-    test('sendVerificationCode generates 6-digit code and saves to firestore', () async {
-      final code = await service.sendVerificationCode(email: testEmail);
-
-      expect(code.length, 6);
-      expect(int.tryParse(code), isNotNull);
-
-      final doc = await fakeFirestore
-          .collection('email_verifications')
-          .doc(testEmail)
-          .get();
-
-      expect(doc.exists, isTrue);
-      expect(doc.data()?['code'], code);
-      expect(doc.data()?['email'], testEmail);
-      expect(doc.data()?['attempts'], 0);
-    });
-
-    test('verifyCode succeeds with correct code and deletes document', () async {
-      final code = await service.sendVerificationCode(email: testEmail);
-
-      final result = await service.verifyCode(
-        email: testEmail,
-        inputCode: code,
+    test('sendVerificationCode вызывает requestEmailCode с email и локалью', () async {
+      String? calledName;
+      Map<String, dynamic>? calledData;
+      final service = EmailVerificationService(
+        caller: (name, data) async {
+          calledName = name;
+          calledData = data;
+          return {'ok': true};
+        },
       );
 
-      expect(result, isTrue);
+      await service.sendVerificationCode(email: testEmail, languageCode: 'ru');
 
-      final doc = await fakeFirestore
-          .collection('email_verifications')
-          .doc(testEmail)
-          .get();
-      expect(doc.exists, isFalse);
+      expect(calledName, 'requestEmailCode');
+      expect(calledData, {'email': 'user@example.com', 'locale': 'ru'});
     });
 
-    test('verifyCode throws invalidVerificationCode and increments attempts on wrong code', () async {
-      final code = await service.sendVerificationCode(email: testEmail);
-      final wrongCode = code == '123456' ? '654321' : '123456';
-
-      await expectLater(
-        () => service.verifyCode(email: testEmail, inputCode: wrongCode),
-        throwsA(
-          isA<AuthException>().having(
-            (e) => e.code,
-            'code',
-            AuthErrorCode.invalidVerificationCode,
-          ),
-        ),
+    test('verifyCode возвращает true, если сервер подтвердил код', () async {
+      final service = EmailVerificationService(
+        caller: (name, data) async {
+          expect(name, 'verifyEmailCode');
+          expect(data['code'], '123456');
+          return {'verified': true};
+        },
       );
 
-      final doc = await fakeFirestore
-          .collection('email_verifications')
-          .doc(testEmail)
-          .get();
-      expect(doc.data()?['attempts'], 1);
+      expect(
+        await service.verifyCode(email: testEmail, inputCode: ' 123456 '),
+        isTrue,
+      );
     });
 
-    test('verifyCode throws tooManyAttempts when maxAttempts exceeded', () async {
+    test('клиент не содержит и не принимает код от сервера в ответе отправки', () async {
+      final service = EmailVerificationService(
+        caller: (name, data) async => {'ok': true},
+      );
+      // Метод возвращает void: прочитать код через клиентский API невозможно.
       await service.sendVerificationCode(email: testEmail);
-
-      await fakeFirestore
-          .collection('email_verifications')
-          .doc(testEmail)
-          .update({'attempts': 5});
-
-      await expectLater(
-        () => service.verifyCode(email: testEmail, inputCode: '123456'),
-        throwsA(
-          isA<AuthException>().having(
-            (e) => e.code,
-            'code',
-            AuthErrorCode.tooManyAttempts,
-          ),
-        ),
-      );
     });
 
-    test('verifyCode throws expiredVerificationCode when code is expired', () async {
-      await service.sendVerificationCode(email: testEmail);
-
-      await fakeFirestore
-          .collection('email_verifications')
-          .doc(testEmail)
-          .update({
-        'expiresAt': Timestamp.fromDate(
-          DateTime.now().subtract(const Duration(minutes: 1)),
-        ),
-      });
-
-      await expectLater(
-        () => service.verifyCode(email: testEmail, inputCode: '123456'),
-        throwsA(
-          isA<AuthException>().having(
-            (e) => e.code,
-            'code',
-            AuthErrorCode.expiredVerificationCode,
-          ),
+    Future<AuthException> errorFor(String code, String? reason) async {
+      final service = EmailVerificationService(
+        caller: (name, data) async => throw FirebaseFunctionsException(
+          message: 'x',
+          code: code,
+          details: reason == null ? null : {'reason': reason},
         ),
       );
+      try {
+        await service.verifyCode(email: testEmail, inputCode: '123456');
+      } on AuthException catch (e) {
+        return e;
+      }
+      fail('AuthException expected');
+    }
+
+    test('маппинг ошибок сервера в AuthErrorCode', () async {
+      expect((await errorFor('permission-denied', 'invalid-code')).code,
+          AuthErrorCode.invalidVerificationCode);
+      expect((await errorFor('failed-precondition', 'code-expired')).code,
+          AuthErrorCode.expiredVerificationCode);
+      expect((await errorFor('resource-exhausted', 'too-many-attempts')).code,
+          AuthErrorCode.tooManyAttempts);
+      expect((await errorFor('resource-exhausted', 'resend-too-soon')).code,
+          AuthErrorCode.tooManyAttempts);
+      expect((await errorFor('already-exists', 'email-already-in-use')).code,
+          AuthErrorCode.emailAlreadyInUse);
+      expect((await errorFor('invalid-argument', 'invalid-email')).code,
+          AuthErrorCode.invalidEmail);
+      expect((await errorFor('unavailable', null)).code,
+          AuthErrorCode.networkError);
+      expect((await errorFor('internal', null)).code, AuthErrorCode.unknown);
     });
 
-    test('verifyCode throws invalidVerificationCode when document does not exist', () async {
+    test('сетевое исключение превращается в networkError', () async {
+      final service = EmailVerificationService(
+        caller: (name, data) async => throw Exception('socket'),
+      );
       await expectLater(
-        () => service.verifyCode(
-          email: 'unknown@example.com',
-          inputCode: '123456',
-        ),
+        () => service.sendVerificationCode(email: testEmail),
         throwsA(
-          isA<AuthException>().having(
-            (e) => e.code,
-            'code',
-            AuthErrorCode.invalidVerificationCode,
-          ),
+          isA<AuthException>()
+              .having((e) => e.code, 'code', AuthErrorCode.networkError),
         ),
       );
     });

@@ -14,6 +14,7 @@ import '../../components/feedback/app_snackbar.dart';
 import '../../components/states/empty_state.dart';
 import '../../components/states/loading_state.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 
@@ -147,7 +148,20 @@ class ArchivedListsScreen extends ConsumerWidget {
             );
           }
 
-          return ListView.builder(
+          final Map<String, List<ShoppingItem>> itemsByListId = {};
+          for (final item in allItems) {
+            (itemsByListId[item.listId] ??= <ShoppingItem>[]).add(item);
+          }
+
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: ListView.builder(
+            scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
+            physics: const SnappyBouncingScrollPhysics(),
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.screenPadding,
               vertical: 16,
@@ -155,49 +169,54 @@ class ArchivedListsScreen extends ConsumerWidget {
             itemCount: archivedLists.length,
             itemBuilder: (context, index) {
               final list = archivedLists[index];
-              final listItems =
-                  allItems.where((i) => i.listId == list.id).toList();
+              final listItems = itemsByListId[list.id] ?? const <ShoppingItem>[];
               final totalItems = listItems.length;
-              final purchasedItems = listItems.where((i) => i.isDone).length;
+              int purchasedItems = 0;
               double totalCost = 0.0;
+              final Set<int> authorAvatarSet = {};
               for (final item in listItems) {
+                if (item.isDone) purchasedItems++;
                 totalCost += item.estimatedTotal;
+                authorAvatarSet.add(
+                  resolveItemAuthorAvatarIndex(
+                    item: item,
+                    currentUser: currentUser,
+                    familyMembers: familyMembers,
+                  ),
+                );
               }
-              final authorAvatars = listItems
-                  .map((item) => resolveItemAuthorAvatarIndex(
-                        item: item,
-                        currentUser: currentUser,
-                        familyMembers: familyMembers,
-                      ))
-                  .toSet()
-                  .toList();
+              final authorAvatars = authorAvatarSet.toList();
 
               final isFirst = index == 0;
               final isLast = index == archivedLists.length - 1;
 
-              return SwipeableShoppingListCard(
+              return RepaintBoundary(
                 key: ValueKey(list.id),
-                list: list,
-                totalItems: totalItems,
-                purchasedItems: purchasedItems,
-                totalCost: totalCost,
-                authorAvatarIndices: authorAvatars,
-                isDone: true,
-                isFirst: isFirst,
-                isLast: isLast,
-                onToggle: () => _unarchiveList(context, ref, list),
-                onDelete: () => _deletePermanently(context, ref, list),
-                onTap: () {
-                  ref
-                      .read(activeShoppingListProvider.notifier)
-                      .selectList(list);
-                  Navigator.of(context).pop();
-                },
+                child: SwipeableShoppingListCard(
+                  list: list,
+                  totalItems: totalItems,
+                  purchasedItems: purchasedItems,
+                  totalCost: totalCost,
+                  authorAvatarIndices: authorAvatars,
+                  isDone: true,
+                  isFirst: isFirst,
+                  isLast: isLast,
+                  onToggle: () => _unarchiveList(context, ref, list),
+                  onDelete: () => _deletePermanently(context, ref, list),
+                  onTap: () {
+                    ref
+                        .read(activeShoppingListProvider.notifier)
+                        .selectList(list);
+                    Navigator.of(context).pop();
+                  },
+                ),
               );
             },
-          );
-        },
-      ),
-    );
+          ),
+        ),
+      );
+    },
+  ),
+);
   }
 }

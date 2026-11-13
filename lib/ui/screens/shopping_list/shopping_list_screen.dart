@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +7,7 @@ import '../../components/buttons/springy_button.dart';
 import '../../components/icons/rounded_bar_chart_icon.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../settings/settings_screen.dart';
 import '../statistics/statistics_screen.dart';
@@ -23,19 +23,6 @@ class ShoppingListScreen extends ConsumerStatefulWidget {
 
 class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   int _currentTabIndex = 0;
-  late final PageController _pageController;
-
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(initialPage: _currentTabIndex);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
 
   void _onTabTapped(int index) {
     if (_currentTabIndex == index) {
@@ -48,57 +35,49 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       return;
     }
     setState(() => _currentTabIndex = index);
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     final activeShoppingList = ref.watch(activeShoppingListProvider);
-    final isInsideSingleList =
-        _currentTabIndex == 0 && activeShoppingList != null;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: PageView(
-        controller: _pageController,
-        physics: const NeverScrollableScrollPhysics(),
-        children: [
-          _buildShoppingListTab(),
-          const StatisticsScreen(),
-          const SettingsScreen(isTab: true),
-        ],
-      ),
-      bottomNavigationBar:
-          isInsideSingleList ? null : _buildBottomNavBar(context),
-    );
-  }
-
-  Widget _buildShoppingListTab() {
-    final activeShoppingList = ref.watch(activeShoppingListProvider);
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, animation) {
-        return FadeTransition(opacity: animation, child: child);
-      },
-      child: activeShoppingList != null
-          ? SingleShoppingListScreen(
-              key: ValueKey('single_${activeShoppingList.id}'),
-              shoppingList: activeShoppingList,
-            )
-          : const ShoppingListsOverviewScreen(
-              key: ValueKey('overview_screen'),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Основной экран со всеми вкладками и постоянным таб-баром
+        IgnorePointer(
+          ignoring: activeShoppingList != null,
+          child: Scaffold(
+            backgroundColor: AppColors.background,
+            body: NotionCrossFadeIndexedStack(
+              index: _currentTabIndex,
+              duration: const Duration(milliseconds: 140),
+              children: const [
+                ShoppingListsOverviewScreen(
+                  key: ValueKey('overview_screen'),
+                ),
+                StatisticsScreen(),
+                SettingsScreen(isTab: true),
+              ],
             ),
+            bottomNavigationBar: _buildBottomNavBar(context),
+          ),
+        ),
+
+        // Экран выбранного списка поверх основного экрана со свайпом "назад"
+        if (activeShoppingList != null)
+          SingleShoppingListScreen(
+            key: ValueKey('single_${activeShoppingList.id}'),
+            shoppingList: activeShoppingList,
+          ),
+      ],
     );
   }
 
   Widget _buildBottomNavBar(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewPadding.bottom;
+    final safeBottom =
+        bottomInset > 0 ? (bottomInset - 12.0).clamp(14.0, 24.0) : 10.0;
 
     return Container(
       decoration: const BoxDecoration(
@@ -110,37 +89,49 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           ),
         ),
       ),
-      child: Padding(
-        padding: EdgeInsets.only(
-          top: 6,
-          bottom: bottomInset > 0 ? math.max(6.0, bottomInset - 8.0) : 6.0,
-        ),
-        child: Row(
-          children: [
-            _buildNavBarItem(
-              index: 0,
-              label: context.l10n.tabList,
-              icon: Icons.checklist_rounded,
-              activeIcon: Icons.checklist_rounded,
-              badgeCount: 0,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSpacing.maxContentWidth,
+          ),
+          child: Padding(
+            padding: EdgeInsets.only(
+              top: 6,
+              bottom: safeBottom,
             ),
-            _buildNavBarItem(
-              index: 1,
-              label: context.l10n.tabStats,
-              customIconBuilder: (context, color, isSelected) =>
-                  RoundedBarChartIcon(
-                color: color,
-                filled: isSelected,
-                size: 22,
+            child: SizedBox(
+              height: 48,
+              child: Row(
+                children: [
+                  _buildNavBarItem(
+                    index: 0,
+                    label: context.l10n.tabList,
+                    icon: Icons.checklist_rounded,
+                    activeIcon: Icons.checklist_rounded,
+                    badgeCount: 0,
+                  ),
+                  _buildNavBarItem(
+                    index: 1,
+                    label: context.l10n.tabStats,
+                    customIconBuilder: (context, color, isSelected) =>
+                        RoundedBarChartIcon(
+                      color: color,
+                      filled: isSelected,
+                      size: 24,
+                    ),
+                  ),
+                  _buildNavBarItem(
+                    index: 2,
+                    label: context.l10n.tabProfile,
+                    icon: Icons.person_outline_rounded,
+                    activeIcon: Icons.person_rounded,
+                  ),
+                ],
               ),
             ),
-            _buildNavBarItem(
-              index: 2,
-              label: context.l10n.tabProfile,
-              icon: Icons.person_outline_rounded,
-              activeIcon: Icons.person_rounded,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -162,7 +153,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         ? customIconBuilder(context, color, isSelected)
         : Icon(
             isSelected ? activeIcon : icon,
-            size: 22,
+            size: 24,
             color: color,
           );
 
@@ -170,44 +161,51 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       child: SpringyButton(
         scaleDown: 0.96,
         onTap: () => _onTabTapped(index),
-        child: Container(
+        child: ColoredBox(
           color: Colors.transparent,
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Badge(
-                isLabelVisible: badgeCount > 0,
-                label: Text(
-                  '$badgeCount',
-                  style: AppTextStyles.authFooter.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Badge(
+                  isLabelVisible: badgeCount > 0,
+                  label: Text(
+                    '$badgeCount',
+                    style: AppTextStyles.authFooter.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  backgroundColor: AppColors.error,
+                  child: SizedBox(
+                    width: 26,
+                    height: 26,
+                    child: Center(child: iconWidget),
                   ),
                 ),
-                backgroundColor: AppColors.error,
-                child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: Center(child: iconWidget),
+                const SizedBox(height: 3),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 150),
+                      style: AppFonts.body(
+                        fontSize: AppFontSizes.label,
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                        color: color,
+                        letterSpacing: 0.1,
+                      ),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 3),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 150),
-                style: AppFonts.body(
-                  fontSize: AppFontSizes.label,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  color: color,
-                  letterSpacing: 0.1,
-                ),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -275,4 +273,119 @@ class _FunnelIconPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _FunnelIconPainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.strokeWidth != strokeWidth;
+}
+
+/// Высокоотзывчивый стек вкладок в стиле Notion с мягким микро-fade (dissolve).
+/// Сохраняет состояние и позицию скролла всех вкладок без лишних перерисовок.
+class NotionCrossFadeIndexedStack extends StatefulWidget {
+  const NotionCrossFadeIndexedStack({
+    super.key,
+    required this.index,
+    required this.children,
+    this.duration = const Duration(milliseconds: 140),
+  });
+
+  final int index;
+  final List<Widget> children;
+  final Duration duration;
+
+  @override
+  State<NotionCrossFadeIndexedStack> createState() =>
+      _NotionCrossFadeIndexedStackState();
+}
+
+class _NotionCrossFadeIndexedStackState
+    extends State<NotionCrossFadeIndexedStack>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _animation;
+  late int _currentIndex;
+  int? _previousIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.index;
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+      value: 1.0,
+    );
+    _animation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutQuad,
+    );
+  }
+
+  @override
+  void didUpdateWidget(NotionCrossFadeIndexedStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.index != oldWidget.index) {
+      _previousIndex = oldWidget.index;
+      _currentIndex = widget.index;
+      _controller.forward(from: 0.0).then((_) {
+        if (mounted) {
+          setState(() {
+            _previousIndex = null;
+          });
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _animation,
+      builder: (context, _) {
+        final progress = _animation.value;
+        final isTransitioning =
+            _previousIndex != null && _controller.isAnimating;
+
+        return Stack(
+          fit: StackFit.expand,
+          children: List.generate(widget.children.length, (i) {
+            final isCurrent = i == _currentIndex;
+            final isPrevious = i == _previousIndex;
+
+            if (!isCurrent && !isPrevious) {
+              return Offstage(
+                offstage: true,
+                child: TickerMode(
+                  enabled: false,
+                  child: widget.children[i],
+                ),
+              );
+            }
+
+            if (!isTransitioning) {
+              return widget.children[i];
+            }
+
+            final double opacity = isCurrent ? progress : (1.0 - progress);
+
+            return IgnorePointer(
+              ignoring: !isCurrent,
+              child: Offstage(
+                offstage: opacity <= 0.0,
+                child: TickerMode(
+                  enabled: isCurrent,
+                  child: Opacity(
+                    opacity: opacity.clamp(0.0, 1.0),
+                    child: widget.children[i],
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
 }

@@ -241,14 +241,24 @@ class NotionFamilyContribution extends StatelessWidget {
         ),
         const SizedBox(height: 6),
 
-        // Тонкий горизонтальный progress bar в персональном цвете участника
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: LinearProgressIndicator(
-            value: stat.percentage.clamp(0.0, 1.0),
-            minHeight: 5,
-            backgroundColor: const Color(0xFFF1F1EF),
-            valueColor: AlwaysStoppedAnimation<Color>(avatarColor),
+        // Тонкий горизонтальный progress bar в персональном цвете участника без GPU ClipRRect
+        Container(
+          height: 5,
+          width: double.infinity,
+          alignment: Alignment.centerLeft,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F1EF),
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: FractionallySizedBox(
+            widthFactor: stat.percentage.clamp(0.0, 1.0),
+            heightFactor: 1.0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: avatarColor,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
           ),
         ),
       ],

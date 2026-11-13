@@ -13,6 +13,8 @@ import '../../components/feedback/app_snackbar.dart';
 import '../../components/states/empty_state.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
+import '../../theme/app_scroll_physics.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import 'tag_form_screen.dart';
 
@@ -161,8 +163,8 @@ class _TagsSettingsScreenState extends ConsumerState<TagsSettingsScreen> {
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(
-            Icons.close_rounded,
-            size: 22,
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
             color: AppColors.textPrimary,
           ),
           onPressed: () {
@@ -193,49 +195,55 @@ class _TagsSettingsScreenState extends ConsumerState<TagsSettingsScreen> {
       body: SafeArea(
         top: false,
         bottom: true,
-        child: Column(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: Column(
           children: [
             Expanded(
               child: SingleChildScrollView(
                 controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
+                physics: const SnappyBouncingScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Информационная плашка Notion
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.outlineVariant,
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.info_outline_rounded,
-                            size: 18,
-                            color: AppColors.primary,
+                    RepaintBoundary(
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.outlineVariant,
+                            width: 1.0,
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              context.l10n.noCustomTagsSubtitle,
-                              style: AppTextStyles.bodySecondary.copyWith(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
-                                height: 1.35,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.info_outline_rounded,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                context.l10n.noCustomTagsSubtitle,
+                                style: AppTextStyles.bodySecondary.copyWith(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                  height: 1.35,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
 
@@ -248,38 +256,41 @@ class _TagsSettingsScreenState extends ConsumerState<TagsSettingsScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 24),
                         child: EmptyState(
                           imageAsset: MascotAssets.emptyTagsStores,
-                          fallbackIcon: Icons.local_offer_outlined,
+                          fallbackIcon: Icons.label_outline_rounded,
                           title: context.l10n.noCustomTagsTitle,
                           message: context.l10n.noCustomTagsSubtitle,
                         ),
                       )
                     else
-                      Container(
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.outlineVariant,
-                            width: 1.0,
+                      RepaintBoundary(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppColors.outlineVariant,
+                              width: 1.0,
+                            ),
                           ),
-                        ),
-                        child: Column(
-                          children: [
-                            for (int i = 0; i < customTags.length; i++) ...[
-                              if (i > 0)
-                                const Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: AppColors.outlineVariant,
+                          child: Column(
+                            children: [
+                              for (int i = 0; i < customTags.length; i++) ...[
+                                if (i > 0)
+                                  const Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: AppColors.outlineVariant,
+                                  ),
+                                RepaintBoundary(
+                                  child: _buildTagTile(
+                                    tag: customTags[i],
+                                    isFirst: i == 0,
+                                    isLast: i == customTags.length - 1,
+                                  ),
                                 ),
-                              _buildTagTile(
-                                tag: customTags[i],
-                                isFirst: i == 0,
-                                isLast: i == customTags.length - 1,
-                              ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
                   ],
@@ -335,6 +346,8 @@ class _TagsSettingsScreenState extends ConsumerState<TagsSettingsScreen> {
           ],
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 }

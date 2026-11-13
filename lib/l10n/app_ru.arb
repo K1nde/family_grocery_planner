@@ -446,6 +446,7 @@
   "listNameLabel": "Название списка",
   "listNameHint": "Например: Продукты на неделю",
   "listNameEmptyError": "Введите название списка",
+  "listPreviewLabel": "Превью списка",
   "createListButton": "Создать список",
   "deleteListAction": "Удалить список",
   "renameListAction": "Переименовать",

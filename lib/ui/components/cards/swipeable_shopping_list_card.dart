@@ -121,6 +121,28 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
     final isRightSwipe = _dragExtent > 1.0;
     final isLeftSwipe = _dragExtent < -1.0;
 
+    final card = ShoppingListCard(
+      list: widget.list,
+      totalItems: widget.totalItems,
+      purchasedItems: widget.purchasedItems,
+      totalCost: widget.totalCost,
+      authorAvatarIndices: widget.authorAvatarIndices,
+      isDone: isDone,
+      isFirst: widget.isFirst,
+      isLast: widget.isLast,
+      onTap: widget.onTap,
+      onEdit: widget.onEdit ?? widget.onRename,
+      onDelete: widget.onDelete,
+    );
+
+    if (_dragExtent == 0.0) {
+      return GestureDetector(
+        onHorizontalDragUpdate: _onHorizontalDragUpdate,
+        onHorizontalDragEnd: _onHorizontalDragEnd,
+        child: card,
+      );
+    }
+
     final borderRadius = BorderRadius.vertical(
       top: widget.isFirst ? const Radius.circular(14) : Radius.zero,
       bottom: widget.isLast ? const Radius.circular(14) : Radius.zero,
@@ -232,19 +254,7 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
           // Sliding list card
           Transform.translate(
             offset: Offset(_dragExtent, 0),
-            child: ShoppingListCard(
-              list: widget.list,
-              totalItems: widget.totalItems,
-              purchasedItems: widget.purchasedItems,
-              totalCost: widget.totalCost,
-              authorAvatarIndices: widget.authorAvatarIndices,
-              isDone: isDone,
-              isFirst: widget.isFirst,
-              isLast: widget.isLast,
-              onTap: widget.onTap,
-              onEdit: widget.onEdit ?? widget.onRename,
-              onDelete: widget.onDelete,
-            ),
+            child: card,
           ),
         ],
       ),

@@ -34,8 +34,11 @@ String formatCurrencySmart(double value, {bool compact = false}) {
   return '\$${value.toStringAsFixed(2)}';
 }
 
-/// Простое форматирование цены вида `$12.50`.
-String formatUsd(double value) => '\$${value.toStringAsFixed(2)}';
+/// Простое форматирование цены вида `$12.50` с разделителями тысяч.
+String formatUsd(double value) {
+  if (value.isNaN || value.isInfinite) return r'$0.00';
+  return '\$${_decimalFormatter.format(value)}';
+}
 
 /// Генерирует уникальный 6-символьный код приглашения (A-Z без O,I + цифры без 0,1).
 String generateInviteCode() {

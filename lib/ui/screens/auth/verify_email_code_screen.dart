@@ -1,15 +1,14 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
-import '../../../features/auth/data/email_verification_service.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 
@@ -59,7 +58,6 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
   Timer? _timer;
   int _secondsRemaining = 60;
   String? _inlineError;
-  String? _debugCode;
 
   @override
   void initState() {
@@ -67,24 +65,10 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
     _focusNode.addListener(_onStateChange);
     _codeController.addListener(_onStateChange);
     _startCountdown();
-    if (kDebugMode) {
-      _loadDebugCode();
-    }
   }
 
   void _onStateChange() {
     if (mounted) setState(() {});
-  }
-
-  Future<void> _loadDebugCode() async {
-    final pending = ref.read(authControllerProvider.notifier).pendingRegistration;
-    final targetEmail = widget.initialEmail ?? pending?.email;
-    if (targetEmail != null && targetEmail.isNotEmpty) {
-      final code = await EmailVerificationService.getLatestCodeForEmail(targetEmail);
-      if (mounted && code != null) {
-        setState(() => _debugCode = code);
-      }
-    }
   }
 
   void _startCountdown() {
@@ -288,8 +272,11 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
           behavior: HitTestBehavior.opaque,
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
           child: SingleChildScrollView(
+            physics: bottomInset > 0
+                ? const SnappyBouncingScrollPhysics()
+                : const NeverScrollableScrollPhysics(),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
             16,
             16,
             16,
@@ -319,53 +306,47 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
               children: [
                 // Шапка диалога
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE7F3F8),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Center(
-                                child: Icon(
-                                  Icons.mark_email_read_outlined,
-                                  size: 16,
-                                  color: Color(0xFF337EA9),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                context.l10n.verifyEmailTitle,
-                                style: AppTextStyles.titleMedium.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15.5,
-                                  color: AppColors.textPrimary,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                       IconButton(
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         icon: const Icon(
-                          Icons.close_rounded,
-                          size: 20,
-                          color: AppColors.textTertiary,
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 18,
+                          color: AppColors.textPrimary,
                         ),
                         onPressed: _onClose,
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE7F3F8),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            Icons.mark_email_read_outlined,
+                            size: 16,
+                            color: Color(0xFF337EA9),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          context.l10n.verifyEmailTitle,
+                          style: AppTextStyles.titleMedium.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15.5,
+                            color: AppColors.textPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
@@ -391,69 +372,6 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                       ),
                       const SizedBox(height: 14),
 
-                      // Баннер отладки с кодом в kDebugMode
-                      if (kDebugMode && _debugCode != null) ...[
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFBF3DB),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: const Color(0xFFCB912F).withValues(alpha: 0.35),
-                              width: 1.0,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.bug_report_rounded,
-                                size: 16,
-                                color: Color(0xFFCB912F),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  context.l10n.debugCodeBanner(_debugCode!),
-                                  style: AppTextStyles.bodySecondary.copyWith(
-                                    color: const Color(0xFF8A5A1F),
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                              InkWell(
-                                onTap: () {
-                                  _codeController.text = _debugCode!;
-                                  _submitCode();
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFCB912F)
-                                        .withValues(alpha: 0.18),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    context.l10n.pasteAction,
-                                    style: AppTextStyles.bodySecondary.copyWith(
-                                      color: const Color(0xFF8A5A1F),
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
 
                       // Лейбл поля ввода
                       Text(

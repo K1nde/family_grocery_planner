@@ -994,6 +994,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get listNameEmptyError => 'Введите название списка';
 
   @override
+  String get listPreviewLabel => 'Превью списка';
+
+  @override
   String get createListButton => 'Создать список';
 
   @override

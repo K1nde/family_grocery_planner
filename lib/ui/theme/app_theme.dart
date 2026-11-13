@@ -60,6 +60,7 @@ abstract class AppTheme {
           isDark ? const Color(0xFF121413) : AppColors.background,
       textTheme: GoogleFonts.interTextTheme(textTheme),
       appBarTheme: AppBarTheme(
+        toolbarHeight: 32.0,
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,

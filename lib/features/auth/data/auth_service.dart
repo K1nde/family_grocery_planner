@@ -28,59 +28,6 @@ class AuthService {
     }
   }
 
-  /// Проверяет, зарегистрирован ли уже пользователь с таким email.
-  Future<bool> isEmailRegistered({
-    required String email,
-    String? password,
-  }) async {
-    final cleanEmail = email.trim().toLowerCase();
-
-    // 1. Проверяем коллекцию зарегистрированных email в Firestore
-    try {
-      final doc =
-          await _firestore.collection('registered_emails').doc(cleanEmail).get();
-      if (doc.exists) {
-        return true;
-      }
-    } catch (_) {
-      // Игнорируем сетевые ошибки и отсутствие прав
-    }
-
-    // 2. Если передан пароль, проверяем существующую учетную запись через Firebase Auth
-    if (password != null && password.isNotEmpty) {
-      try {
-        final cred = await _auth.signInWithEmailAndPassword(
-          email: cleanEmail,
-          password: password,
-        );
-        final uid = cred.user?.uid;
-        if (uid != null) {
-          // Кэшируем в registered_emails для мгновенных проверок в будущем
-          try {
-            await _firestore
-                .collection('registered_emails')
-                .doc(cleanEmail)
-                .set({
-              'uid': uid,
-              'createdAt': FieldValue.serverTimestamp(),
-            });
-          } catch (_) {}
-        }
-        await _auth.signOut();
-        return true;
-      } on FirebaseAuthException catch (e) {
-        if (e.code == 'wrong-password' || e.code == 'email-already-in-use') {
-          return true;
-        }
-        if (e.code == 'user-not-found') {
-          return false;
-        }
-      } catch (_) {}
-    }
-
-    return false;
-  }
-
   Future<void> signUp({
     required String email,
     required String password,
@@ -109,17 +56,6 @@ class AuthService {
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
-
-      // Сохраняем в коллекцию зарегистрированных email для быстрой валидации
-      try {
-        await _firestore
-            .collection('registered_emails')
-            .doc(cleanEmail)
-            .set({
-          'uid': user.uid,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-      } catch (_) {}
 
       if (displayName != null && displayName.isNotEmpty) {
         await user.updateDisplayName(displayName);

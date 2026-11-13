@@ -446,6 +446,7 @@
   "listNameLabel": "List Name",
   "listNameHint": "e.g., Weekly Groceries",
   "listNameEmptyError": "Please enter a list name",
+  "listPreviewLabel": "List Preview",
   "createListButton": "Create List",
   "deleteListAction": "Delete List",
   "renameListAction": "Rename",

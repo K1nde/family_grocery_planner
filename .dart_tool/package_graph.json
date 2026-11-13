@@ -10,6 +10,7 @@
         "animated_list_plus",
         "async",
         "cloud_firestore",
+        "cloud_functions",
         "cupertino_icons",
         "firebase_auth",
         "firebase_core",
@@ -22,7 +23,6 @@
         "http",
         "image_picker",
         "intl",
-        "mailer",
         "mobile_scanner",
         "shared_preferences",
         "speech_to_text",
@@ -87,6 +87,17 @@
       ]
     },
     {
+      "name": "cloud_functions",
+      "version": "6.5.1",
+      "dependencies": [
+        "cloud_functions_platform_interface",
+        "cloud_functions_web",
+        "firebase_core",
+        "firebase_core_platform_interface",
+        "flutter"
+      ]
+    },
+    {
       "name": "animated_list_plus",
       "version": "0.5.2",
       "dependencies": [
@@ -143,19 +154,6 @@
         "http_parser",
         "meta",
         "web"
-      ]
-    },
-    {
-      "name": "mailer",
-      "version": "6.6.0",
-      "dependencies": [
-        "async",
-        "crypto",
-        "intl",
-        "logging",
-        "meta",
-        "mime",
-        "path"
       ]
     },
     {
@@ -238,7 +236,7 @@
     },
     {
       "name": "cloud_firestore",
-      "version": "6.9.0",
+      "version": "6.10.2",
       "dependencies": [
         "cloud_firestore_platform_interface",
         "cloud_firestore_web",
@@ -251,7 +249,7 @@
     },
     {
       "name": "firebase_auth",
-      "version": "6.6.1",
+      "version": "6.7.1",
       "dependencies": [
         "firebase_auth_platform_interface",
         "firebase_auth_web",
@@ -263,7 +261,7 @@
     },
     {
       "name": "firebase_core",
-      "version": "4.14.0",
+      "version": "4.15.2",
       "dependencies": [
         "firebase_core_platform_interface",
         "firebase_core_web",
@@ -446,6 +444,38 @@
       "dependencies": []
     },
     {
+      "name": "firebase_core_platform_interface",
+      "version": "8.1.1",
+      "dependencies": [
+        "collection",
+        "flutter",
+        "meta",
+        "plugin_platform_interface"
+      ]
+    },
+    {
+      "name": "cloud_functions_web",
+      "version": "5.1.13",
+      "dependencies": [
+        "cloud_functions_platform_interface",
+        "firebase_core",
+        "firebase_core_web",
+        "flutter",
+        "flutter_web_plugins",
+        "web"
+      ]
+    },
+    {
+      "name": "cloud_functions_platform_interface",
+      "version": "6.0.7",
+      "dependencies": [
+        "firebase_core",
+        "flutter",
+        "meta",
+        "plugin_platform_interface"
+      ]
+    },
+    {
       "name": "web",
       "version": "1.1.1",
       "dependencies": []
@@ -562,23 +592,6 @@
       ]
     },
     {
-      "name": "mime",
-      "version": "2.1.0",
-      "dependencies": []
-    },
-    {
-      "name": "logging",
-      "version": "1.3.0",
-      "dependencies": []
-    },
-    {
-      "name": "crypto",
-      "version": "3.0.7",
-      "dependencies": [
-        "typed_data"
-      ]
-    },
-    {
       "name": "path_provider",
       "version": "2.1.6",
       "dependencies": [
@@ -588,6 +601,13 @@
         "path_provider_linux",
         "path_provider_platform_interface",
         "path_provider_windows"
+      ]
+    },
+    {
+      "name": "crypto",
+      "version": "3.0.7",
+      "dependencies": [
+        "typed_data"
       ]
     },
     {
@@ -656,6 +676,11 @@
       "dependencies": []
     },
     {
+      "name": "logging",
+      "version": "1.3.0",
+      "dependencies": []
+    },
+    {
       "name": "state_notifier",
       "version": "1.0.0",
       "dependencies": [
@@ -675,16 +700,6 @@
         "state_notifier",
         "test",
         "uuid"
-      ]
-    },
-    {
-      "name": "firebase_core_platform_interface",
-      "version": "8.1.1",
-      "dependencies": [
-        "collection",
-        "flutter",
-        "meta",
-        "plugin_platform_interface"
       ]
     },
     {
@@ -712,19 +727,6 @@
         "http_parser",
         "meta",
         "web"
-      ]
-    },
-    {
-      "name": "firebase_auth_platform_interface",
-      "version": "9.0.7",
-      "dependencies": [
-        "_flutterfire_internals",
-        "collection",
-        "firebase_core",
-        "flutter",
-        "http",
-        "meta",
-        "plugin_platform_interface"
       ]
     },
     {
@@ -897,6 +899,11 @@
         "flutter",
         "meta"
       ]
+    },
+    {
+      "name": "mime",
+      "version": "2.1.0",
+      "dependencies": []
     },
     {
       "name": "flutter_plugin_android_lifecycle",
@@ -1351,6 +1358,19 @@
         "collection",
         "meta",
         "pub_semver"
+      ]
+    },
+    {
+      "name": "firebase_auth_platform_interface",
+      "version": "9.1.0",
+      "dependencies": [
+        "_flutterfire_internals",
+        "collection",
+        "firebase_core",
+        "flutter",
+        "http",
+        "meta",
+        "plugin_platform_interface"
       ]
     }
   ],

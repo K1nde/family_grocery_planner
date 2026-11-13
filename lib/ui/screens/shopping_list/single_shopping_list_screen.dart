@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:animated_list_plus/animated_list_plus.dart';
 import 'package:animated_list_plus/transitions.dart';
@@ -30,6 +31,7 @@ import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
 import '../../theme/app_avatars.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../item_form/item_form_screen.dart';
@@ -52,11 +54,17 @@ class SingleShoppingListScreen extends ConsumerStatefulWidget {
 }
 
 class _SingleShoppingListScreenState
-    extends ConsumerState<SingleShoppingListScreen> {
+    extends ConsumerState<SingleShoppingListScreen>
+    with TickerProviderStateMixin {
   late final TextEditingController _inlineAddController;
   late final FocusNode _inlineAddFocusNode;
   bool _hasInlineText = false;
   bool _isInlineAddFocused = false;
+
+  late final AnimationController _backSlideController;
+  late Animation<double> _backSlideAnimation;
+  double _backSlideOffset = 0.0;
+  bool _isBackDragging = false;
 
   int _quickQuantity = 1;
   String? _quickStoreName;
@@ -74,6 +82,16 @@ class _SingleShoppingListScreenState
     _inlineAddFocusNode = FocusNode();
     _inlineAddController.addListener(_onInlineTextChanged);
     _inlineAddFocusNode.addListener(_onInlineFocusChanged);
+
+    _backSlideController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    )..addListener(() {
+        setState(() {
+          _backSlideOffset = _backSlideAnimation.value;
+        });
+      });
+    _backSlideAnimation = Tween<double>(begin: 0.0, end: 0.0).animate(_backSlideController);
   }
 
   @override
@@ -82,13 +100,100 @@ class _SingleShoppingListScreenState
     _inlineAddController.removeListener(_onInlineTextChanged);
     _inlineAddController.dispose();
     _inlineAddFocusNode.dispose();
+    _backSlideController.dispose();
     super.dispose();
   }
 
+  void _onEdgeDragStart(DragStartDetails details) {
+    if (_backSlideController.isAnimating) return;
+    _isBackDragging = true;
+    _dismissKeyboard();
+  }
+
+  void _onEdgeDragUpdate(DragUpdateDetails details) {
+    if (!_isBackDragging) return;
+    final delta = details.primaryDelta ?? 0.0;
+    setState(() {
+      _backSlideOffset = math.max(0.0, _backSlideOffset + delta);
+    });
+  }
+
+  void _onEdgeDragEnd(DragEndDetails details) {
+    if (!_isBackDragging) return;
+    _isBackDragging = false;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final velocity = details.primaryVelocity ?? 0.0;
+    if (_backSlideOffset > screenWidth * 0.25 || velocity > 300) {
+      _completeBackSlide(screenWidth);
+    } else {
+      _cancelBackSlide();
+    }
+  }
+
+  void _onEdgeDragCancel() {
+    if (_isBackDragging) {
+      _isBackDragging = false;
+      _cancelBackSlide();
+    }
+  }
+
+  void _completeBackSlide(double screenWidth) {
+    _dismissKeyboard();
+    _backSlideAnimation = Tween<double>(
+      begin: _backSlideOffset,
+      end: screenWidth,
+    ).animate(
+      CurvedAnimation(parent: _backSlideController, curve: Curves.easeOutCubic),
+    );
+    _backSlideController.forward(from: 0.0).then((_) {
+      if (mounted) {
+        ref.read(activeShoppingListProvider.notifier).clear();
+      }
+    });
+  }
+
+  void _cancelBackSlide() {
+    _backSlideAnimation = Tween<double>(
+      begin: _backSlideOffset,
+      end: 0.0,
+    ).animate(
+      CurvedAnimation(parent: _backSlideController, curve: Curves.easeOutCubic),
+    );
+    _backSlideController.forward(from: 0.0);
+  }
+
+  DateTime? _lastInlineAddUnfocusTime;
+
   void _onInlineFocusChanged() {
     if (_isInlineAddFocused != _inlineAddFocusNode.hasFocus) {
+      if (_isInlineAddFocused && !_inlineAddFocusNode.hasFocus) {
+        _lastInlineAddUnfocusTime = DateTime.now();
+      }
       setState(() => _isInlineAddFocused = _inlineAddFocusNode.hasFocus);
     }
+  }
+
+  void _dismissKeyboard() {
+    _inlineAddFocusNode.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  bool get _isKeyboardOrInputActive {
+    if (_isInlineAddFocused || _inlineAddFocusNode.hasFocus) {
+      return true;
+    }
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+      return true;
+    }
+    if (_lastInlineAddUnfocusTime != null) {
+      final elapsed = DateTime.now()
+          .difference(_lastInlineAddUnfocusTime!)
+          .inMilliseconds;
+      if (elapsed < 350) {
+        return true;
+      }
+    }
+    return false;
   }
 
   void _onInlineTextChanged() {
@@ -162,10 +267,17 @@ class _SingleShoppingListScreenState
       };
 
   void _navigateBack() {
-    ref.read(activeShoppingListProvider.notifier).clear();
+    _dismissKeyboard();
+    final screenWidth = MediaQuery.of(context).size.width;
+    _completeBackSlide(screenWidth);
   }
 
   Future<void> _toggleItem(ShoppingItem item) async {
+    if (_isKeyboardOrInputActive) {
+      _dismissKeyboard();
+      return;
+    }
+
     final repo = ref.read(itemsRepositoryProvider);
 
     try {
@@ -431,6 +543,11 @@ class _SingleShoppingListScreenState
   }
 
   Future<void> _editItem(ShoppingItem item) async {
+    if (_isKeyboardOrInputActive) {
+      _dismissKeyboard();
+      return;
+    }
+
     final result = await ItemFormScreen.show(context, item: item);
 
     if (result == null) return;
@@ -499,6 +616,18 @@ class _SingleShoppingListScreenState
     return AppAvatars.getAvatarIcon(avatarIndex);
   }
 
+  Widget _buildItemTransition(Animation<double> animation, Widget child) {
+    if (animation == kAlwaysCompleteAnimation) {
+      return child;
+    }
+    return SizeFadeTransition(
+      sizeFraction: 0.7,
+      curve: Curves.easeInOut,
+      animation: animation,
+      child: child,
+    );
+  }
+
   List<Widget> _buildGroupedSlivers(
     List<ShoppingItem> items,
     List<AppStore> allStores,
@@ -517,11 +646,9 @@ class _SingleShoppingListScreenState
             itemBuilder: (context, animation, item, index) {
               final isFirst = index == 0;
               final isLast = index == items.length - 1;
-              return SizeFadeTransition(
-                sizeFraction: 0.7,
-                curve: Curves.easeInOut,
-                animation: animation,
-                child: _buildDismissibleItemTile(
+              return _buildItemTransition(
+                animation,
+                _buildDismissibleItemTile(
                   item,
                   isFirst,
                   isLast,
@@ -643,11 +770,9 @@ class _SingleShoppingListScreenState
               itemBuilder: (context, animation, item, index) {
                 final isFirst = index == 0;
                 final isLast = index == groupItems.length - 1;
-                return SizeFadeTransition(
-                  sizeFraction: 0.7,
-                  curve: Curves.easeInOut,
-                  animation: animation,
-                  child: _buildDismissibleItemTile(
+                return _buildItemTransition(
+                  animation,
+                  _buildDismissibleItemTile(
                     item,
                     isFirst,
                     isLast,
@@ -671,45 +796,50 @@ class _SingleShoppingListScreenState
     UserProfile? currentUser,
     List<Map<String, dynamic>> familyMembers,
   ) {
-    return SwipeableShoppingItemTile(
-      key: ValueKey(item.id),
-      item: item,
-      isFirst: isFirst,
-      isLast: isLast,
-      authorIcon: _resolveAuthorIcon(item, currentUser, familyMembers),
-      onToggle: () => _toggleItem(item),
-      onDelete: () async {
-        final confirmed = await showAppConfirmDialog(
-          context,
-          title: context.l10n.deleteItemDialogTitle,
-          message: '"${item.name}" ${context.l10n.deleteItemDialogMessage}',
-          confirmLabel: context.l10n.deleteAction,
-          cancelLabel: context.l10n.cancel,
-          isDestructive: true,
-        );
-        if (confirmed == true) {
-          final repo = ref.read(itemsRepositoryProvider);
-          final finalFamilyId = widget.shoppingList.familyId;
-          await repo.deleteItem(
-            item.id,
-            familyId: finalFamilyId,
-          );
+    return RepaintBoundary(
+      child: IgnorePointer(
+        ignoring: _isInlineAddFocused,
+        child: SwipeableShoppingItemTile(
+          key: ValueKey(item.id),
+          item: item,
+          isFirst: isFirst,
+          isLast: isLast,
+          authorIcon: _resolveAuthorIcon(item, currentUser, familyMembers),
+          onToggle: () => _toggleItem(item),
+          onDelete: () async {
+            final confirmed = await showAppConfirmDialog(
+              context,
+              title: context.l10n.deleteItemDialogTitle,
+              message: '"${item.name}" ${context.l10n.deleteItemDialogMessage}',
+              confirmLabel: context.l10n.deleteAction,
+              cancelLabel: context.l10n.cancel,
+              isDestructive: true,
+            );
+            if (confirmed == true) {
+              final repo = ref.read(itemsRepositoryProvider);
+              final finalFamilyId = widget.shoppingList.familyId;
+              await repo.deleteItem(
+                item.id,
+                familyId: finalFamilyId,
+              );
 
-          final userProfile = ref.read(authStateProvider).value;
-          if (userProfile != null && finalFamilyId.isNotEmpty) {
-            final authorName = resolveDisplayName(userProfile);
+              final userProfile = ref.read(authStateProvider).value;
+              if (userProfile != null && finalFamilyId.isNotEmpty) {
+                final authorName = resolveDisplayName(userProfile);
 
-            await ref.read(familyActivityRepositoryProvider).logItemDeleted(
-                  familyId: finalFamilyId,
-                  itemName: item.name,
-                  authorId: userProfile.uid,
-                  authorName: authorName,
-                  authorAvatarIndex: userProfile.avatarIndex ?? 0,
-                );
-          }
-        }
-      },
-      onTap: () => _editItem(item),
+                await ref.read(familyActivityRepositoryProvider).logItemDeleted(
+                      familyId: finalFamilyId,
+                      itemName: item.name,
+                      authorId: userProfile.uid,
+                      authorName: authorName,
+                      authorAvatarIndex: userProfile.avatarIndex ?? 0,
+                    );
+              }
+            }
+          },
+          onTap: () => _editItem(item),
+        ),
+      ),
     );
   }
 
@@ -721,25 +851,77 @@ class _SingleShoppingListScreenState
       listId: widget.shoppingList.id,
     )));
 
+    final screenWidth = MediaQuery.sizeOf(context).width;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         _navigateBack();
       },
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        body: itemsAsync.when(
-          loading: () => const LoadingState(),
-          error: (error, stack) => ErrorState(
-            message: context.l10n.itemsLoadError,
-            onRetry: () => ref.invalidate(itemsByListStreamProvider((
-              familyId: widget.shoppingList.familyId,
-              listId: widget.shoppingList.id,
-            ))),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Затемнение нижнего экрана при свайпе (iOS scrim)
+          if (_backSlideOffset > 0)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: ((1.0 - (_backSlideOffset / screenWidth)) * 0.12)
+                      .clamp(0.0, 0.12),
+                  child: const ColoredBox(color: Colors.black),
+                ),
+              ),
+            ),
+
+          // Экран списка со сдвигом вправо и тенью на левом ребре
+          Transform.translate(
+            offset: Offset(_backSlideOffset, 0),
+            child: Container(
+              decoration: _backSlideOffset > 0
+                  ? BoxDecoration(
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.14),
+                          blurRadius: 20,
+                          spreadRadius: 1,
+                          offset: const Offset(-4, 0),
+                        ),
+                      ],
+                    )
+                  : null,
+              child: Scaffold(
+                backgroundColor: AppColors.background,
+                body: itemsAsync.when(
+                  loading: () => const LoadingState(),
+                  error: (error, stack) => ErrorState(
+                    message: context.l10n.itemsLoadError,
+                    onRetry: () => ref.invalidate(itemsByListStreamProvider((
+                      familyId: widget.shoppingList.familyId,
+                      listId: widget.shoppingList.id,
+                    ))),
+                  ),
+                  data: (items) => _buildContent(items, allStores),
+                ),
+              ),
+            ),
           ),
-          data: (items) => _buildContent(items, allStores),
-        ),
+
+          // Левая зона интерактивного свайпа "назад"
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 32,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: _onEdgeDragStart,
+              onHorizontalDragUpdate: _onEdgeDragUpdate,
+              onHorizontalDragEnd: _onEdgeDragEnd,
+              onHorizontalDragCancel: _onEdgeDragCancel,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -771,51 +953,67 @@ class _SingleShoppingListScreenState
     );
 
     return Stack(
+      fit: StackFit.expand,
       children: [
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-            child: CustomScrollView(
+            onTap: _dismissKeyboard,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSpacing.maxContentWidth,
+                ),
+                child: CustomScrollView(
+              scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
               keyboardDismissBehavior:
                   ScrollViewKeyboardDismissBehavior.onDrag,
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-            slivers: [
-              ShoppingListSliverAppBar(
-                shoppingList: widget.shoppingList,
-                onNavigateBack: _navigateBack,
+              physics: visibleItems.isEmpty
+                  ? const NeverScrollableScrollPhysics()
+                  : const SnappyBouncingScrollPhysics(),
+              slivers: [
+              SliverIgnorePointer(
+                ignoring: _isInlineAddFocused,
+                sliver: ShoppingListSliverAppBar(
+                  shoppingList: widget.shoppingList,
+                  onNavigateBack: _navigateBack,
+                ),
               ),
 
               // Панель фильтрации и группировки Notion
               if (items.isNotEmpty)
                 SliverToBoxAdapter(
-                  child: ShoppingListFilterBar(
-                  items: items,
-                  allStores: allStores,
-                  currentGrouping: _currentGrouping,
-                  onGroupingChanged: (mode) =>
-                      setState(() => _currentGrouping = mode),
-                  selectedStores: _selectedStoreKeys,
-                  selectedTags: _selectedTagIds,
-                  selectedAuthors: _selectedAuthors,
-                  onStoresChanged: (stores) =>
-                      setState(() => _selectedStoreKeys = stores),
-                  onTagsChanged: (tags) =>
-                      setState(() => _selectedTagIds = tags),
-                  onAuthorsChanged: (authors) =>
-                      setState(() => _selectedAuthors = authors),
-                  onResetFilters: () {
-                    setState(() {
-                      _selectedStoreKeys = null;
-                      _selectedTagIds = null;
-                      _selectedAuthors = null;
-                    });
-                  },
-                  totalListPrice: pendingTotal + purchasedTotal,
+                  child: RepaintBoundary(
+                    child: IgnorePointer(
+                      ignoring: _isInlineAddFocused,
+                      child: ShoppingListFilterBar(
+                      items: items,
+                      allStores: allStores,
+                      currentGrouping: _currentGrouping,
+                      onGroupingChanged: (mode) =>
+                          setState(() => _currentGrouping = mode),
+                      selectedStores: _selectedStoreKeys,
+                      selectedTags: _selectedTagIds,
+                      selectedAuthors: _selectedAuthors,
+                      onStoresChanged: (stores) =>
+                          setState(() => _selectedStoreKeys = stores),
+                      onTagsChanged: (tags) =>
+                          setState(() => _selectedTagIds = tags),
+                      onAuthorsChanged: (authors) =>
+                          setState(() => _selectedAuthors = authors),
+                      onResetFilters: () {
+                        setState(() {
+                          _selectedStoreKeys = null;
+                          _selectedTagIds = null;
+                          _selectedAuthors = null;
+                        });
+                      },
+                      totalListPrice: pendingTotal + purchasedTotal,
+                    ),
+                  ),
+                  ),
                 ),
-              ),
 
               // Пустое состояние списка
               if (visibleItems.isEmpty)
@@ -874,12 +1072,20 @@ class _SingleShoppingListScreenState
                           ],
                         ),
                         if (pendingTotal > 0)
-                          Text(
-                            formatUsd(pendingTotal),
-                            style: AppTextStyles.price(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
+                          Flexible(
+                            child: Tooltip(
+                              message:
+                                  '${context.l10n.estimatedTotal}: ${formatUsd(pendingTotal)}',
+                              child: Text(
+                                formatCurrencySmart(pendingTotal),
+                                style: AppTextStyles.price(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
                       ],
@@ -941,12 +1147,20 @@ class _SingleShoppingListScreenState
                             ],
                           ),
                           if (purchasedTotal > 0)
-                            Text(
-                              formatUsd(purchasedTotal),
-                              style: AppTextStyles.price(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textTertiary,
+                            Flexible(
+                              child: Tooltip(
+                                message:
+                                    '${context.l10n.estimatedTotal}: ${formatUsd(purchasedTotal)}',
+                                child: Text(
+                                  formatCurrencySmart(purchasedTotal),
+                                  style: AppTextStyles.price(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textTertiary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
                         ],
@@ -963,11 +1177,9 @@ class _SingleShoppingListScreenState
                       itemBuilder: (context, animation, item, index) {
                         final isFirst = index == 0;
                         final isLast = index == purchasedItems.length - 1;
-                        return SizeFadeTransition(
-                          sizeFraction: 0.7,
-                          curve: Curves.easeInOut,
-                          animation: animation,
-                          child: _buildDismissibleItemTile(
+                        return _buildItemTransition(
+                          animation,
+                          _buildDismissibleItemTile(
                             item,
                             isFirst,
                             isLast,
@@ -989,6 +1201,8 @@ class _SingleShoppingListScreenState
           ),
         ),
       ),
+    ),
+  ),
 
         // Умный док быстрого ввода в стиле Notion
         SmartActionDock(

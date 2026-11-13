@@ -76,14 +76,20 @@ class _ShoppingListFilterBarState extends State<ShoppingListFilterBar> {
         : context.l10n.filter;
 
     return Container(
-      height: 38,
+      constraints: const BoxConstraints(minHeight: 38),
       margin: const EdgeInsets.only(top: 8, bottom: 4),
-      padding: const EdgeInsets.only(
-        left: AppSpacing.screenPadding,
-        right: AppSpacing.screenPadding + 14,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.screenPadding,
       ),
       child: Row(
         children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
           // 1. Выпадающая плашка группировки (Notion Anchored Popover)
           _buildNotionDropdownPill<GroupingMode>(
             context: context,
@@ -103,7 +109,7 @@ class _ShoppingListFilterBarState extends State<ShoppingListFilterBar> {
               NotionDropdownMenuItem(
                 value: GroupingMode.tag,
                 title: context.l10n.groupingByTags,
-                icon: Icons.local_offer_outlined,
+                icon: Icons.label_outline_rounded,
                 isSelected: widget.currentGrouping == GroupingMode.tag,
               ),
               NotionDropdownMenuItem(
@@ -123,7 +129,7 @@ class _ShoppingListFilterBarState extends State<ShoppingListFilterBar> {
           // 2. Выпадающая плашка фильтрации
           Container(
             key: _filterButtonKey,
-            height: 32,
+            constraints: const BoxConstraints(minHeight: 32),
             decoration: BoxDecoration(
               color: hasActiveFilters
                   ? AppColors.primary.withValues(alpha: 0.12)
@@ -218,39 +224,44 @@ class _ShoppingListFilterBarState extends State<ShoppingListFilterBar> {
               ],
             ),
           ),
-          if (widget.totalListPrice > 0) ...[
-            const Spacer(),
-            Tooltip(
-              message: context.l10n.estimatedTotal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    context.l10n.listTotalPrefix,
-                    style: AppTextStyles.labelSmall.copyWith(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textTertiary,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    formatUsd(widget.totalListPrice),
-                    style: AppTextStyles.price(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
-    );
+    ),
+  ),
+  if (widget.totalListPrice > 0) ...[
+        const SizedBox(width: 8),
+        Tooltip(
+          message:
+              '${context.l10n.estimatedTotal}: ${formatUsd(widget.totalListPrice)}',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                context.l10n.listTotalPrefix,
+                style: AppTextStyles.labelSmall.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textTertiary,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                formatCurrencySmart(widget.totalListPrice),
+                style: AppTextStyles.price(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ],
+  ),
+);
   }
 
   Widget _buildNotionDropdownPill<T>({
@@ -265,7 +276,7 @@ class _ShoppingListFilterBarState extends State<ShoppingListFilterBar> {
   }) {
     return Container(
       key: anchorKey,
-      height: 32,
+      constraints: const BoxConstraints(minHeight: 32),
       decoration: BoxDecoration(
         color: isActive
             ? AppColors.primary.withValues(alpha: 0.12)

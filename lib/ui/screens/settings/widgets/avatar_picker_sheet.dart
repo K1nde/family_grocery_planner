@@ -48,26 +48,35 @@ void showAvatarPickerSheet(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Заголовок и кнопка закрытия
+                    // Заголовок и кнопка назад
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          context.l10n.changeProfilePhoto,
-                          style: AppTextStyles.titleMedium.copyWith(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15.5,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
                         InkWell(
                           splashColor: Colors.transparent,
                           highlightColor: Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
                           onTap: () => Navigator.of(dialogCtx).pop(),
-                          child: const Icon(
-                            Icons.close_rounded,
-                            size: 18,
-                            color: AppColors.textTertiary,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: 4,
+                              horizontal: 2,
+                            ),
+                            child: Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              size: 18,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.l10n.changeProfilePhoto,
+                            style: AppTextStyles.titleMedium.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15.5,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                         ),
                       ],

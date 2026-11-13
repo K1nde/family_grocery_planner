@@ -77,6 +77,7 @@ class StoreBadge extends StatelessWidget {
     return Opacity(
       opacity: muted ? 0.65 : 1,
       child: Container(
+        constraints: const BoxConstraints(maxWidth: 150),
         padding: const EdgeInsets.symmetric(
           horizontal: 6.5,
           vertical: 2.5,

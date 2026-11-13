@@ -85,23 +85,23 @@ class SettingsProfileCard extends StatelessWidget {
                           width: 1.0,
                         ),
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(11),
-                        child: controller.customAvatarFile != null
-                            ? Image.file(
+                      child: controller.customAvatarFile != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(11),
+                              child: Image.file(
                                 controller.customAvatarFile!,
                                 fit: BoxFit.cover,
                                 width: 58,
                                 height: 58,
-                              )
-                            : Icon(
-                                AppAvatars.getAvatarIcon(
-                                  controller.selectedPresetAvatar,
-                                ),
-                                size: 32,
-                                color: avatarColor,
                               ),
-                      ),
+                            )
+                          : Icon(
+                              AppAvatars.getAvatarIcon(
+                                controller.selectedPresetAvatar,
+                              ),
+                              size: 32,
+                              color: avatarColor,
+                            ),
                     ),
 
                     // Микро-иконка смены аватара

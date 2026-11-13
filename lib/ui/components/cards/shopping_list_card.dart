@@ -186,11 +186,12 @@ class ShoppingListCard extends StatelessWidget {
                           fontWeight:
                               isDone ? FontWeight.w500 : FontWeight.w600,
                           color: isDone
-                              ? AppColors.textTertiary
+                              ? const Color(0xFF787774)
                               : AppColors.textPrimary,
                           decoration:
                               isDone ? TextDecoration.lineThrough : null,
-                          decorationColor: AppColors.textTertiary,
+                          decorationColor: isDone ? const Color(0xFFB4B3AE) : null,
+                          decorationThickness: isDone ? 1.1 : null,
                           height: 1.3,
                         ),
                       ),
@@ -198,8 +199,10 @@ class ShoppingListCard extends StatelessWidget {
                       const SizedBox(height: 5),
 
                       // Чипы: количество элементов/прогресс, общая стоимость и участники
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           // Чип количества товаров / прогресса в каноничной палитре Notion
                           Container(
@@ -235,8 +238,7 @@ class ShoppingListCard extends StatelessWidget {
                           ),
 
                           // Лаконичный чип общей стоимости в стиле Notion ($XX.XX)
-                          if (totalCost > 0) ...[
-                            const SizedBox(width: 6),
+                          if (totalCost > 0)
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6.5,
@@ -250,7 +252,7 @@ class ShoppingListCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(5),
                               ),
                               child: Text(
-                                formatUsd(totalCost),
+                                formatCurrencySmart(totalCost),
                                 style: AppTextStyles.price(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -260,12 +262,9 @@ class ShoppingListCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          ],
 
-                          if (authorAvatarIndices.isNotEmpty) ...[
-                            const SizedBox(width: 8),
+                          if (authorAvatarIndices.isNotEmpty)
                             _buildAvatarsStack(),
-                          ],
                         ],
                       ),
 

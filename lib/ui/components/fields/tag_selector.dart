@@ -63,8 +63,8 @@ class TagSelector extends StatelessWidget {
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.local_offer_outlined,
-                          size: 13,
+                          Icons.label_outline_rounded,
+                          size: 14,
                           color: AppColors.textSecondary,
                         ),
                         const SizedBox(width: 6),
@@ -124,8 +124,6 @@ class TagSelector extends StatelessWidget {
                           _buildTagOption(
                             label: context.l10n.noTagLabel,
                             icon: Icons.label_off_outlined,
-                            color: const Color(0xFF787774),
-                            bgColor: const Color(0xFFF1F1EF),
                             isSelected: currentTag == null,
                             onTap: () {
                               unawaited(HapticFeedback.selectionClick());
@@ -137,9 +135,7 @@ class TagSelector extends StatelessWidget {
                           for (final tag in availableTags)
                             _buildTagOption(
                               label: tag.name,
-                              icon: Icons.local_offer_outlined,
-                              color: tag.color,
-                              bgColor: tag.color.withValues(alpha: 0.14),
+                              dotColor: tag.color,
                               isSelected: currentTag?.id == tag.id,
                               onTap: () {
                                 unawaited(HapticFeedback.selectionClick());
@@ -199,9 +195,8 @@ class TagSelector extends StatelessWidget {
 
   static Widget _buildTagOption({
     required String label,
-    required IconData icon,
-    required Color color,
-    required Color bgColor,
+    Color? dotColor,
+    IconData? icon,
     required bool isSelected,
     required VoidCallback onTap,
   }) {
@@ -216,19 +211,24 @@ class TagSelector extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(5),
-              ),
+            SizedBox(
+              width: 18,
+              height: 18,
               child: Center(
-                child: Icon(
-                  icon,
-                  size: 12,
-                  color: color,
-                ),
+                child: dotColor != null
+                    ? Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: dotColor,
+                          shape: BoxShape.circle,
+                        ),
+                      )
+                    : Icon(
+                        icon ?? Icons.label_off_outlined,
+                        size: 14,
+                        color: AppColors.textTertiary,
+                      ),
               ),
             ),
             const SizedBox(width: 8),
@@ -288,12 +288,24 @@ class TagSelector extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.local_offer_outlined,
-                  size: 18,
-                  color: selectedTag?.color ?? AppColors.textTertiary,
-                ),
-                const SizedBox(width: 8),
+                if (selectedTag != null) ...[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: selectedTag!.color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ] else ...[
+                  const Icon(
+                    Icons.label_outline_rounded,
+                    size: 18,
+                    color: AppColors.textTertiary,
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: Text(
                     selectedTag?.name ?? context.l10n.noTagLabel,

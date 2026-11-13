@@ -150,26 +150,23 @@ class NotionBreakdownSection extends StatelessWidget {
         ),
         const SizedBox(height: 5),
 
-        // Тонкий Notion прогресс-бар в цвете магазина/тега
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: SizedBox(
-            height: 5.5,
-            child: Stack(
-              children: [
-                Container(
-                  color: const Color(0xFFF1F1EF),
-                ),
-                FractionallySizedBox(
-                  widthFactor: item.percentage.clamp(0.0, 1.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: item.color,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                ),
-              ],
+        // Тонкий Notion прогресс-бар в цвете магазина/тега без GPU ClipRRect
+        Container(
+          height: 5.5,
+          width: double.infinity,
+          alignment: Alignment.centerLeft,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F1EF),
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: FractionallySizedBox(
+            widthFactor: item.percentage.clamp(0.0, 1.0),
+            heightFactor: 1.0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: item.color,
+                borderRadius: BorderRadius.circular(3),
+              ),
             ),
           ),
         ),

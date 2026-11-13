@@ -104,13 +104,28 @@ class _SwipeableSettingsTileState extends State<SwipeableSettingsTile>
 
   @override
   Widget build(BuildContext context) {
-    final isLeftSwipe = _dragExtent < -1.0;
     final topRadius =
         widget.isFirst ? Radius.circular(widget.borderRadius) : Radius.zero;
     final bottomRadius =
         widget.isLast ? Radius.circular(widget.borderRadius) : Radius.zero;
     final borderRadii =
         BorderRadius.vertical(top: topRadius, bottom: bottomRadius);
+
+    final tileContent = Material(
+      color: AppColors.surface,
+      borderRadius: borderRadii,
+      child: widget.child,
+    );
+
+    if (_dragExtent == 0.0) {
+      return GestureDetector(
+        onHorizontalDragUpdate: _onHorizontalDragUpdate,
+        onHorizontalDragEnd: _onHorizontalDragEnd,
+        child: tileContent,
+      );
+    }
+
+    final isLeftSwipe = _dragExtent < -1.0;
 
     return GestureDetector(
       onHorizontalDragUpdate: _onHorizontalDragUpdate,
@@ -160,12 +175,7 @@ class _SwipeableSettingsTileState extends State<SwipeableSettingsTile>
           // Сдвигаемый элемент поверх подложки
           Transform.translate(
             offset: Offset(_dragExtent, 0),
-            child: Material(
-              color: AppColors.surface,
-              borderRadius: borderRadii,
-              clipBehavior: Clip.antiAlias,
-              child: widget.child,
-            ),
+            child: tileContent,
           ),
         ],
       ),

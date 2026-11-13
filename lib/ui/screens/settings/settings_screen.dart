@@ -7,6 +7,7 @@ import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../components/app_top_bar.dart';
 import '../../components/states/loading_state.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import 'controllers/settings_controller.dart';
@@ -82,43 +83,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (context, _) {
         return Scaffold(
           backgroundColor: AppColors.background,
-          body: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSpacing.maxContentWidth,
+              ),
+              child: CustomScrollView(
+            scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
+            physics: const SnappyBouncingScrollPhysics(),
             slivers: [
-              SliverAppBar(
-                title: Text(
-                  context.l10n.tabProfile,
-                  style: AppTextStyles.headlineSmall,
-                ),
-                centerTitle: true,
-                backgroundColor: AppColors.background,
-                surfaceTintColor: Colors.transparent,
-                elevation: 0,
-                scrolledUnderElevation: 0,
-                floating: false,
-                snap: false,
-                leading: !widget.isTab
-                    ? IconButton(
-                        icon: const Icon(
-                          Icons.chevron_left,
-                          size: 32,
-                          color: AppColors.textPrimary,
-                        ),
-                        onPressed: () {
-                          if (Navigator.of(context).canPop()) {
-                            Navigator.of(context).pop();
-                          }
-                        },
-                      )
-                    : null,
-                bottom: const PreferredSize(
-                  preferredSize: Size.fromHeight(1.0),
-                  child: Divider(
-                    height: 1.0,
-                    thickness: 1.0,
-                    color: AppColors.divider,
+              AppTopBar.wrapSliver(
+                context,
+                SliverAppBar(
+                  toolbarHeight: AppTopBar.toolbarHeightFor(context),
+                  title: Text(
+                    context.l10n.tabProfile,
+                    style: AppTextStyles.headlineSmall,
+                  ),
+                  centerTitle: true,
+                  backgroundColor: AppColors.background,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  floating: false,
+                  snap: false,
+                  leading: !widget.isTab
+                      ? IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 18,
+                            color: AppColors.textPrimary,
+                          ),
+                          onPressed: () {
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            }
+                          },
+                        )
+                      : null,
+                  bottom: const PreferredSize(
+                    preferredSize: Size.fromHeight(1.0),
+                    child: Divider(
+                      height: 1.0,
+                      thickness: 1.0,
+                      color: AppColors.divider,
+                    ),
                   ),
                 ),
               ),
@@ -130,42 +140,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     // 1. Верхний блок профиля пользователя
-                    SettingsProfileCard(
-                      controller: _controller,
-                      displayName: displayName,
-                      email: email,
-                      isCreator: isCreator,
-                      userId: currentUserId,
+                    RepaintBoundary(
+                      child: SettingsProfileCard(
+                        controller: _controller,
+                        displayName: displayName,
+                        email: email,
+                        isCreator: isCreator,
+                        userId: currentUserId,
+                      ),
                     ),
 
                     const SizedBox(height: 18),
 
                     // 2. Блок семьи
-                    SettingsFamilyCard(
-                      family: family,
-                      membersList: membersList,
-                      currentUserId: currentUserId,
-                      isCreator: isCreator,
-                      controller: _controller,
+                    RepaintBoundary(
+                      child: SettingsFamilyCard(
+                        family: family,
+                        membersList: membersList,
+                        currentUserId: currentUserId,
+                        isCreator: isCreator,
+                        controller: _controller,
+                      ),
                     ),
 
                     const SizedBox(height: 18),
 
                     // 3. Блок справочников и данных (Кастомные магазины и теги)
-                    const SettingsCatalogsCard(),
+                    const RepaintBoundary(
+                      child: SettingsCatalogsCard(),
+                    ),
 
                     const SizedBox(height: 18),
 
                     // 4. Блок основных настроек приложения
-                    SettingsPreferencesCard(
-                      controller: _controller,
+                    RepaintBoundary(
+                      child: SettingsPreferencesCard(
+                        controller: _controller,
+                      ),
                     ),
 
                     const SizedBox(height: 18),
 
                     // 5. Блок поддержки, версии и выхода из аккаунта
-                    SettingsSupportCard(
-                      controller: _controller,
+                    RepaintBoundary(
+                      child: SettingsSupportCard(
+                        controller: _controller,
+                      ),
                     ),
 
                     const SizedBox(height: 24),
@@ -174,8 +194,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ],
           ),
-        );
-      },
+        ),
+      ),
     );
+  },
+);
   }
 }

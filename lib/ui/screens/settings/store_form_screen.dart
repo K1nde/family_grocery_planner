@@ -13,6 +13,8 @@ import '../../components/buttons/springy_button.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
+import '../../theme/app_scroll_physics.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 
 /// Модальный экран создания и редактирования магазина в стиле Notion (Modal Page Sheet).
@@ -211,44 +213,121 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
     }
   }
 
-  Widget _buildPropertyRow({
-    required IconData icon,
-    required String label,
-    required Widget child,
-    double minHeight = 46,
-  }) {
-    return Container(
-      constraints: BoxConstraints(minHeight: minHeight),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      alignment: Alignment.centerLeft,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Row(
-              children: [
-                Icon(icon, size: 16, color: AppColors.textTertiary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: AppTextStyles.bodySecondary.copyWith(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+  Widget _buildTitleSection() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            _pickFromGallery();
+          },
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.outlineVariant,
+                    width: 0.8,
                   ),
                 ),
-              ],
-            ),
+                child: Center(
+                  child: _selectedImagePath != null &&
+                          File(_selectedImagePath!).existsSync()
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: Image.file(
+                            File(_selectedImagePath!),
+                            width: 50,
+                            height: 50,
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      : Icon(
+                          StoreIcons.getIcon(_selectedIcon),
+                          size: 24,
+                          color: AppColors.primary,
+                        ),
+                ),
+              ),
+              Positioned(
+                right: -3,
+                bottom: -3,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: AppColors.textPrimary,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.camera_alt_rounded,
+                    size: 10,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Expanded(child: child),
-        ],
-      ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextField(
+            controller: _nameController,
+            focusNode: _nameFocusNode,
+            onTapOutside: (_) =>
+                FocusManager.instance.primaryFocus?.unfocus(),
+            maxLength: 30,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(30),
+            ],
+            style: AppTextStyles.titleMedium.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 18,
+              height: 1.25,
+            ),
+            decoration: InputDecoration(
+              hintText: context.l10n.storeNameLabel,
+              hintStyle: AppTextStyles.titleMedium.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: 18,
+                color: AppColors.textTertiary,
+              ),
+              errorText: _errorText,
+              errorStyle: AppTextStyles.bodySecondary.copyWith(
+                color: AppColors.error,
+                fontSize: 11,
+              ),
+              filled: false,
+              fillColor: Colors.transparent,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              isDense: true,
+              counterText: '',
+              contentPadding:
+                  const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
+            ),
+            onChanged: (_) {
+              if (_errorText != null) {
+                setState(() => _errorText = null);
+              }
+            },
+            onSubmitted: (_) => _save(),
+          ),
+        ),
+      ],
     );
   }
 
@@ -262,8 +341,8 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(
-            Icons.close_rounded,
-            size: 22,
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
             color: AppColors.textPrimary,
           ),
           tooltip: context.l10n.cancel,
@@ -293,182 +372,30 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
       body: SafeArea(
         top: false,
         bottom: true,
-        child: Column(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: Column(
           children: [
             Expanded(
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
+                physics: const SnappyBouncingScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Notion Property Card
-                    Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.outlineVariant,
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Свойство 1: Название магазина
-                          _buildPropertyRow(
-                            icon: Icons.storefront_outlined,
-                            label: context.l10n.storeNameLabel,
-                            child: TextField(
-                              controller: _nameController,
-                              focusNode: _nameFocusNode,
-                              onTapOutside: (_) =>
-                                  FocusManager.instance.primaryFocus?.unfocus(),
-                              maxLength: 30,
-                              style: AppTextStyles.bodyPrimary.copyWith(
-                                fontWeight: FontWeight.w500,
-                                fontSize: 14,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: context.l10n.storeNameHint,
-                                hintStyle: AppTextStyles.bodySecondary.copyWith(
-                                  color: AppColors.textTertiary,
-                                  fontSize: 14,
-                                ),
-                                errorText: _errorText,
-                                errorStyle: AppTextStyles.bodySecondary.copyWith(
-                                  color: AppColors.error,
-                                  fontSize: 11,
-                                ),
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                isDense: true,
-                                counterText: '',
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              onChanged: (_) {
-                                if (_errorText != null) {
-                                  setState(() => _errorText = null);
-                                }
-                              },
-                              onSubmitted: (_) => _save(),
-                            ),
-                          ),
-                          const Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: AppColors.outlineVariant,
-                          ),
-
-                          // Свойство 2: Иконка или фото
-                          _buildPropertyRow(
-                            icon: Icons.image_outlined,
-                            label: context.l10n.storeIconLabel,
-                            minHeight: 56,
-                            child: Row(
-                              children: [
-                                // Превью выбранного логотипа/фото
-                                Container(
-                                  width: 38,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surfaceVariant,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: AppColors.outlineVariant,
-                                      width: 1.0,
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: _selectedImagePath != null &&
-                                            File(_selectedImagePath!).existsSync()
-                                        ? ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(7),
-                                            child: Image.file(
-                                              File(_selectedImagePath!),
-                                              width: 36,
-                                              height: 36,
-                                              fit: BoxFit.cover,
-                                            ),
-                                          )
-                                        : Icon(
-                                            StoreIcons.getIcon(_selectedIcon),
-                                            size: 20,
-                                            color: AppColors.primary,
-                                          ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-
-                                // Кнопка галереи
-                                OutlinedButton.icon(
-                                  onPressed: _pickFromGallery,
-                                  style: OutlinedButton.styleFrom(
-                                    backgroundColor: AppColors.surface,
-                                    foregroundColor: AppColors.textPrimary,
-                                    side: const BorderSide(
-                                      color: AppColors.outlineVariant,
-                                      width: 1.0,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    minimumSize: const Size(0, 34),
-                                  ),
-                                  icon: const Icon(
-                                    Icons.photo_library_outlined,
-                                    size: 15,
-                                  ),
-                                  label: Text(
-                                    _selectedImagePath != null
-                                        ? context.l10n.storePhotoAdded
-                                        : context.l10n.chooseBuiltinIcon,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-
-                                if (_selectedImagePath != null) ...[
-                                  const SizedBox(width: 8),
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.delete_outline_rounded,
-                                      size: 18,
-                                      color: AppColors.error,
-                                    ),
-                                    tooltip: context.l10n.removeStorePhoto,
-                                    onPressed: _removePhoto,
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 32,
-                                      minHeight: 32,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
+                    // Чистый заголовок Notion: Фото/Иконка + Название
+                    _buildTitleSection(),
                     const SizedBox(height: 16),
 
                     // Сетка встроенных иконок Notion
                     Text(
-                      context.l10n.chooseBuiltinIcon,
+                      context.l10n.chooseBuiltinIcon.toUpperCase(),
                       style: AppTextStyles.labelSmall.copyWith(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
@@ -488,50 +415,115 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                           width: 1.0,
                         ),
                       ),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _builtinIcons.map((iconName) {
-                          final isSelected = _selectedImagePath == null &&
-                              _selectedIcon == iconName;
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () {
-                              setState(() {
-                                _selectedImagePath = null;
-                                _selectedIcon = iconName;
-                              });
-                              HapticFeedback.selectionClick();
-                            },
-                            child: Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? AppColors.primary
-                                        .withValues(alpha: 0.12)
-                                    : AppColors.surfaceVariant
-                                        .withValues(alpha: 0.4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: _builtinIcons.map((iconName) {
+                              final isSelected = _selectedImagePath == null &&
+                                  _selectedIcon == iconName;
+                              return InkWell(
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? AppColors.primary
-                                      : AppColors.outlineVariant,
-                                  width: isSelected ? 1.5 : 0.8,
+                                onTap: () {
+                                  setState(() {
+                                    _selectedImagePath = null;
+                                    _selectedIcon = iconName;
+                                  });
+                                  HapticFeedback.selectionClick();
+                                },
+                                child: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? AppColors.primary
+                                            .withValues(alpha: 0.12)
+                                        : AppColors.surfaceVariant
+                                            .withValues(alpha: 0.4),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? AppColors.primary
+                                          : AppColors.outlineVariant,
+                                      width: isSelected ? 1.5 : 0.8,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      StoreIcons.getIcon(iconName),
+                                      size: 20,
+                                      color: isSelected
+                                          ? AppColors.primary
+                                          : AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 12),
+                          const Divider(
+                            height: 1,
+                            thickness: 1,
+                            color: AppColors.outlineVariant,
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _pickFromGallery,
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: AppColors.surface,
+                                  foregroundColor: AppColors.textPrimary,
+                                  side: const BorderSide(
+                                    color: AppColors.outlineVariant,
+                                    width: 1.0,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  minimumSize: const Size(0, 34),
+                                ),
+                                icon: const Icon(
+                                  Icons.photo_library_outlined,
+                                  size: 15,
+                                ),
+                                label: Text(
+                                  _selectedImagePath != null
+                                      ? context.l10n.changePhotoAction
+                                      : context.l10n.storeIconLabel,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
-                              child: Center(
-                                child: Icon(
-                                  StoreIcons.getIcon(iconName),
-                                  size: 20,
-                                  color: isSelected
-                                      ? AppColors.primary
-                                      : AppColors.textSecondary,
+                              if (_selectedImagePath != null) ...[
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 18,
+                                    color: AppColors.error,
+                                  ),
+                                  tooltip: context.l10n.removeStorePhoto,
+                                  onPressed: _removePhoto,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 32,
+                                    minHeight: 32,
+                                  ),
                                 ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
+                              ],
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -602,6 +594,8 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
           ],
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 }

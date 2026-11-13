@@ -7,6 +7,8 @@ import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../components/buttons/springy_button.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
+import '../../../theme/app_scroll_physics.dart';
+import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 
 /// Модальный экран установки и редактирования месячного бюджета семьи в стиле Notion (Modal Page Sheet).
@@ -107,7 +109,7 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           SizedBox(
-            width: 112,
+            width: 125,
             child: Row(
               children: [
                 Icon(icon, size: 16, color: AppColors.textTertiary),
@@ -119,8 +121,9 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                       color: AppColors.textSecondary,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
+                      height: 1.15,
                     ),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -139,6 +142,7 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
     final currentValue = double.tryParse(
       _controller.text.trim().replaceAll(',', '.'),
     );
+    final hasKeyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -148,8 +152,8 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(
-            Icons.close_rounded,
-            size: 22,
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
             color: AppColors.textPrimary,
           ),
           tooltip: context.l10n.cancel,
@@ -177,7 +181,13 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
       body: SafeArea(
         top: false,
         bottom: true,
-        child: Column(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: Column(
           children: [
             Expanded(
               child: GestureDetector(
@@ -186,9 +196,9 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                 child: SingleChildScrollView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
+                  physics: hasKeyboard
+                      ? const SnappyBouncingScrollPhysics()
+                      : const NeverScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -418,6 +428,8 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
           ],
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 }

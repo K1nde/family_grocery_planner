@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../controllers/settings_controller.dart';
 
@@ -41,11 +42,11 @@ class NotificationSettingsScreen extends StatelessWidget {
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(
-            Icons.close_rounded,
-            size: 22,
+            Icons.arrow_back_ios_new_rounded,
+            size: 18,
             color: AppColors.textPrimary,
           ),
-          tooltip: context.l10n.closeButton,
+          tooltip: context.l10n.cancel,
           onPressed: () => Navigator.of(context).pop(),
         ),
         titleSpacing: 0,
@@ -70,98 +71,104 @@ class NotificationSettingsScreen extends StatelessWidget {
       body: SafeArea(
         top: false,
         bottom: true,
-        child: ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) {
-            return SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppColors.outlineVariant,
-                    width: 1.0,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) {
+                return SingleChildScrollView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.outlineVariant,
+                        width: 1.0,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildNotificationOptionTile(
+                          icon: Icons.add_shopping_cart_rounded,
+                          iconColor: const Color(0xFF2E7D5B),
+                          iconBackgroundColor: const Color(0xFFE8F5EE),
+                          title: context.l10n.notifyItemAdded,
+                          subtitle: context.l10n.notifyItemAddedSubtitle,
+                          value: controller.notifyItemAdded,
+                          onChanged: controller.setNotifyItemAdded,
+                          isFirst: true,
+                        ),
+                        const Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: AppColors.outlineVariant,
+                        ),
+                        _buildNotificationOptionTile(
+                          icon: Icons.remove_shopping_cart_rounded,
+                          iconColor: const Color(0xFFDC2626),
+                          iconBackgroundColor: const Color(0xFFFEF2F2),
+                          title: context.l10n.notifyItemDeleted,
+                          subtitle: context.l10n.notifyItemDeletedSubtitle,
+                          value: controller.notifyItemDeleted,
+                          onChanged: controller.setNotifyItemDeleted,
+                        ),
+                        const Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: AppColors.outlineVariant,
+                        ),
+                        _buildNotificationOptionTile(
+                          icon: Icons.edit_note_rounded,
+                          iconColor: const Color(0xFFD97706),
+                          iconBackgroundColor: const Color(0xFFFFFBEB),
+                          title: context.l10n.notifyItemEdited,
+                          subtitle: context.l10n.notifyItemEditedSubtitle,
+                          value: controller.notifyItemEdited,
+                          onChanged: controller.setNotifyItemEdited,
+                        ),
+                        const Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: AppColors.outlineVariant,
+                        ),
+                        _buildNotificationOptionTile(
+                          icon: Icons.check_circle_outline_rounded,
+                          iconColor: const Color(0xFF2563EB),
+                          iconBackgroundColor: const Color(0xFFEFF6FF),
+                          title: context.l10n.notifyItemStatusChanged,
+                          subtitle: context.l10n.notifyItemStatusChangedSubtitle,
+                          value: controller.notifyItemStatusChanged,
+                          onChanged: controller.setNotifyItemStatusChanged,
+                        ),
+                        const Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: AppColors.outlineVariant,
+                        ),
+                        _buildNotificationOptionTile(
+                          icon: Icons.group_add_outlined,
+                          iconColor: const Color(0xFF7C3AED),
+                          iconBackgroundColor: const Color(0xFFF5F3FF),
+                          title: context.l10n.notifyUserJoinedFamily,
+                          subtitle: context.l10n.notifyUserJoinedFamilySubtitle,
+                          value: controller.notifyUserJoinedFamily,
+                          onChanged: controller.setNotifyUserJoinedFamily,
+                          isLast: true,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildNotificationOptionTile(
-                      icon: Icons.add_shopping_cart_rounded,
-                      iconColor: const Color(0xFF2E7D5B),
-                      iconBackgroundColor: const Color(0xFFE8F5EE),
-                      title: context.l10n.notifyItemAdded,
-                      subtitle: context.l10n.notifyItemAddedSubtitle,
-                      value: controller.notifyItemAdded,
-                      onChanged: controller.setNotifyItemAdded,
-                      isFirst: true,
-                    ),
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColors.outlineVariant,
-                    ),
-                    _buildNotificationOptionTile(
-                      icon: Icons.remove_shopping_cart_rounded,
-                      iconColor: const Color(0xFFDC2626),
-                      iconBackgroundColor: const Color(0xFFFEF2F2),
-                      title: context.l10n.notifyItemDeleted,
-                      subtitle: context.l10n.notifyItemDeletedSubtitle,
-                      value: controller.notifyItemDeleted,
-                      onChanged: controller.setNotifyItemDeleted,
-                    ),
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColors.outlineVariant,
-                    ),
-                    _buildNotificationOptionTile(
-                      icon: Icons.edit_note_rounded,
-                      iconColor: const Color(0xFFD97706),
-                      iconBackgroundColor: const Color(0xFFFFFBEB),
-                      title: context.l10n.notifyItemEdited,
-                      subtitle: context.l10n.notifyItemEditedSubtitle,
-                      value: controller.notifyItemEdited,
-                      onChanged: controller.setNotifyItemEdited,
-                    ),
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColors.outlineVariant,
-                    ),
-                    _buildNotificationOptionTile(
-                      icon: Icons.check_circle_outline_rounded,
-                      iconColor: const Color(0xFF2563EB),
-                      iconBackgroundColor: const Color(0xFFEFF6FF),
-                      title: context.l10n.notifyItemStatusChanged,
-                      subtitle: context.l10n.notifyItemStatusChangedSubtitle,
-                      value: controller.notifyItemStatusChanged,
-                      onChanged: controller.setNotifyItemStatusChanged,
-                    ),
-                    const Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColors.outlineVariant,
-                    ),
-                    _buildNotificationOptionTile(
-                      icon: Icons.group_add_outlined,
-                      iconColor: const Color(0xFF7C3AED),
-                      iconBackgroundColor: const Color(0xFFF5F3FF),
-                      title: context.l10n.notifyUserJoinedFamily,
-                      subtitle: context.l10n.notifyUserJoinedFamilySubtitle,
-                      value: controller.notifyUserJoinedFamily,
-                      onChanged: controller.setNotifyUserJoinedFamily,
-                      isLast: true,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

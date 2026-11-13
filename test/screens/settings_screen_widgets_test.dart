@@ -191,10 +191,10 @@ void main() {
 
       // Store form expands on the screen
       expect(find.text('Название магазина'), findsOneWidget);
-      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
 
       // Dismiss store form
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
       await tester.pumpAndSettle();
     });
 
@@ -232,10 +232,10 @@ void main() {
 
       // Tag form expands on the screen
       expect(find.text('Название тега'), findsOneWidget);
-      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
 
       // Dismiss tag form
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
       await tester.pumpAndSettle();
     });
 
@@ -268,7 +268,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Редактировать магазин'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
       await tester.pumpAndSettle();
 
       // Swipe 'Costco' to the left to trigger delete dialog
@@ -310,7 +310,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Редактировать тег'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
       await tester.pumpAndSettle();
 
       // Swipe 'Молочка' to the left to trigger delete dialog

@@ -174,12 +174,20 @@ abstract class ListIconResolver {
     ),
   ];
 
+  static final Map<String, ListIconItem> _cache = {};
+
   static ListIconItem resolveItem(String? key) {
     if (key == null || key.isEmpty) {
       return availableIcons.first;
     }
+    final cached = _cache[key];
+    if (cached != null) return cached;
+
     for (final item in availableIcons) {
-      if (item.id == key) return item;
+      if (item.id == key) {
+        _cache[key] = item;
+        return item;
+      }
     }
     final mappedId = switch (key.trim()) {
       '🛒' => 'cart',
@@ -200,9 +208,14 @@ abstract class ListIconResolver {
       _ => 'cart',
     };
     for (final item in availableIcons) {
-      if (item.id == mappedId) return item;
+      if (item.id == mappedId) {
+        _cache[key] = item;
+        return item;
+      }
     }
-    return availableIcons.first;
+    final fallback = availableIcons.first;
+    _cache[key] = fallback;
+    return fallback;
   }
 
   static IconData resolve(String? key) => resolveItem(key).icon;

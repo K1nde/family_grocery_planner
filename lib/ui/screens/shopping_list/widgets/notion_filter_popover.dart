@@ -638,64 +638,70 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
       onTap: onTap,
       splashColor: Colors.transparent,
       highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Row(
-          children: [
-            _buildNotionCheckbox(isChecked),
-            const SizedBox(width: 8),
-            leading,
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                title,
-                style: AppTextStyles.bodyPrimary.copyWith(
-                  fontWeight: isChecked ? FontWeight.w600 : FontWeight.w400,
-                  color: isChecked
-                      ? AppColors.textPrimary
-                      : AppColors.textSecondary,
-                  fontSize: 13,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            children: [
+              _buildNotionCheckbox(isChecked),
+              const SizedBox(width: 8),
+              leading,
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  style: AppTextStyles.bodyPrimary.copyWith(
+                    fontWeight: isChecked ? FontWeight.w600 : FontWeight.w400,
+                    color: isChecked
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
-                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '($count)',
-              style: AppTextStyles.bodySecondary.copyWith(
-                fontSize: 11,
-                color: AppColors.textTertiary,
-                fontWeight: FontWeight.w500,
+              const SizedBox(width: 4),
+              Text(
+                '($count)',
+                style: AppTextStyles.bodySecondary.copyWith(
+                  fontSize: 11,
+                  color: AppColors.textTertiary,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildNotionCheckbox(bool isChecked) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
-      width: 16,
-      height: 16,
-      decoration: BoxDecoration(
-        color: isChecked ? AppColors.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(3.5),
-        border: Border.all(
-          color: isChecked ? AppColors.primary : AppColors.outlineVariant,
-          width: 1.2,
+    return Semantics(
+      checked: isChecked,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        width: 16,
+        height: 16,
+        decoration: BoxDecoration(
+          color: isChecked ? AppColors.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(3.5),
+          border: Border.all(
+            color: isChecked ? AppColors.primary : AppColors.outlineVariant,
+            width: 1.2,
+          ),
         ),
+        child: isChecked
+            ? const Center(
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 12,
+                  color: Colors.white,
+                ),
+              )
+            : null,
       ),
-      child: isChecked
-          ? const Center(
-              child: Icon(
-                Icons.check_rounded,
-                size: 12,
-                color: Colors.white,
-              ),
-            )
-          : null,
     );
   }
 }

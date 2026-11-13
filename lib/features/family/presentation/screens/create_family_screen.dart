@@ -7,6 +7,7 @@ import '../../../../ui/components/app_top_bar.dart';
 import '../../../../ui/components/buttons/springy_button.dart';
 import '../../../../ui/components/feedback/app_snackbar.dart';
 import '../../../../ui/theme/app_colors.dart';
+import '../../../../ui/theme/app_scroll_physics.dart';
 import '../../../../ui/theme/app_spacing.dart';
 import '../../../../ui/theme/app_text_styles.dart';
 import '../providers/family_setup_providers.dart';
@@ -77,7 +78,7 @@ class _CreateFamilyScreenState extends ConsumerState<CreateFamilyScreen> {
             onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              physics: const ClampingScrollPhysics(),
+              physics: const SnappyBouncingScrollPhysics(),
               padding: EdgeInsets.symmetric(
                 horizontal: horizontalPadding,
                 vertical: 24,

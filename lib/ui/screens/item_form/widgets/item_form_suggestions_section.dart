@@ -8,6 +8,7 @@ import '../../../components/buttons/springy_button.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_fonts.dart';
 import '../../../theme/app_radius.dart';
+import '../../../theme/app_scroll_physics.dart';
 import '../../../theme/app_text_styles.dart';
 
 /// Виджет горизонтальной ленты подсказок товаров на основе истории покупок семьи.
@@ -71,6 +72,8 @@ class ItemFormSuggestionsSection extends StatelessWidget {
           height: 150,
           child: GridView.builder(
             scrollDirection: Axis.horizontal,
+            physics: const SnappyBouncingScrollPhysics(),
+            scrollCacheExtent: const ScrollCacheExtent.pixels(300.0),
             clipBehavior: Clip.none,
             itemCount: visibleSuggestions.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -81,12 +84,14 @@ class ItemFormSuggestionsSection extends StatelessWidget {
             ),
             itemBuilder: (context, index) {
               final suggestion = visibleSuggestions[index];
-              return _SuggestionChip(
-                suggestion: suggestion,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onSelect(suggestion);
-                },
+              return RepaintBoundary(
+                child: _SuggestionChip(
+                  suggestion: suggestion,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onSelect(suggestion);
+                  },
+                ),
               );
             },
           ),

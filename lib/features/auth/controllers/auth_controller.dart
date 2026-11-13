@@ -1,6 +1,9 @@
 // lib/features/auth/controllers/auth_controller.dart
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/auth_exception.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../providers/auth_providers.dart';
 
 class PendingRegistration {
@@ -34,18 +37,14 @@ class AuthController extends Notifier<AsyncValue<void>> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final cleanEmail = email.trim().toLowerCase();
-      final isRegistered = await ref
-          .read(authServiceProvider)
-          .isEmailRegistered(email: cleanEmail, password: password);
-      if (isRegistered) {
-        throw const AuthException(
-          AuthErrorCode.emailAlreadyInUse,
-          'This email is already registered',
-        );
-      }
 
+      // Занятость email проверяет сервер (Firebase Auth) при отправке кода:
+      // если адрес уже зарегистрирован, придёт ошибка emailAlreadyInUse.
       final verificationService = ref.read(emailVerificationServiceProvider);
-      await verificationService.sendVerificationCode(email: cleanEmail);
+      await verificationService.sendVerificationCode(
+        email: cleanEmail,
+        languageCode: _languageCode,
+      );
       _pendingRegistration = PendingRegistration(
         email: cleanEmail,
         password: password,
@@ -54,6 +53,11 @@ class AuthController extends Notifier<AsyncValue<void>> {
     });
     return !state.hasError;
   }
+
+  /// Язык письма с кодом: выбранный в приложении или системный.
+  String get _languageCode =>
+      ref.read(localeProvider)?.languageCode ??
+      PlatformDispatcher.instance.locale.languageCode;
 
   /// Шаг 2 регистрации: проверка кода и создание аккаунта в Firebase.
   Future<bool> verifyEmailAndRegister(String code) async {
@@ -97,7 +101,10 @@ class AuthController extends Notifier<AsyncValue<void>> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final verificationService = ref.read(emailVerificationServiceProvider);
-      await verificationService.sendVerificationCode(email: pending.email);
+      await verificationService.sendVerificationCode(
+        email: pending.email,
+        languageCode: _languageCode,
+      );
     });
 
     return !state.hasError;

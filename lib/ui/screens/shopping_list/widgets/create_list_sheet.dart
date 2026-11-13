@@ -4,6 +4,7 @@ import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../features/items/utils/list_icon_resolver.dart';
 import '../../../components/buttons/springy_button.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 
 /// Результат выбора названия и иконки списка покупок.
@@ -94,7 +95,13 @@ class _CreateListSheetState extends State<CreateListSheet> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
-        child: Column(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -245,6 +252,8 @@ class _CreateListSheetState extends State<CreateListSheet> {
         ],
       ),
     ),
-    );
+  ),
+),
+);
   }
 }

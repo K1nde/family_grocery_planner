@@ -6,11 +6,17 @@ import '../../theme/app_colors.dart';
 abstract class MascotAssets {
   MascotAssets._();
 
+  /// Сэм приветливо машет рукой и встречает пользователя (экран авторизации/входа).
+  static const String welcome = 'lib/assets/images/sam_welcome.png';
+
   /// Сэм заглядывает в пустой пакет (список покупок пуст).
   static const String emptyBag = 'lib/assets/images/sam_empty_bag.png';
 
-  /// Сэм радостно шагает с полным пакетом продуктов (все товары куплены).
+  /// Сэм радостно шагает с полным пакетом продуктов (все товары внутри списка куплены).
   static const String allDone = 'lib/assets/images/sam_all_done.png';
+
+  /// Сэм с кружкой и чек-листом, где отмечены все списки (все списки покупок завершены).
+  static const String allListsDone = 'lib/assets/images/sam_all_lists_done.png';
 
   /// Сэм с планшетом и карандашом (нет созданных списков покупок).
   static const String emptyLists = 'lib/assets/images/sam_empty_lists.png';
