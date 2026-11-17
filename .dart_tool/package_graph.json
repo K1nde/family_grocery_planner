@@ -20,6 +20,7 @@
         "font_awesome_flutter",
         "go_router",
         "google_fonts",
+        "google_sign_in",
         "http",
         "image_picker",
         "intl",
@@ -289,6 +290,7 @@
       "dependencies": [
         "characters",
         "collection",
+        "listen",
         "material_color_utilities",
         "meta",
         "sky_engine",
@@ -366,7 +368,7 @@
     },
     {
       "name": "test_api",
-      "version": "0.7.12",
+      "version": "0.7.14",
       "dependencies": [
         "async",
         "boolean_selector",
@@ -420,7 +422,7 @@
     },
     {
       "name": "vector_math",
-      "version": "2.4.2",
+      "version": "2.4.4",
       "dependencies": []
     },
     {
@@ -730,6 +732,19 @@
       ]
     },
     {
+      "name": "firebase_auth_platform_interface",
+      "version": "9.1.0",
+      "dependencies": [
+        "_flutterfire_internals",
+        "collection",
+        "firebase_core",
+        "flutter",
+        "http",
+        "meta",
+        "plugin_platform_interface"
+      ]
+    },
+    {
       "name": "firebase_core_web",
       "version": "3.11.0",
       "dependencies": [
@@ -750,6 +765,13 @@
       "version": "0.13.0",
       "dependencies": [
         "collection"
+      ]
+    },
+    {
+      "name": "listen",
+      "version": "1.0.1",
+      "dependencies": [
+        "meta"
       ]
     },
     {
@@ -979,7 +1001,7 @@
     },
     {
       "name": "test",
-      "version": "1.31.1",
+      "version": "1.32.0",
       "dependencies": [
         "analyzer",
         "async",
@@ -1006,13 +1028,6 @@
         "web_socket_channel",
         "webkit_inspection_protocol",
         "yaml"
-      ]
-    },
-    {
-      "name": "listen",
-      "version": "1.0.1",
-      "dependencies": [
-        "meta"
       ]
     },
     {
@@ -1102,7 +1117,7 @@
     },
     {
       "name": "test_core",
-      "version": "0.6.18",
+      "version": "0.6.20",
       "dependencies": [
         "analyzer",
         "args",
@@ -1361,16 +1376,58 @@
       ]
     },
     {
-      "name": "firebase_auth_platform_interface",
-      "version": "9.1.0",
+      "name": "google_sign_in",
+      "version": "6.3.0",
       "dependencies": [
-        "_flutterfire_internals",
-        "collection",
-        "firebase_core",
         "flutter",
+        "google_sign_in_android",
+        "google_sign_in_ios",
+        "google_sign_in_platform_interface",
+        "google_sign_in_web"
+      ]
+    },
+    {
+      "name": "google_sign_in_web",
+      "version": "0.12.4+4",
+      "dependencies": [
+        "flutter",
+        "flutter_web_plugins",
+        "google_identity_services_web",
+        "google_sign_in_platform_interface",
         "http",
-        "meta",
+        "web"
+      ]
+    },
+    {
+      "name": "google_sign_in_platform_interface",
+      "version": "2.5.0",
+      "dependencies": [
+        "flutter",
         "plugin_platform_interface"
+      ]
+    },
+    {
+      "name": "google_identity_services_web",
+      "version": "0.3.3+1",
+      "dependencies": [
+        "meta",
+        "web"
+      ]
+    },
+    {
+      "name": "google_sign_in_ios",
+      "version": "5.9.0",
+      "dependencies": [
+        "flutter",
+        "google_sign_in_platform_interface"
+      ]
+    },
+    {
+      "name": "google_sign_in_android",
+      "version": "6.2.1",
+      "dependencies": [
+        "flutter",
+        "google_sign_in_platform_interface"
       ]
     }
   ],

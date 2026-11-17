@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 export 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
+import 'app_colors.dart';
+
 /// Кастомная баллистическая симуляция прокрутки и возврата от краев экрана
 /// в стиле Telegram / высокочастотного нативного iOS.
 ///
@@ -297,13 +299,50 @@ class SnappyBouncingScrollPhysics extends ScrollPhysics {
 }
 
 /// Глобальное поведение скролла для приложения, гарантирующее
-/// использование [SnappyBouncingScrollPhysics] на всех экранах.
+/// использование [SnappyBouncingScrollPhysics] на всех экранах
+/// и аккуратный индикатор прокрутки в стиле Notion справа у вертикальных списков.
 class AppScrollBehavior extends MaterialScrollBehavior {
   const AppScrollBehavior();
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) {
     return const SnappyBouncingScrollPhysics();
+  }
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    if (details.physics is NeverScrollableScrollPhysics) {
+      return child;
+    }
+    switch (axisDirectionToAxis(details.direction)) {
+      case Axis.horizontal:
+        return child;
+      case Axis.vertical:
+        // Изолируем RawScrollbar от общего PrimaryScrollController: когда в Stack
+        // или IndexedStack одновременно смонтировано несколько ScrollView
+        // (вкладки + поверх них SingleShoppingListScreen), shared controller
+        // блокирует обновление ScrollbarPainter при positions.length > 1.
+        return PrimaryScrollController.none(
+          child: RawScrollbar(
+            thumbVisibility: false,
+            interactive: false,
+            thickness: 4.0,
+            radius: const Radius.circular(999),
+            crossAxisMargin: 2.5,
+            mainAxisMargin: 6.0,
+            minThumbLength: 36.0,
+            minOverscrollLength: 8.0,
+            fadeDuration: const Duration(milliseconds: 200),
+            timeToFade: const Duration(milliseconds: 900),
+            thumbColor: AppColors.textSecondary.withValues(alpha: 0.48),
+            child: child,
+          ),
+        );
+    }
   }
 }
 

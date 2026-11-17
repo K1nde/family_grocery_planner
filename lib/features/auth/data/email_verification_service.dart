@@ -46,16 +46,42 @@ class EmailVerificationService {
     });
   }
 
+  /// Проверяет введённый код на сервере и при передаче [password] создаёт
+  /// верифицированного пользователя на сервере. Бросает [AuthException] при ошибке.
+  Future<({bool verified, bool userCreated})> verifyCodeDetailed({
+    required String email,
+    required String inputCode,
+    String? password,
+    String? displayName,
+  }) async {
+    final payload = <String, dynamic>{
+      'email': email.trim().toLowerCase(),
+      'code': inputCode.trim(),
+      if (password != null) 'password': password,
+      if (displayName != null && displayName.trim().isNotEmpty)
+        'displayName': displayName.trim(),
+    };
+    final data = await _invoke('verifyEmailCode', payload);
+    return (
+      verified: data['verified'] == true,
+      userCreated: data['userCreated'] == true,
+    );
+  }
+
   /// Проверяет введённый код на сервере. Бросает [AuthException] при ошибке.
   Future<bool> verifyCode({
     required String email,
     required String inputCode,
+    String? password,
+    String? displayName,
   }) async {
-    final data = await _invoke('verifyEmailCode', {
-      'email': email.trim().toLowerCase(),
-      'code': inputCode.trim(),
-    });
-    return data['verified'] == true;
+    final result = await verifyCodeDetailed(
+      email: email,
+      inputCode: inputCode,
+      password: password,
+      displayName: displayName,
+    );
+    return result.verified;
   }
 
   Future<Map<String, dynamic>> _invoke(
@@ -93,6 +119,11 @@ class EmailVerificationService {
         return const AuthException(
           AuthErrorCode.emailAlreadyInUse,
           'This email is already registered',
+        );
+      case 'weak-password':
+        return const AuthException(
+          AuthErrorCode.weakPassword,
+          'Password must be at least 6 characters',
         );
       case 'invalid-code':
         return const AuthException(

@@ -14,8 +14,26 @@ const RATE_WINDOW_MS = 60 * 60 * 1000;
 const MAX_SENDS_PER_EMAIL = 5;
 /** Максимум отправок кода с одного IP в окно. */
 const MAX_SENDS_PER_IP = 20;
+/** Минимальная и максимальная длина пароля при регистрации. */
+const MIN_PASSWORD_LENGTH = 6;
+const MAX_PASSWORD_LENGTH = 128;
 
 const EMAIL_RE = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/;
+
+/** Проверяет корректность пароля (строка от 6 до 128 символов). */
+function validatePassword(value) {
+  return (
+    typeof value === 'string' &&
+    value.length >= MIN_PASSWORD_LENGTH &&
+    value.length <= MAX_PASSWORD_LENGTH
+  );
+}
+
+/** Нормализует отображаемое имя (тримминг, сжатие пробелов, максимум 80 символов). */
+function sanitizeDisplayName(value) {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/\s+/g, ' ').slice(0, 80);
+}
 
 /** Приводит email к нижнему регистру; возвращает null, если формат неверный. */
 function normalizeEmail(value) {
@@ -92,7 +110,11 @@ module.exports = {
   RATE_WINDOW_MS,
   MAX_SENDS_PER_EMAIL,
   MAX_SENDS_PER_IP,
+  MIN_PASSWORD_LENGTH,
+  MAX_PASSWORD_LENGTH,
   normalizeEmail,
+  validatePassword,
+  sanitizeDisplayName,
   generateCode,
   sha256Hex,
   hashCode,

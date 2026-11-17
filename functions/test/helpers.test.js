@@ -6,6 +6,8 @@ const assert = require('node:assert/strict');
 const {
   MAX_ATTEMPTS,
   normalizeEmail,
+  validatePassword,
+  sanitizeDisplayName,
   generateCode,
   hashCode,
   newSalt,
@@ -77,4 +79,20 @@ test('bumpWindow: счёт внутри окна и сброс после его
   assert.deepEqual(bumpWindow(undefined, undefined, now), { windowStart: now, count: 1 });
   assert.deepEqual(bumpWindow(now - 1000, 2, now), { windowStart: now - 1000, count: 3 });
   assert.deepEqual(bumpWindow(now - 4_000_000, 9, now), { windowStart: now, count: 1 });
+});
+
+test('validatePassword проверяет тип и длину пароля', () => {
+  assert.equal(validatePassword('123456'), true);
+  assert.equal(validatePassword('a'.repeat(128)), true);
+  assert.equal(validatePassword('12345'), false);
+  assert.equal(validatePassword('a'.repeat(129)), false);
+  assert.equal(validatePassword(123456), false);
+  assert.equal(validatePassword(null), false);
+});
+
+test('sanitizeDisplayName очищает пробелы и ограничивает длину', () => {
+  assert.equal(sanitizeDisplayName('  Анна   Иванова  '), 'Анна Иванова');
+  assert.equal(sanitizeDisplayName(null), '');
+  assert.equal(sanitizeDisplayName(42), '');
+  assert.equal(sanitizeDisplayName('a'.repeat(100)).length, 80);
 });

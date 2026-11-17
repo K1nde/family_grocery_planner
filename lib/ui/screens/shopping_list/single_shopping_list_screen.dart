@@ -19,12 +19,13 @@ import '../../../features/stores/models/app_store.dart';
 import '../../../features/stores/providers/stores_provider.dart';
 import '../../../features/stores/services/stores_service.dart';
 import '../../../features/tags/models/item_tag.dart';
+import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../../models/shopping_list.dart';
 import '../../../models/user_profile.dart';
 import '../../components/cards/swipeable_shopping_item_tile.dart';
-import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
+import '../../components/feedback/sync_status_banner.dart';
 import '../../components/fields/store_selector.dart';
 import '../../components/states/empty_state.dart';
 import '../../components/states/error_state.dart';
@@ -75,6 +76,23 @@ class _SingleShoppingListScreenState
   Set<String>? _selectedTagIds;
   GroupingMode _currentGrouping = GroupingMode.none;
 
+  final Set<String> _pendingDeleteItemIds = <String>{};
+  final Map<String, Timer> _pendingDeleteItemTimers = <String, Timer>{};
+  final Map<String, Future<void> Function()> _pendingDeleteItemCommits =
+      <String, Future<void> Function()>{};
+
+  bool _hadUnpurchasedItems = false;
+  bool _shouldCelebrateCompletion = false;
+
+  @override
+  void didUpdateWidget(covariant SingleShoppingListScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.shoppingList.id != widget.shoppingList.id) {
+      _hadUnpurchasedItems = false;
+      _shouldCelebrateCompletion = false;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -96,12 +114,94 @@ class _SingleShoppingListScreenState
 
   @override
   void dispose() {
+    for (final timer in _pendingDeleteItemTimers.values) {
+      timer.cancel();
+    }
+    _pendingDeleteItemTimers.clear();
+    for (final commit in _pendingDeleteItemCommits.values) {
+      unawaited(commit());
+    }
+    _pendingDeleteItemCommits.clear();
     _inlineAddFocusNode.removeListener(_onInlineFocusChanged);
     _inlineAddController.removeListener(_onInlineTextChanged);
     _inlineAddController.dispose();
     _inlineAddFocusNode.dispose();
     _backSlideController.dispose();
     super.dispose();
+  }
+
+  Future<void> _commitDeleteItem(String itemId) async {
+    _pendingDeleteItemTimers.remove(itemId)?.cancel();
+    final commit = _pendingDeleteItemCommits.remove(itemId);
+    if (commit == null) return;
+
+    try {
+      await commit();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _pendingDeleteItemIds.remove(itemId);
+        });
+        showAppSnackBar(context, context.l10n.updateStatusFailed);
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _pendingDeleteItemIds.remove(itemId);
+      });
+    }
+  }
+
+  void _deleteItemWithUndo(ShoppingItem item) {
+    final repo = ref.read(itemsRepositoryProvider);
+    final activityRepo = ref.read(familyActivityRepositoryProvider);
+    final finalFamilyId = widget.shoppingList.familyId;
+    final userProfile = ref.read(authStateProvider).value;
+
+    _pendingDeleteItemTimers.remove(item.id)?.cancel();
+
+    setState(() {
+      _pendingDeleteItemIds.add(item.id);
+    });
+
+    _pendingDeleteItemCommits[item.id] = () async {
+      await repo.deleteItem(
+        item.id,
+        familyId: finalFamilyId,
+      );
+      if (userProfile != null && finalFamilyId.isNotEmpty) {
+        final authorName = resolveDisplayName(userProfile);
+        await activityRepo.logItemDeleted(
+          familyId: finalFamilyId,
+          itemName: item.name,
+          authorId: userProfile.uid,
+          authorName: authorName,
+          authorAvatarIndex: userProfile.avatarIndex ?? 0,
+        );
+      }
+    };
+
+    _pendingDeleteItemTimers[item.id] = Timer(
+      const Duration(milliseconds: 4500),
+      () => unawaited(_commitDeleteItem(item.id)),
+    );
+
+    showAppSnackBar(
+      context,
+      '${context.l10n.itemDeletedSuccess}: ${item.name}',
+      actionLabel: context.l10n.undoAction,
+      onPressed: () {
+        _pendingDeleteItemTimers.remove(item.id)?.cancel();
+        _pendingDeleteItemCommits.remove(item.id);
+        if (mounted) {
+          setState(() {
+            _pendingDeleteItemIds.remove(item.id);
+          });
+        }
+      },
+    );
   }
 
   void _onEdgeDragStart(DragStartDetails details) {
@@ -212,27 +312,71 @@ class _SingleShoppingListScreenState
     return false;
   }
 
+  ShoppingItem _syncItemMetadata(
+    ShoppingItem item,
+    Map<String, ItemTag> tagsMap,
+    Map<String, String> storeRenames,
+    List<AppStore> allStores,
+  ) {
+    final tagId = item.tagId?.trim();
+    final liveTag =
+        (tagId != null && tagId.isNotEmpty) ? tagsMap[tagId] : null;
+    final effectiveStoreKey = item.storeKey.isNotEmpty
+        ? resolveSyncedStoreKey(item.storeKey, storeRenames, allStores)
+        : item.storeKey;
+
+    if (liveTag == null && effectiveStoreKey == item.storeKey) {
+      return item;
+    }
+
+    return item.copyWith(
+      storeKey: effectiveStoreKey,
+      tagName: liveTag?.name ?? item.tagName,
+      tagColor: liveTag?.colorValue ?? item.tagColor,
+    );
+  }
+
+  Set<String>? _normalizeSelectedStores(
+    Set<String>? selected,
+    Map<String, String> storeRenames,
+    List<AppStore> allStores,
+  ) {
+    if (selected == null || selected.isEmpty) {
+      return selected;
+    }
+    return selected.map((k) {
+      if (k == '__no_store__') return k;
+      final synced = resolveSyncedStoreKey(k, storeRenames, allStores);
+      return synced.isNotEmpty ? synced.trim().toLowerCase() : k;
+    }).toSet();
+  }
+
   List<ShoppingItem> _getVisibleItems(
     List<ShoppingItem> items,
     List<AppStore> allStores,
+    Map<String, String> storeRenames,
   ) {
-    var filtered = List.of(items);
+    var filtered =
+        items.where((i) => !_pendingDeleteItemIds.contains(i.id)).toList();
 
-    if (_selectedStoreKeys != null && _selectedStoreKeys!.isNotEmpty) {
+    final selectedStores =
+        _normalizeSelectedStores(_selectedStoreKeys, storeRenames, allStores);
+    if (selectedStores != null && selectedStores.isNotEmpty) {
       filtered = filtered.where((item) {
-        final rawKey = item.storeKey.trim();
-        final extractedName = rawKey.isNotEmpty
-            ? StoresService.extractStoreName(rawKey).trim()
-            : '';
+        final extractedName = resolveSyncedStoreKey(
+          item.storeKey,
+          storeRenames,
+          allStores,
+        );
         final key = extractedName.toLowerCase();
         final isNoStore = key.isEmpty ||
             key == 'without_store' ||
             key == 'other' ||
             key == 'другой';
-        if (isNoStore && _selectedStoreKeys!.contains('__no_store__')) {
+        if (isNoStore && selectedStores.contains('__no_store__')) {
           return true;
         }
-        return _selectedStoreKeys!.contains(key);
+        return selectedStores.contains(key);
       }).toList();
     }
 
@@ -325,15 +469,32 @@ class _SingleShoppingListScreenState
     final userProfile = ref.read(authStateProvider).value;
     final authorName = resolveDisplayName(userProfile);
 
-    final defaultStoreKey = (_selectedStoreKeys != null &&
-            _selectedStoreKeys!.length == 1 &&
-            _selectedStoreKeys!.first != '__no_store__')
-        ? _selectedStoreKeys!.first
+    final storeRenames = ref.read(storeRenamesProvider);
+    final allStores = ref.read(allStoresProvider);
+    final tagsMap = {for (final t in ref.read(customTagsProvider)) t.id: t};
+    final normalizedSelectedStores = _normalizeSelectedStores(
+      _selectedStoreKeys,
+      storeRenames,
+      allStores,
+    );
+
+    final defaultStoreKey = (normalizedSelectedStores != null &&
+            normalizedSelectedStores.length == 1 &&
+            normalizedSelectedStores.first != '__no_store__')
+        ? resolveSyncedStoreKey(
+            normalizedSelectedStores.first,
+            storeRenames,
+            allStores,
+          )
         : '';
 
-    final effectiveStoreKey = _quickStoreName ?? defaultStoreKey;
+    final effectiveStoreKey =
+        (_quickStoreName != null && _quickStoreName!.isNotEmpty)
+            ? resolveSyncedStoreKey(_quickStoreName!, storeRenames, allStores)
+            : defaultStoreKey;
     final effectiveQuantity = _quickQuantity;
-    final effectiveTag = _quickTag;
+    final effectiveTag =
+        _quickTag != null ? (tagsMap[_quickTag!.id] ?? _quickTag) : null;
 
     final newItem = ShoppingItem(
       id: '',
@@ -435,13 +596,23 @@ class _SingleShoppingListScreenState
     ItemInputMode mode = ItemInputMode.manual,
     String? initialName,
   }) async {
+    final storeRenames = ref.read(storeRenamesProvider);
+    final allStores = ref.read(allStoresProvider);
+    final tagsMap = {for (final t in ref.read(customTagsProvider)) t.id: t};
+    final syncedInitialStoreKey =
+        (_quickStoreName != null && _quickStoreName!.isNotEmpty)
+            ? resolveSyncedStoreKey(_quickStoreName!, storeRenames, allStores)
+            : _quickStoreName;
+    final syncedInitialTag =
+        _quickTag != null ? (tagsMap[_quickTag!.id] ?? _quickTag) : null;
+
     final result = await ItemFormScreen.show(
       context,
       initialMode: mode,
       initialName: initialName,
       initialQuantity: _quickQuantity > 1 ? _quickQuantity : null,
-      initialStoreKey: _quickStoreName,
-      initialTag: _quickTag,
+      initialStoreKey: syncedInitialStoreKey,
+      initialTag: syncedInitialTag,
       onSaveAndContinue: (itemData) async {
         await _persistNewItemFromMap(itemData);
         _inlineAddController.clear();
@@ -631,6 +802,8 @@ class _SingleShoppingListScreenState
   List<Widget> _buildGroupedSlivers(
     List<ShoppingItem> items,
     List<AppStore> allStores,
+    Map<String, String> storeRenames,
+    Map<String, ItemTag> tagsMap,
     UserProfile? currentUser,
     List<Map<String, dynamic>> familyMembers,
   ) {
@@ -673,7 +846,7 @@ class _SingleShoppingListScreenState
       for (final item in items) {
         final rawKey = item.storeKey.trim();
         final extractedName = rawKey.isNotEmpty
-            ? StoresService.extractStoreName(rawKey).trim()
+            ? resolveSyncedStoreKey(rawKey, storeRenames, allStores).trim()
             : '';
         final lower = extractedName.toLowerCase();
         final String groupKey;
@@ -716,9 +889,13 @@ class _SingleShoppingListScreenState
           groupTitle = context.l10n.untagged;
           dotColor = AppColors.textTertiary;
         } else {
-          groupTitle = groupItems.first.tagName ?? context.l10n.tagLabel;
-          if (groupItems.first.tagColor != null) {
-            dotColor = Color(groupItems.first.tagColor!);
+          final liveTag = tagsMap[key];
+          groupTitle =
+              liveTag?.name ?? groupItems.first.tagName ?? context.l10n.tagLabel;
+          final effectiveColorValue =
+              liveTag?.colorValue ?? groupItems.first.tagColor;
+          if (effectiveColorValue != null) {
+            dotColor = Color(effectiveColorValue);
           } else {
             dotColor = AppColors.textTertiary;
           }
@@ -806,37 +983,7 @@ class _SingleShoppingListScreenState
           isLast: isLast,
           authorIcon: _resolveAuthorIcon(item, currentUser, familyMembers),
           onToggle: () => _toggleItem(item),
-          onDelete: () async {
-            final confirmed = await showAppConfirmDialog(
-              context,
-              title: context.l10n.deleteItemDialogTitle,
-              message: '"${item.name}" ${context.l10n.deleteItemDialogMessage}',
-              confirmLabel: context.l10n.deleteAction,
-              cancelLabel: context.l10n.cancel,
-              isDestructive: true,
-            );
-            if (confirmed == true) {
-              final repo = ref.read(itemsRepositoryProvider);
-              final finalFamilyId = widget.shoppingList.familyId;
-              await repo.deleteItem(
-                item.id,
-                familyId: finalFamilyId,
-              );
-
-              final userProfile = ref.read(authStateProvider).value;
-              if (userProfile != null && finalFamilyId.isNotEmpty) {
-                final authorName = resolveDisplayName(userProfile);
-
-                await ref.read(familyActivityRepositoryProvider).logItemDeleted(
-                      familyId: finalFamilyId,
-                      itemName: item.name,
-                      authorId: userProfile.uid,
-                      authorName: authorName,
-                      authorAvatarIndex: userProfile.avatarIndex ?? 0,
-                    );
-              }
-            }
-          },
+          onDelete: () => _deleteItemWithUndo(item),
           onTap: () => _editItem(item),
         ),
       ),
@@ -846,6 +993,9 @@ class _SingleShoppingListScreenState
   @override
   Widget build(BuildContext context) {
     final allStores = ref.watch(allStoresProvider);
+    final allTags = ref.watch(customTagsProvider);
+    final storeRenames = ref.watch(storeRenamesProvider);
+    final tagsMap = {for (final t in allTags) t.id: t};
     final itemsAsync = ref.watch(itemsByListStreamProvider((
       familyId: widget.shoppingList.familyId,
       listId: widget.shoppingList.id,
@@ -901,7 +1051,20 @@ class _SingleShoppingListScreenState
                       listId: widget.shoppingList.id,
                     ))),
                   ),
-                  data: (items) => _buildContent(items, allStores),
+                  data: (items) => _buildContent(
+                    items
+                        .where((i) => !_pendingDeleteItemIds.contains(i.id))
+                        .map((i) => _syncItemMetadata(
+                              i,
+                              tagsMap,
+                              storeRenames,
+                              allStores,
+                            ))
+                        .toList(),
+                    allStores,
+                    tagsMap,
+                    storeRenames,
+                  ),
                 ),
               ),
             ),
@@ -926,14 +1089,46 @@ class _SingleShoppingListScreenState
     );
   }
 
-  Widget _buildContent(List<ShoppingItem> items, List<AppStore> allStores) {
+  Widget _buildContent(
+    List<ShoppingItem> items,
+    List<AppStore> allStores,
+    Map<String, ItemTag> tagsMap,
+    Map<String, String> storeRenames,
+  ) {
     final currentUser = ref.watch(authStateProvider).value;
     final familyMembers =
         ref.watch(familyMembersStreamProvider).value ?? const [];
     final isFiltered = _isFiltered(allStores);
-    final visibleItems = _getVisibleItems(items, allStores);
+    final visibleItems = _getVisibleItems(items, allStores, storeRenames);
+    final normalizedSelectedStores = _normalizeSelectedStores(
+      _selectedStoreKeys,
+      storeRenames,
+      allStores,
+    );
+    final effectiveQuickTag =
+        _quickTag != null ? (tagsMap[_quickTag!.id] ?? _quickTag) : null;
+    final effectiveQuickStoreName =
+        (_quickStoreName != null && _quickStoreName!.isNotEmpty)
+            ? resolveSyncedStoreKey(_quickStoreName!, storeRenames, allStores)
+            : _quickStoreName;
     final pendingItems = visibleItems.where((item) => !item.isDone).toList();
     final purchasedItems = visibleItems.where((item) => item.isDone).toList();
+
+    final unfilteredActiveItems = items
+        .where((item) => !_pendingDeleteItemIds.contains(item.id))
+        .toList();
+    final unfilteredPendingCount =
+        unfilteredActiveItems.where((item) => !item.isDone).length;
+    final unfilteredPurchasedCount =
+        unfilteredActiveItems.where((item) => item.isDone).length;
+
+    if (unfilteredPendingCount > 0) {
+      _hadUnpurchasedItems = true;
+      _shouldCelebrateCompletion = false;
+    } else if (unfilteredPurchasedCount > 0 && _hadUnpurchasedItems) {
+      _hadUnpurchasedItems = false;
+      _shouldCelebrateCompletion = true;
+    }
 
     final pendingTotal = pendingItems.fold<double>(
       0.0,
@@ -965,8 +1160,18 @@ class _SingleShoppingListScreenState
                 constraints: const BoxConstraints(
                   maxWidth: AppSpacing.maxContentWidth,
                 ),
-                child: CustomScrollView(
-              scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
+                child: Builder(
+                  builder: (context) {
+                    final mediaQuery = MediaQuery.of(context);
+                    return MediaQuery(
+                      data: mediaQuery.copyWith(
+                        padding: mediaQuery.padding.copyWith(
+                          bottom: MediaQuery.paddingOf(context).bottom + 72.0,
+                        ),
+                      ),
+                      child: CustomScrollView(
+                        primary: false,
+                        scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
               keyboardDismissBehavior:
                   ScrollViewKeyboardDismissBehavior.onDrag,
               physics: visibleItems.isEmpty
@@ -981,6 +1186,10 @@ class _SingleShoppingListScreenState
                 ),
               ),
 
+              const SliverToBoxAdapter(
+                child: SyncStatusBanner(),
+              ),
+
               // Панель фильтрации и группировки Notion
               if (items.isNotEmpty)
                 SliverToBoxAdapter(
@@ -993,7 +1202,7 @@ class _SingleShoppingListScreenState
                       currentGrouping: _currentGrouping,
                       onGroupingChanged: (mode) =>
                           setState(() => _currentGrouping = mode),
-                      selectedStores: _selectedStoreKeys,
+                      selectedStores: normalizedSelectedStores,
                       selectedTags: _selectedTagIds,
                       selectedAuthors: _selectedAuthors,
                       onStoresChanged: (stores) =>
@@ -1100,6 +1309,7 @@ class _SingleShoppingListScreenState
                       child: EmptyState(
                         imageAsset: MascotAssets.allDone,
                         title: context.l10n.allPurchasedDone,
+                        celebrate: _shouldCelebrateCompletion && !isFiltered,
                       ),
                     ),
                   )
@@ -1107,6 +1317,8 @@ class _SingleShoppingListScreenState
                   ..._buildGroupedSlivers(
                     pendingItems,
                     allStores,
+                    storeRenames,
+                    tagsMap,
                     currentUser,
                     familyMembers,
                   ),
@@ -1199,6 +1411,9 @@ class _SingleShoppingListScreenState
               ],
             ],
           ),
+                    );
+                  },
+                ),
         ),
       ),
     ),
@@ -1211,8 +1426,8 @@ class _SingleShoppingListScreenState
           hasInlineText: _hasInlineText,
           isInlineAddFocused: _isInlineAddFocused,
           quickQuantity: _quickQuantity,
-          quickStoreName: _quickStoreName,
-          quickTag: _quickTag,
+          quickStoreName: effectiveQuickStoreName,
+          quickTag: effectiveQuickTag,
           onQuantityChanged: (qty) => setState(() => _quickQuantity = qty),
           onStoreChanged: (store) => setState(() => _quickStoreName = store),
           onTagChanged: (tag) => setState(() => _quickTag = tag),

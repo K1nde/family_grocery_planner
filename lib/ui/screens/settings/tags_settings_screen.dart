@@ -114,29 +114,32 @@ class _TagsSettingsScreenState extends ConsumerState<TagsSettingsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              // Цветной кружок тега в Notion-стиле
-              Container(
-                width: 14,
-                height: 14,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 12),
-
-              // Название тега
+              // Единый Notion-чип тега
               Expanded(
-                child: Text(
-                  tag.name,
-                  style: AppTextStyles.bodyPrimary.copyWith(
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      tag.name,
+                      style: AppTextStyles.bodyPrimary.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 8),
 
               // Иконка перехода к редактированию в стиле Notion
               const Icon(

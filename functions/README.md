@@ -6,7 +6,7 @@
 | Функция | Что делает |
 |---|---|
 | `requestEmailCode({email, locale})` | Проверяет, что email свободен (Firebase Auth), применяет лимиты, генерирует код, хранит **хэш**, отправляет письмо через Brevo. Код клиенту не возвращается. |
-| `verifyEmailCode({email, code})` | Сверяет код (срок 10 мин, 5 попыток), при успехе удаляет запись. |
+| `verifyEmailCode({email, code, password?, displayName?})` | Сверяет код (срок 10 мин, 5 попыток), удаляет запись и при наличии `password` сразу создаёт на сервере пользователя с `emailVerified: true` и профиль в Firestore. |
 
 Лимиты: пауза 60 с между отправками, 5 отправок/час на email, 20/час на IP.
 Ошибки возвращаются как `HttpsError` с `details.reason`.
@@ -29,8 +29,5 @@ firebase deploy --only functions,firestore:rules
 
 ## Ограничения
 
-* Клиент по-прежнему создаёт аккаунт через `createUserWithEmailAndPassword`, поэтому
-  Firebase Auth сам по себе не запретит регистрацию в обход проверки кода. Жёсткое
-  принуждение даёт Identity Platform blocking function `beforeCreate`
-  (требует апгрейда Auth до Identity Platform) либо вход через Apple/Google.
+* `verifyEmailCode` создаёт аккаунт через Admin SDK (`emailVerified: true`) на сервере. Для полной защиты базы от регистрации в обход проверки кода (напрямую через клиентский API Firebase Auth) добавьте проверку `request.auth.token.email_verified == true` в `firestore.rules` или используйте Identity Platform blocking function `beforeCreate`.
 * Для защиты от ботов подключите Firebase App Check и раскомментируйте `enforceAppCheck`.

@@ -138,6 +138,13 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
       return;
     }
 
+    if (name.length > 8) {
+      setState(() {
+        _errorText = context.l10n.tagNameTooLongError;
+      });
+      return;
+    }
+
     final customStores = ref.read(customStoresProvider);
 
     if (_isEditing) {
@@ -285,9 +292,9 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
             focusNode: _nameFocusNode,
             onTapOutside: (_) =>
                 FocusManager.instance.primaryFocus?.unfocus(),
-            maxLength: 30,
+            maxLength: 8,
             inputFormatters: [
-              LengthLimitingTextInputFormatter(30),
+              LengthLimitingTextInputFormatter(8),
             ],
             style: AppTextStyles.titleMedium.copyWith(
               fontWeight: FontWeight.w700,

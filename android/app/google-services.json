@@ -12,7 +12,20 @@
           "package_name": "com.K1nde.family_grocery_planner"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "58227914220-emb4dc9kqid95me7p4hstfv4070n95ed.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.K1nde.family_grocery_planner",
+            "certificate_hash": "c3efbcc742d9c6e12dde4eab9874046cf48a93a3"
+          }
+        },
+        {
+          "client_id": "58227914220-oaepfd4hjdimi0g3cdsulgoeggrd8q6a.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBMMIlSLUX-AkKBrNwk9TAJJQMMuifk7nc"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "58227914220-oaepfd4hjdimi0g3cdsulgoeggrd8q6a.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "58227914220-jptu863plc29g3ll4pql3qu7n0lt9548.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.familyGroceryPlanner"
+              }
+            }
+          ]
         }
       }
     }

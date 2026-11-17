@@ -225,7 +225,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get purchasedSection => 'PURCHASED';
 
   @override
-  String get allPurchasedDone => 'All planned items are purchased! 🎉';
+  String get allPurchasedDone => 'All planned items are purchased';
 
   @override
   String get emptyShoppingListTitle => 'Shopping list is empty';
@@ -1103,7 +1103,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagNameEmptyError => 'Enter tag name';
 
   @override
-  String get tagNameTooLongError => 'Maximum 10 characters';
+  String get tagNameTooLongError => 'Maximum 8 characters';
 
   @override
   String get tagAlreadyExists => 'A tag with this name already exists';
@@ -1546,7 +1546,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get todaySummaryAllDone => 'All shopping for today is done ✨';
+  String get todaySummaryAllDone => 'All shopping for today is done';
 
   @override
   String todayProgressText(int bought, int total) {
@@ -1614,4 +1614,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get listTotalPrefix => 'Total:';
+
+  @override
+  String get offlineSyncStatus => 'Offline · changes saved on device';
+
+  @override
+  String get syncingStatus => 'Syncing changes…';
+
+  @override
+  String get shareInviteLinkButton => 'Share invite link';
+
+  @override
+  String shareInviteMessage(String familyName, String code, String link) {
+    return 'Join our family «$familyName» in Sambag!\n\nOpen link: $link\nOr enter invite code: $code';
+  }
+
+  @override
+  String get scanQrToJoinHint =>
+      'Scan with camera to join without typing the code';
+
+  @override
+  String get scanQrInviteButton => 'Scan QR code';
+
+  @override
+  String get scanQrInviteDialogTitle => 'Scan Family QR Code';
+
+  @override
+  String get scanQrInviteDialogHint =>
+      'Point the camera at the QR code on a family member\'s screen';
+
+  @override
+  String get inviteViaLinkOrQr => 'Invite via link or QR';
+
+  @override
+  String get inviteLinkCopiedSuccess => 'Invite link copied';
+
+  @override
+  String get invalidQrInviteError =>
+      'QR code does not contain a valid family invite';
+
+  @override
+  String get leaveFamilyAction => 'Leave family';
+
+  @override
+  String get leaveFamilyConfirmButton => 'Leave';
+
+  @override
+  String get leaveFamilyDialogTitle => 'Leave family?';
+
+  @override
+  String leaveFamilyDialogMessageMember(String familyName) {
+    return 'You will leave «$familyName». Afterwards, you can create your own family or join another one by link or QR code.';
+  }
+
+  @override
+  String leaveFamilyDialogMessageCreatorWithMembers(String familyName) {
+    return 'You will leave «$familyName», and creator rights will be transferred to another family member.';
+  }
+
+  @override
+  String leaveFamilyDialogMessageCreatorAlone(String familyName) {
+    return 'You are the only member of «$familyName». Leaving will delete this family, and you can create a new one or join another.';
+  }
 }

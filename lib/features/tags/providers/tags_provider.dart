@@ -1,20 +1,28 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../family/presentation/providers/family_providers.dart';
+import '../../items/providers/items_providers.dart';
 import '../models/item_tag.dart';
 import '../services/tags_service.dart';
 
+bool get _isFirebaseInitialized => Firebase.apps.isNotEmpty;
+
 /// Провайдер экземпляра сервиса тегов
 final tagsServiceProvider = Provider<TagsService>((ref) {
-  final familyRepo = ref.watch(familyRepositoryProvider);
+  final familyRepo =
+      _isFirebaseInitialized ? ref.watch(familyRepositoryProvider) : null;
   return TagsService(familyRepository: familyRepo);
 });
 
 /// Нотификатор управления пользовательскими тегами семьи
 class CustomTagsNotifier extends Notifier<List<ItemTag>> {
+  int _initGeneration = 0;
+
   @override
   List<ItemTag> build() {
-    final family = ref.watch(currentFamilyProvider).value;
+    final family =
+        _isFirebaseInitialized ? ref.watch(currentFamilyProvider).value : null;
     final familyTagsRaw = family?.customTags ?? [];
     final parsed = <ItemTag>[];
     for (final raw in familyTagsRaw) {
@@ -26,24 +34,35 @@ class CustomTagsNotifier extends Notifier<List<ItemTag>> {
   }
 
   Future<void> _init(List<ItemTag> familyTags) async {
+    final generation = ++_initGeneration;
     final service = ref.read(tagsServiceProvider);
     final localRaw = await service.getLocalCustomTags();
+    if (generation != _initGeneration) return;
 
-    final map = <String, ItemTag>{};
-    for (final t in familyTags) {
-      final key = t.name.trim().toLowerCase();
-      if (key.isNotEmpty) map[key] = t;
-    }
+    final mapById = <String, ItemTag>{};
     for (final raw in localRaw) {
       final tag = ItemTag.fromRaw(raw);
-      if (tag != null) {
-        final key = tag.name.trim().toLowerCase();
-        if (key.isNotEmpty && !map.containsKey(key)) {
-          map[key] = tag;
-        }
+      if (tag != null && tag.id.isNotEmpty) {
+        mapById[tag.id] = tag;
       }
     }
-    state = map.values.toList();
+    for (final t in familyTags) {
+      if (t.id.isNotEmpty) {
+        mapById.putIfAbsent(t.id, () => t);
+      }
+    }
+    state = mapById.values.toList();
+  }
+
+  String? _resolveFamilyId() {
+    if (!_isFirebaseInitialized) return null;
+    final family = ref.read(currentFamilyProvider).value;
+    final activeListFamilyId = ref.read(activeShoppingListProvider)?.familyId;
+    return family?.id ??
+        ref.read(currentFamilyIdProvider) ??
+        (activeListFamilyId != null && activeListFamilyId.isNotEmpty
+            ? activeListFamilyId
+            : null);
   }
 
   /// Добавляет новый тег
@@ -51,9 +70,9 @@ class CustomTagsNotifier extends Notifier<List<ItemTag>> {
     final cleanName = name.trim();
     if (cleanName.isEmpty) return false;
 
+    _initGeneration++;
     final service = ref.read(tagsServiceProvider);
-    final family = ref.read(currentFamilyProvider).value;
-    final familyId = family?.id;
+    final familyId = _resolveFamilyId();
 
     final updated = await service.addTag(
       name: cleanName,
@@ -68,9 +87,9 @@ class CustomTagsNotifier extends Notifier<List<ItemTag>> {
 
   /// Удаляет тег по id
   Future<void> deleteTag(String tagId) async {
+    _initGeneration++;
     final service = ref.read(tagsServiceProvider);
-    final family = ref.read(currentFamilyProvider).value;
-    final familyId = family?.id;
+    final familyId = _resolveFamilyId();
 
     final updated = await service.deleteTag(
       tagId: tagId,
@@ -83,9 +102,11 @@ class CustomTagsNotifier extends Notifier<List<ItemTag>> {
 
   /// Обновляет тег
   Future<void> updateTag(ItemTag updatedTag) async {
+    _initGeneration++;
     final service = ref.read(tagsServiceProvider);
-    final family = ref.read(currentFamilyProvider).value;
-    final familyId = family?.id;
+    final familyId = _resolveFamilyId();
+    final itemsRepo =
+        _isFirebaseInitialized ? ref.read(itemsRepositoryProvider) : null;
 
     final updated = await service.updateTag(
       updatedTag: updatedTag,
@@ -94,6 +115,19 @@ class CustomTagsNotifier extends Notifier<List<ItemTag>> {
     );
 
     state = updated;
+
+    if (itemsRepo != null && familyId != null && familyId.isNotEmpty) {
+      final syncedTag =
+          updated.where((t) => t.id == updatedTag.id).firstOrNull ?? updatedTag;
+      try {
+        await itemsRepo.updateItemsTag(
+          familyId: familyId,
+          tagId: syncedTag.id,
+          newName: syncedTag.name,
+          newColor: syncedTag.colorValue,
+        );
+      } catch (_) {}
+    }
   }
 }
 

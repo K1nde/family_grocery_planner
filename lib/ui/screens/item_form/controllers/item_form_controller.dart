@@ -10,6 +10,8 @@ import '../../../../features/items/providers/item_suggestions_provider.dart';
 import '../../../../features/items/services/barcode_catalog_service.dart';
 import '../../../../features/items/services/voice_item_parser.dart';
 import '../../../../features/items/utils/product_icon_resolver.dart';
+import '../../../../features/stores/models/app_store.dart';
+import '../../../../features/stores/providers/stores_provider.dart';
 import '../../../../models/shopping_item.dart';
 import '../../../../features/tags/models/item_tag.dart';
 
@@ -536,6 +538,9 @@ class ItemFormController extends ChangeNotifier {
 
   Map<String, Object?>? prepareSaveResult({
     required GlobalKey<FormState> formKey,
+    List<ItemTag>? availableTags,
+    Map<String, String>? storeRenames,
+    List<AppStore>? allStores,
   }) {
     if (currentMode == ItemInputMode.voice && parsedVoiceItems.length > 1) {
       return <String, Object?>{
@@ -577,19 +582,30 @@ class ItemFormController extends ChangeNotifier {
           .ignore();
     }
 
-    final effectiveStoreKey = (selectedStoreName != null &&
+    final rawStoreKey = (selectedStoreName != null &&
             selectedStoreName!.isNotEmpty)
         ? selectedStoreName!
         : (selectedStore?.name ?? '');
+    final effectiveStoreKey = (rawStoreKey.isNotEmpty &&
+            storeRenames != null &&
+            allStores != null)
+        ? resolveSyncedStoreKey(rawStoreKey, storeRenames, allStores)
+        : rawStoreKey;
+    final effectiveTag = (selectedTag != null && availableTags != null)
+        ? availableTags.where((t) => t.id == selectedTag!.id).firstOrNull ??
+            selectedTag
+        : selectedTag;
 
     return <String, Object?>{
       'name': name,
       'quantity': quantity,
-      'store': selectedStore,
+      'store': effectiveStoreKey.isEmpty
+          ? selectedStore
+          : (storeKeyToType(effectiveStoreKey) ?? selectedStore),
       'storeKey': effectiveStoreKey,
-      'tagId': selectedTag?.id,
-      'tagName': selectedTag?.name,
-      'tagColor': selectedTag?.colorValue,
+      'tagId': effectiveTag?.id,
+      'tagName': effectiveTag?.name,
+      'tagColor': effectiveTag?.colorValue,
       'price': price,
       'note': note.isEmpty ? null : note,
       'imageUrl': selectedImageUrl,

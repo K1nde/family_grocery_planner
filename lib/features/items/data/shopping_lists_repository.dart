@@ -145,6 +145,32 @@ class ShoppingListsRepository {
     } catch (_) {}
   }
 
+  /// Восстанавливает состояние списка и индивидуальные статусы isDone его товаров (для Undo).
+  Future<void> restoreListDoneSnapshot({
+    required String familyId,
+    required String listId,
+    required bool previousListDone,
+    required Map<String, bool> previousItemDoneStates,
+  }) async {
+    final batch = _firestore.batch();
+    batch.update(_listsCol(familyId).doc(listId), {
+      'isDone': previousListDone,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    final itemsCol = _firestore
+        .collection('families')
+        .doc(familyId)
+        .collection('items');
+    for (final entry in previousItemDoneStates.entries) {
+      batch.update(itemsCol.doc(entry.key), {
+        'isDone': entry.value,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  }
+
   /// Поместить список в архив или восстановить из архива
   Future<void> archiveList({
     required String familyId,

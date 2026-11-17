@@ -95,7 +95,7 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
       return;
     }
 
-    if (name.length > 10) {
+    if (name.length > 8) {
       setState(() {
         _errorText = context.l10n.tagNameTooLongError;
       });
@@ -205,9 +205,9 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
             focusNode: _nameFocusNode,
             onTapOutside: (_) =>
                 FocusManager.instance.primaryFocus?.unfocus(),
-            maxLength: 10,
+            maxLength: 8,
             inputFormatters: [
-              LengthLimitingTextInputFormatter(10),
+              LengthLimitingTextInputFormatter(8),
             ],
             style: AppTextStyles.titleMedium.copyWith(
               fontWeight: FontWeight.w700,

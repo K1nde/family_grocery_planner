@@ -10,6 +10,8 @@ const {
   MAX_SENDS_PER_EMAIL,
   MAX_SENDS_PER_IP,
   normalizeEmail,
+  validatePassword,
+  sanitizeDisplayName,
   generateCode,
   sha256Hex,
   hashCode,
@@ -27,7 +29,7 @@ const BREVO_API_KEY = defineSecret('BREVO_API_KEY');
 // Не секретные параметры: functions/.env (см. functions/.env.example)
 const SENDER_EMAIL = defineString('SENDER_EMAIL');
 const SENDER_NAME = defineString('SENDER_NAME', {
-  default: 'Family Grocery Planner',
+  default: 'Sambag',
 });
 
 const REGION = 'us-central1';
@@ -153,7 +155,8 @@ exports.requestEmailCode = onCall(
 
 /**
  * Шаг 2. Проверяет код. Считает попытки, учитывает срок жизни,
- * при успехе одноразово удаляет запись.
+ * при успехе одноразово удаляет запись и (если передан password)
+ * создаёт верифицированного пользователя в Firebase Auth и профиль в Firestore.
  */
 exports.verifyEmailCode = onCall(
   {
@@ -164,11 +167,21 @@ exports.verifyEmailCode = onCall(
   async (request) => {
     const email = normalizeEmail(request.data?.email);
     const code = request.data?.code;
+    const hasPassword =
+      request.data?.password !== undefined && request.data?.password !== null;
+
     if (!email) {
       throw fail('invalid-argument', 'invalid-email', 'Invalid email address');
     }
     if (typeof code !== 'string' || !/^\d{6}$/.test(code)) {
       throw fail('invalid-argument', 'invalid-code', 'Invalid verification code');
+    }
+    if (hasPassword && !validatePassword(request.data.password)) {
+      throw fail(
+        'invalid-argument',
+        'weak-password',
+        'Password must be at least 6 characters',
+      );
     }
 
     const ref = db.collection('email_verifications').doc(sha256Hex(email));
@@ -191,16 +204,55 @@ exports.verifyEmailCode = onCall(
       return verdict.status;
     });
 
-    switch (result) {
-      case 'ok':
-        return { verified: true };
-      case 'too-many-attempts':
-        throw fail('resource-exhausted', 'too-many-attempts', 'Too many failed attempts');
-      case 'expired':
-        throw fail('failed-precondition', 'code-expired', 'Code has expired');
-      default:
-        // 'invalid' и 'not-found' неотличимы для клиента.
-        throw fail('permission-denied', 'invalid-code', 'Invalid verification code');
+    if (result !== 'ok') {
+      switch (result) {
+        case 'too-many-attempts':
+          throw fail('resource-exhausted', 'too-many-attempts', 'Too many failed attempts');
+        case 'expired':
+          throw fail('failed-precondition', 'code-expired', 'Code has expired');
+        default:
+          // 'invalid' и 'not-found' неотличимы для клиента.
+          throw fail('permission-denied', 'invalid-code', 'Invalid verification code');
+      }
     }
+
+    if (!hasPassword) {
+      return { verified: true, userCreated: false };
+    }
+
+    const displayName = sanitizeDisplayName(request.data?.displayName);
+    let userRecord;
+    try {
+      userRecord = await admin.auth().createUser({
+        email,
+        password: request.data.password,
+        emailVerified: true,
+        ...(displayName ? { displayName } : {}),
+      });
+    } catch (e) {
+      if (e?.code === 'auth/email-already-exists') {
+        throw fail('already-exists', 'email-already-in-use', 'Email already registered');
+      }
+      if (e?.code === 'auth/invalid-password' || e?.code === 'auth/weak-password') {
+        throw fail(
+          'invalid-argument',
+          'weak-password',
+          'Password must be at least 6 characters',
+        );
+      }
+      console.error('createUser failed', e?.code);
+      throw new HttpsError('internal', 'Internal error');
+    }
+
+    await db.collection('users').doc(userRecord.uid).set({
+      uid: userRecord.uid,
+      email,
+      displayName,
+      familyId: null,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    return { verified: true, userCreated: true, uid: userRecord.uid };
   },
 );

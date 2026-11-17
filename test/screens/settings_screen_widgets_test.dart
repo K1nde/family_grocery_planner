@@ -36,6 +36,21 @@ class MockCustomTagsNotifier extends CustomTagsNotifier {
   }
 }
 
+class _TestSettingsController extends SettingsController {
+  String? updatedFamilyId;
+  String? updatedFamilyName;
+
+  @override
+  Future<void> updateFamilyName({
+    required WidgetRef ref,
+    required String familyId,
+    required String newName,
+  }) async {
+    updatedFamilyId = familyId;
+    updatedFamilyName = newName;
+  }
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -73,8 +88,8 @@ void main() {
   });
 
   group('SettingsFamilyCard Tests', () {
-    testWidgets('renders family name, invite code chip, and members list', (tester) async {
-      final controller = SettingsController();
+    testWidgets('renders family card and supports inline rename in header row', (tester) async {
+      final controller = _TestSettingsController();
       final family = Family(
         id: 'fam_1',
         name: 'Семья Смирновых',
@@ -122,9 +137,58 @@ void main() {
 
       expect(find.text('СЕМЕЙНОЕ ПРОСТРАНСТВО'), findsOneWidget);
       expect(find.text('Семья Смирновых'), findsOneWidget);
-      expect(find.text('Код: SMIRN1'), findsOneWidget);
+      expect(find.text('Код: SMIRN1'), findsNothing);
       expect(find.text('Иван (Вы)'), findsOneWidget);
       expect(find.text('Ольга'), findsOneWidget);
+      expect(find.text('Пригласить по ссылке или QR'), findsOneWidget);
+      expect(find.text('Покинуть семью'), findsOneWidget);
+
+      final initialCardSize = tester.getSize(find.byType(SettingsFamilyCard));
+
+      // Нажатие на иконку редактирования включает инлайн-редактирование без диалога
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.byType(SettingsFamilyCard)), equals(initialCardSize));
+      expect(find.text('Переименовать семью'), findsNothing);
+      final inlineFieldFinder = find.descendant(
+        of: find.byType(SettingsFamilyCard),
+        matching: find.byType(TextField),
+      );
+      final checkButtonFinder = find.descendant(
+        of: find.byType(SettingsFamilyCard),
+        matching: find.byIcon(Icons.check_rounded),
+      );
+      expect(inlineFieldFinder, findsOneWidget);
+      expect(checkButtonFinder, findsOneWidget);
+
+      // Проверяем ограничение в 30 символов
+      const longName = 'Очень длинное название нашей большой семьи 12345';
+      await tester.enterText(inlineFieldFinder, longName);
+      await tester.pump();
+
+      final textField = tester.widget<TextField>(inlineFieldFinder);
+      final enteredText = textField.controller?.text ?? '';
+      expect(enteredText.length, 30);
+
+      // Подтверждение по кнопке с галочкой (реалистичный down -> frame -> up)
+      // сохраняет название и не открывает редактирование заново
+      final gesture = await tester.startGesture(
+        tester.getCenter(checkButtonFinder),
+      );
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.byType(SettingsFamilyCard)), equals(initialCardSize));
+      expect(inlineFieldFinder, findsNothing);
+      expect(controller.updatedFamilyId, 'fam_1');
+      expect(controller.updatedFamilyName, enteredText.trim());
+
+      // Повторное нажатие на сам текст названия также открывает инлайн-редактирование
+      await tester.tap(find.text('Семья Смирновых'));
+      await tester.pumpAndSettle();
+      expect(inlineFieldFinder, findsOneWidget);
     });
   });
 

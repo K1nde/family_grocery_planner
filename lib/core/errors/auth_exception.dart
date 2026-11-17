@@ -37,6 +37,8 @@ class AuthException implements Exception {
           'Enter a valid email address',
         );
       case 'email-already-in-use':
+      case 'account-exists-with-different-credential':
+      case 'credential-already-in-use':
         return const AuthException(
           AuthErrorCode.emailAlreadyInUse,
           'This email is already registered',
@@ -48,6 +50,7 @@ class AuthException implements Exception {
         );
       case 'wrong-password':
       case 'invalid-credential':
+      case 'INVALID_LOGIN_CREDENTIALS':
       case 'user-disabled':
         return const AuthException(
           AuthErrorCode.wrongPassword,

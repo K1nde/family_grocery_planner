@@ -13,8 +13,8 @@ import '../../../models/shopping_item.dart';
 import '../../../models/shopping_list.dart';
 import '../../components/app_top_bar.dart';
 import '../../components/cards/swipeable_shopping_list_card.dart';
-import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
+import '../../components/feedback/sync_status_banner.dart';
 import '../../components/states/empty_state.dart';
 import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
@@ -36,6 +36,27 @@ class ShoppingListsOverviewScreen extends ConsumerStatefulWidget {
 
 class _ShoppingListsOverviewScreenState
     extends ConsumerState<ShoppingListsOverviewScreen> {
+  final Set<String> _pendingDeleteListIds = <String>{};
+  final Map<String, Timer> _pendingDeleteTimers = <String, Timer>{};
+  final Map<String, Future<void> Function()> _pendingDeleteCommits =
+      <String, Future<void> Function()>{};
+
+  bool _hadActiveLists = false;
+  bool _shouldCelebrateAllListsDone = false;
+
+  @override
+  void dispose() {
+    for (final timer in _pendingDeleteTimers.values) {
+      timer.cancel();
+    }
+    _pendingDeleteTimers.clear();
+    for (final commit in _pendingDeleteCommits.values) {
+      unawaited(commit());
+    }
+    _pendingDeleteCommits.clear();
+    super.dispose();
+  }
+
   Future<void> _createList(String familyId) async {
     unawaited(HapticFeedback.selectionClick());
     final result = await NotionEditListDialog.show(
@@ -111,42 +132,99 @@ class _ShoppingListsOverviewScreenState
     }
   }
 
-  Future<void> _deleteList(ShoppingList list) async {
-    final confirmed = await showAppConfirmDialog(
-      context,
-      title: context.l10n.deleteListConfirmTitle,
-      message: context.l10n.deleteListConfirmMessage,
-      confirmLabel: context.l10n.deleteAction,
-      cancelLabel: context.l10n.cancel,
-      isDestructive: true,
-    );
+  Future<void> _commitDeleteList(String listId) async {
+    _pendingDeleteTimers.remove(listId)?.cancel();
+    final commit = _pendingDeleteCommits.remove(listId);
+    if (commit == null) return;
 
-    if (confirmed == true && mounted) {
-      final repo = ref.read(shoppingListsRepositoryProvider);
-      try {
-        await repo.deleteList(
+    try {
+      await commit();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _pendingDeleteListIds.remove(listId);
+        });
+        showAppSnackBar(context, context.l10n.addItemFailed);
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _pendingDeleteListIds.remove(listId);
+      });
+    }
+  }
+
+  void _deleteList(ShoppingList list) {
+    final repo = ref.read(shoppingListsRepositoryProvider);
+    _pendingDeleteTimers.remove(list.id)?.cancel();
+
+    setState(() {
+      _pendingDeleteListIds.add(list.id);
+    });
+
+    _pendingDeleteCommits[list.id] = () => repo.deleteList(
           familyId: list.familyId,
           listId: list.id,
         );
+    _pendingDeleteTimers[list.id] = Timer(
+      const Duration(milliseconds: 4500),
+      () => unawaited(_commitDeleteList(list.id)),
+    );
+
+    showAppSnackBar(
+      context,
+      '${context.l10n.listDeleted}: ${list.name}',
+      actionLabel: context.l10n.undoAction,
+      onPressed: () {
+        _pendingDeleteTimers.remove(list.id)?.cancel();
+        _pendingDeleteCommits.remove(list.id);
         if (mounted) {
-          showAppSnackBar(context, context.l10n.listDeleted);
+          setState(() {
+            _pendingDeleteListIds.remove(list.id);
+          });
         }
-      } catch (_) {
-        if (mounted) {
-          showAppSnackBar(context, context.l10n.addItemFailed);
-        }
-      }
-    }
+      },
+    );
   }
 
   Future<void> _toggleListDone(ShoppingList list, bool currentDone) async {
     final repo = ref.read(shoppingListsRepositoryProvider);
+    final currentItems =
+        ref.read(familyAllItemsStreamProvider(list.familyId)).value ??
+            const <ShoppingItem>[];
+    final previousItemStates = <String, bool>{
+      for (final item in currentItems)
+        if (item.listId == list.id) item.id: item.isDone,
+    };
+
     try {
       await repo.toggleListDone(
         familyId: list.familyId,
         listId: list.id,
         isDone: !currentDone,
       );
+      if (mounted) {
+        final statusText = !currentDone
+            ? context.l10n.purchasedSummary
+            : context.l10n.toBuyAction;
+        showAppSnackBar(
+          context,
+          '${list.name} — $statusText',
+          actionLabel: context.l10n.undoAction,
+          onPressed: () async {
+            try {
+              await repo.restoreListDoneSnapshot(
+                familyId: list.familyId,
+                listId: list.id,
+                previousListDone: currentDone,
+                previousItemDoneStates: previousItemStates,
+              );
+            } catch (_) {}
+          },
+        );
+      }
     } catch (_) {
       if (mounted) {
         showAppSnackBar(context, context.l10n.updateStatusFailed);
@@ -162,6 +240,22 @@ class _ShoppingListsOverviewScreenState
         listId: list.id,
         isArchived: true,
       );
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          context.l10n.listArchivedSuccess,
+          actionLabel: context.l10n.undoAction,
+          onPressed: () async {
+            try {
+              await repo.archiveList(
+                familyId: list.familyId,
+                listId: list.id,
+                isArchived: false,
+              );
+            } catch (_) {}
+          },
+        );
+      }
     } catch (_) {
       if (mounted) {
         showAppSnackBar(context, context.l10n.updateStatusFailed);
@@ -180,6 +274,21 @@ class _ShoppingListsOverviewScreenState
         familyId: familyId,
         listIds: ids,
       );
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          context.l10n.listsArchivedSuccess(ids.length),
+          actionLabel: context.l10n.undoAction,
+          onPressed: () async {
+            try {
+              await repo.unarchiveLists(
+                familyId: familyId,
+                listIds: ids,
+              );
+            } catch (_) {}
+          },
+        );
+      }
     } catch (_) {
       if (mounted) {
         showAppSnackBar(context, context.l10n.updateStatusFailed);
@@ -277,6 +386,7 @@ class _ShoppingListsOverviewScreenState
               maxWidth: AppSpacing.maxContentWidth,
             ),
             child: CustomScrollView(
+              primary: false,
               scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
               keyboardDismissBehavior:
                   ScrollViewKeyboardDismissBehavior.onDrag,
@@ -312,6 +422,10 @@ class _ShoppingListsOverviewScreenState
                   ),
                 ),
 
+                const SliverToBoxAdapter(
+                  child: SyncStatusBanner(),
+                ),
+
                 // Содержимое экрана
                 listsAsync.when(
                   loading: () => const SliverFillRemaining(
@@ -328,10 +442,13 @@ class _ShoppingListsOverviewScreenState
                     ),
                   ),
                   data: (lists) {
+                    final visibleLists = lists
+                        .where((l) => !_pendingDeleteListIds.contains(l.id))
+                        .toList();
                     final unarchivedLists =
-                        lists.where((l) => !l.isArchived).toList();
+                        visibleLists.where((l) => !l.isArchived).toList();
                     final archivedLists =
-                        lists.where((l) => l.isArchived).toList();
+                        visibleLists.where((l) => l.isArchived).toList();
 
                     if (unarchivedLists.isEmpty && archivedLists.isEmpty) {
                       return SliverFillRemaining(
@@ -370,6 +487,15 @@ class _ShoppingListsOverviewScreenState
                         unarchivedLists.where((l) => !checkIsListDone(l)).toList();
                     final purchasedLists =
                         unarchivedLists.where((l) => checkIsListDone(l)).toList();
+
+                    if (activeLists.isNotEmpty) {
+                      _hadActiveLists = true;
+                      _shouldCelebrateAllListsDone = false;
+                    } else if (purchasedLists.isNotEmpty && _hadActiveLists) {
+                      _hadActiveLists = false;
+                      _shouldCelebrateAllListsDone =
+                          ref.read(activeShoppingListProvider) == null;
+                    }
 
                     return SliverMainAxisGroup(
                       slivers: [
@@ -466,6 +592,7 @@ class _ShoppingListsOverviewScreenState
                               child: EmptyState(
                                 imageAsset: MascotAssets.allListsDone,
                                 title: context.l10n.allPurchasedDone,
+                                celebrate: _shouldCelebrateAllListsDone,
                               ),
                             ),
                           ),

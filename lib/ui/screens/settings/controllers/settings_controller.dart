@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../features/auth/controllers/auth_controller.dart';
 import '../../../../features/family/presentation/providers/family_providers.dart';
+import '../../../../features/items/providers/items_providers.dart';
 import '../../../../models/family.dart';
 import '../../../components/dialogs/confirm_dialog.dart';
 
@@ -197,6 +198,51 @@ class SettingsController extends ChangeNotifier {
         await ref.read(familyRepositoryProvider).removeMember(
               familyId: familyId,
               memberId: memberId,
+            );
+      } catch (_) {}
+    }
+  }
+
+  Future<void> confirmLeaveFamily({
+    required BuildContext context,
+    required WidgetRef ref,
+    required Family family,
+    required String currentUserId,
+  }) async {
+    if (currentUserId.isEmpty) return;
+
+    final isCreator = family.ownerId == currentUserId;
+    final hasOtherMembers =
+        family.memberIds.any((id) => id != currentUserId);
+
+    final String message;
+    if (isCreator && hasOtherMembers) {
+      message = context.l10n.leaveFamilyDialogMessageCreatorWithMembers(
+        family.name,
+      );
+    } else if (isCreator) {
+      message = context.l10n.leaveFamilyDialogMessageCreatorAlone(
+        family.name,
+      );
+    } else {
+      message = context.l10n.leaveFamilyDialogMessageMember(family.name);
+    }
+
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: context.l10n.leaveFamilyDialogTitle,
+      message: message,
+      confirmLabel: context.l10n.leaveFamilyConfirmButton,
+      cancelLabel: context.l10n.cancel,
+      isDestructive: true,
+    );
+
+    if (confirmed == true && context.mounted) {
+      try {
+        ref.read(activeShoppingListProvider.notifier).clear();
+        await ref.read(familyRepositoryProvider).leaveFamily(
+              familyId: family.id,
+              userId: currentUserId,
             );
       } catch (_) {}
     }

@@ -72,7 +72,7 @@ class ItemTag {
       } catch (_) {}
     }
 
-    final safeName = trimmed.length > 10 ? trimmed.substring(0, 10) : trimmed;
+    final safeName = trimmed.length > 8 ? trimmed.substring(0, 8) : trimmed;
     return ItemTag(
       id: safeName.toLowerCase(),
       name: safeName,

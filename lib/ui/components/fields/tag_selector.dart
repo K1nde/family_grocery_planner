@@ -135,7 +135,7 @@ class TagSelector extends StatelessWidget {
                           for (final tag in availableTags)
                             _buildTagOption(
                               label: tag.name,
-                              dotColor: tag.color,
+                              tagColor: tag.color,
                               isSelected: currentTag?.id == tag.id,
                               onTap: () {
                                 unawaited(HapticFeedback.selectionClick());
@@ -195,7 +195,7 @@ class TagSelector extends StatelessWidget {
 
   static Widget _buildTagOption({
     required String label,
-    Color? dotColor,
+    Color? tagColor,
     IconData? icon,
     required bool isSelected,
     required VoidCallback onTap,
@@ -211,39 +211,59 @@ class TagSelector extends StatelessWidget {
         ),
         child: Row(
           children: [
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: Center(
-                child: dotColor != null
-                    ? Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: dotColor,
-                          shape: BoxShape.circle,
-                        ),
-                      )
-                    : Icon(
-                        icon ?? Icons.label_off_outlined,
-                        size: 14,
-                        color: AppColors.textTertiary,
+            if (tagColor != null)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tagColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      label,
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: tagColor,
                       ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                style: AppTextStyles.bodyPrimary.copyWith(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  color: isSelected ? AppColors.primary : AppColors.textPrimary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              )
+            else ...[
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: Center(
+                  child: Icon(
+                    icon ?? Icons.label_off_outlined,
+                    size: 14,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppTextStyles.bodyPrimary.copyWith(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                    color:
+                        isSelected ? AppColors.primary : AppColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
             if (isSelected) ...[
               const SizedBox(width: 8),
               const Icon(
@@ -288,37 +308,51 @@ class TagSelector extends StatelessWidget {
             ),
             child: Row(
               children: [
-                if (selectedTag != null) ...[
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: selectedTag!.color,
-                      shape: BoxShape.circle,
+                if (selectedTag != null)
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selectedTag!.color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          selectedTag!.name,
+                          style: AppTextStyles.labelMedium.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: selectedTag!.color,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                ] else ...[
+                  )
+                else ...[
                   const Icon(
-                    Icons.label_outline_rounded,
-                    size: 18,
+                    Icons.label_off_outlined,
+                    size: 16,
                     color: AppColors.textTertiary,
                   ),
                   const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: Text(
-                    selectedTag?.name ?? context.l10n.noTagLabel,
-                    style: selectedTag != null
-                        ? AppTextStyles.authFieldText
-                        : AppTextStyles.bodySecondary.copyWith(
-                            color: AppColors.textTertiary,
-                            fontSize: 14,
-                          ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Expanded(
+                    child: Text(
+                      context.l10n.noTagLabel,
+                      style: AppTextStyles.bodySecondary.copyWith(
+                        color: AppColors.textTertiary,
+                        fontSize: 14,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
+                ],
                 const Icon(
                   Icons.keyboard_arrow_down_rounded,
                   color: AppColors.textTertiary,

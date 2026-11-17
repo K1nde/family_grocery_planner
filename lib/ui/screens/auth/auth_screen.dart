@@ -90,6 +90,38 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     setState(() => _serverError = message);
   }
 
+  Future<void> _handleGoogleSignIn() =>
+      _runSocialSignIn((c) => c.signInWithGoogle());
+
+  Future<void> _handleAppleSignIn() async {
+    if (!AuthService.isAppleSignInEnabled) {
+      showAppSnackBar(context, context.l10n.appleAuthLater);
+      return;
+    }
+    await _runSocialSignIn((c) => c.signInWithApple());
+  }
+
+  Future<void> _runSocialSignIn(
+    Future<bool> Function(AuthController controller) action,
+  ) async {
+    if (ref.read(authControllerProvider).isLoading) return;
+
+    if (_serverError != null) {
+      setState(() => _serverError = null);
+    }
+
+    final controller = ref.read(authControllerProvider.notifier);
+    final ok = await action(controller);
+
+    if (!mounted || ok) return;
+
+    final message = controller.getLocalizedErrorMessage(context.l10n);
+    if (message == null) return;
+
+    showAppSnackBar(context, message);
+    setState(() => _serverError = message);
+  }
+
   void _toggleMode() {
     if (ref.read(authControllerProvider).isLoading) return;
     setState(() {
@@ -514,12 +546,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               child: SocialAuthButton(
                                 icon: Icons.g_mobiledata,
                                 label: 'Google',
-                                onTap: () {
-                                  showAppSnackBar(
-                                    context,
-                                    context.l10n.googleAuthLater,
-                                  );
-                                },
+                                onTap: _handleGoogleSignIn,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -527,12 +554,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               child: SocialAuthButton(
                                 icon: Icons.apple,
                                 label: 'Apple',
-                                onTap: () {
-                                  showAppSnackBar(
-                                    context,
-                                    context.l10n.appleAuthLater,
-                                  );
-                                },
+                                onTap: _handleAppleSignIn,
                               ),
                             ),
                           ],

@@ -515,19 +515,9 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (quickTag != null) ...[
-                    Container(
-                      width: 6.5,
-                      height: 6.5,
-                      decoration: BoxDecoration(
-                        color: quickTag.color,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                  ] else ...[
+                  if (quickTag == null) ...[
                     const Icon(
-                      Icons.label_outline_rounded,
+                      Icons.label_off_outlined,
                       size: 13.5,
                       color: AppColors.textSecondary,
                     ),

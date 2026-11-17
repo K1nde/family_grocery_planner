@@ -59,6 +59,8 @@ class ShoppingItemTile extends StatelessWidget {
 
   /// Размер декодирования миниатюры в пикселях (34 лог. px × запас под @3x).
   static const int _glyphCacheSize = 112;
+  static const int _maxTagNameChars = 8;
+  static const int _maxAuthorNameChars = 10;
 
   Widget _buildProductGlyph(BuildContext context, bool isPurchased) {
     final img = imageUrl?.trim();
@@ -126,80 +128,130 @@ class ShoppingItemTile extends StatelessWidget {
     );
   }
 
-  Widget _buildTagChip(bool isPurchased) {
-    final color = tagColor != null ? Color(tagColor!) : AppColors.textSecondary;
+  Widget _buildTagChip(BuildContext context, bool isPurchased) {
+    final hasTag = tagName != null && tagName!.trim().isNotEmpty;
+    if (!hasTag) {
+      return Container(
+        width: double.infinity,
+        height: 22,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(
+            color: AppColors.outlineVariant.withValues(
+              alpha: isPurchased ? 0.5 : 0.85,
+            ),
+            width: 1.0,
+          ),
+        ),
+        child: Icon(
+          Icons.label_off_outlined,
+          size: 12,
+          color: AppColors.textTertiary.withValues(
+            alpha: isPurchased ? 0.55 : 0.75,
+          ),
+        ),
+      );
+    }
+
+    final Color color =
+        tagColor != null ? Color(tagColor!) : AppColors.textSecondary;
+    final Color bgColor = isPurchased
+        ? AppColors.surfaceVariant
+        : color.withValues(alpha: 0.14);
+    final Color textColor = isPurchased ? AppColors.textTertiary : color;
+    final String label = tagName!.trim();
+    final TextStyle labelStyle = AppTextStyles.labelMedium.copyWith(
+      fontSize: 11,
+      height: 1.1,
+      fontWeight: FontWeight.w600,
+      color: textColor,
+    );
+
     return Container(
-      constraints: const BoxConstraints(maxWidth: 160),
-      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2.5),
+      width: double.infinity,
+      height: 22,
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       decoration: BoxDecoration(
-        color: isPurchased
-            ? AppColors.surfaceVariant
-            : color.withValues(alpha: 0.14),
+        color: bgColor,
         borderRadius: BorderRadius.circular(5),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 5.5,
-            height: 5.5,
-            decoration: BoxDecoration(
-              color: isPurchased ? AppColors.textTertiary : color,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              tagName!,
+      child: label.length <= _maxTagNameChars
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: labelStyle,
+              ),
+            )
+          : Text(
+              label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.labelMedium.copyWith(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: isPurchased ? AppColors.textTertiary : color,
-              ),
+              style: labelStyle,
             ),
-          ),
-        ],
-      ),
     );
   }
 
   Widget _buildQuantityChip(BuildContext context, bool isPurchased) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+      width: double.infinity,
+      height: 22,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 2),
       decoration: BoxDecoration(
         color: isPurchased
             ? AppColors.surfaceVariant
             : const Color(0xFFF1F1EF),
         borderRadius: BorderRadius.circular(5),
       ),
-      child: Text(
-        '$quantity ${context.l10n.qtySuffix}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTextStyles.labelMedium.copyWith(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: isPurchased ? AppColors.textTertiary : const Color(0xFF787774),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          '$quantity ${context.l10n.qtySuffix}',
+          maxLines: 1,
+          style: AppTextStyles.labelMedium.copyWith(
+            fontSize: 11,
+            height: 1.1,
+            fontWeight: FontWeight.w600,
+            color: isPurchased
+                ? AppColors.textTertiary
+                : const Color(0xFF787774),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildAuthorChip(bool isPurchased) {
+  Widget _buildAuthorChip(BuildContext context, bool isPurchased) {
+    final hasAuthor = addedBy != null && addedBy!.trim().isNotEmpty;
+    final authorLabel =
+        hasAuthor ? addedBy!.trim() : context.l10n.notificationFamilyMember;
     final avatarColor = AppAvatars.getColorForIcon(authorIcon);
     final avatarBg = AppAvatars.getBackgroundColorForIcon(authorIcon);
+    final TextStyle labelStyle = AppTextStyles.bodySecondary.copyWith(
+      fontSize: 11,
+      height: 1.1,
+      fontWeight: FontWeight.w500,
+      color: (isPurchased || !hasAuthor)
+          ? AppColors.textTertiary
+          : AppColors.textSecondary,
+    );
 
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 130),
+    return SizedBox(
+      width: double.infinity,
+      height: 22,
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 17,
-            height: 17,
+            width: 15,
+            height: 15,
             decoration: BoxDecoration(
               color: isPurchased ? AppColors.surfaceVariant : avatarBg,
               shape: BoxShape.circle,
@@ -207,23 +259,29 @@ class ShoppingItemTile extends StatelessWidget {
             child: Center(
               child: Icon(
                 authorIcon ?? Icons.face_rounded,
-                size: 10.5,
+                size: 9.5,
                 color: isPurchased ? AppColors.textTertiary : avatarColor,
               ),
             ),
           ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              addedBy!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.bodySecondary.copyWith(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: isPurchased ? AppColors.textTertiary : AppColors.textSecondary,
-              ),
-            ),
+          const SizedBox(width: 3.5),
+          Expanded(
+            child: authorLabel.length <= _maxAuthorNameChars
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      authorLabel,
+                      maxLines: 1,
+                      style: labelStyle,
+                    ),
+                  )
+                : Text(
+                    authorLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: labelStyle,
+                  ),
           ),
         ],
       ),
@@ -269,15 +327,20 @@ class ShoppingItemTile extends StatelessWidget {
         borderRadius: borderRadius,
         child: InkWell(
           borderRadius: borderRadius,
+          splashColor: Colors.transparent,
+          highlightColor: AppColors.outlineVariant.withValues(alpha: 0.18),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // Компактный Notion-стиль глиф товара
                 _buildProductGlyph(context, isPurchased),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
 
                 // Основной контент: Название, Заметка, Чипы свойств
                 Expanded(
@@ -355,29 +418,35 @@ class ShoppingItemTile extends StatelessWidget {
 
                       const SizedBox(height: 5),
 
-                      // Нижняя строка свойств (Properties: Магазин, Категория, Количество, Автор)
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                      // Нижняя строка свойств (Фиксированные слоты: Магазин, Тег, Количество, Автор)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Чип магазина
-                          StoreBadge(
-                            store: store,
-                            storeName: storeName,
-                            muted: isPurchased,
+                          Expanded(
+                            flex: 5,
+                            child: StoreBadge(
+                              store: store,
+                              storeName: storeName,
+                              muted: isPurchased,
+                              showPlaceholder: true,
+                              expand: true,
+                            ),
                           ),
-
-                          // Чип тега / категории
-                          if (tagName != null && tagName!.isNotEmpty)
-                            _buildTagChip(isPurchased),
-
-                          // Чип количества
-                          _buildQuantityChip(context, isPurchased),
-
-                          // Автор (если указан)
-                          if (addedBy != null && addedBy!.trim().isNotEmpty)
-                            _buildAuthorChip(isPurchased),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            flex: 5,
+                            child: _buildTagChip(context, isPurchased),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            flex: 5,
+                            child: _buildQuantityChip(context, isPurchased),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            flex: 5,
+                            child: _buildAuthorChip(context, isPurchased),
+                          ),
                         ],
                       ),
                     ],

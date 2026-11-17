@@ -95,7 +95,7 @@
   "tabProfile": "Профиль",
   "toBuySection": "НУЖНО КУПИТЬ",
   "purchasedSection": "КУПЛЕНО",
-  "allPurchasedDone": "Все запланированные товары куплены! 🎉",
+  "allPurchasedDone": "Все запланированные товары куплены",
   "emptyShoppingListTitle": "Список покупок пуст",
   "emptyShoppingListPrompt": "Нажмите кнопку ниже, чтобы добавить первый товар.",
   "noFilterResultsTitle": "Нет товаров по фильтру",
@@ -511,7 +511,7 @@
     }
   },
   "tagNameEmptyError": "Введите название тега",
-  "tagNameTooLongError": "Не более 10 символов",
+  "tagNameTooLongError": "Не более 8 символов",
   "tagAlreadyExists": "Тег с таким названием уже существует",
   "selectTagTitle": "Выберите тег",
   "createNewTagAction": "Создать новый тег",
@@ -825,7 +825,7 @@
       }
     }
   },
-  "todaySummaryAllDone": "Все покупки на сегодня завершены ✨",
+  "todaySummaryAllDone": "Все покупки на сегодня завершены",
   "todayProgressText": "{bought} из {total} куплено",
   "@todayProgressText": {
     "placeholders": {
@@ -873,5 +873,56 @@
       }
     }
   },
-  "listTotalPrefix": "Итого:"
+  "listTotalPrefix": "Итого:",
+  "offlineSyncStatus": "Нет сети · изменения сохранены",
+  "syncingStatus": "Синхронизация изменений…",
+  "shareInviteLinkButton": "Поделиться ссылкой",
+  "shareInviteMessage": "Присоединяйтесь к нашей семье «{familyName}» в Sambag!\n\nОткройте ссылку: {link}\nИли введите код приглашения: {code}",
+  "@shareInviteMessage": {
+    "placeholders": {
+      "familyName": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "scanQrToJoinHint": "Наведите камеру, чтобы войти без ввода кода",
+  "scanQrInviteButton": "Сканировать QR-код",
+  "scanQrInviteDialogTitle": "Сканировать QR-код семьи",
+  "scanQrInviteDialogHint": "Наведите камеру на QR-код на экране участника семьи",
+  "inviteViaLinkOrQr": "Пригласить по ссылке или QR",
+  "inviteLinkCopiedSuccess": "Ссылка-приглашение скопирована",
+  "invalidQrInviteError": "QR-код не содержит приглашения в семью",
+  "leaveFamilyAction": "Покинуть семью",
+  "leaveFamilyConfirmButton": "Выйти",
+  "leaveFamilyDialogTitle": "Покинуть семью?",
+  "leaveFamilyDialogMessageMember": "Вы выйдете из семьи «{familyName}». После этого вы сможете создать свою семью или войти в другую по ссылке или QR-коду.",
+  "@leaveFamilyDialogMessageMember": {
+    "placeholders": {
+      "familyName": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveFamilyDialogMessageCreatorWithMembers": "Вы выйдете из семьи «{familyName}», а права создателя автоматически перейдут другому участнику.",
+  "@leaveFamilyDialogMessageCreatorWithMembers": {
+    "placeholders": {
+      "familyName": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveFamilyDialogMessageCreatorAlone": "Вы единственный участник семьи «{familyName}». При выходе она будет удалена, и вы сможете создать новую или войти в другую.",
+  "@leaveFamilyDialogMessageCreatorAlone": {
+    "placeholders": {
+      "familyName": {
+        "type": "String"
+      }
+    }
+  }
 }

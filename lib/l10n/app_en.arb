@@ -95,7 +95,7 @@
   "tabProfile": "Profile",
   "toBuySection": "TO BUY",
   "purchasedSection": "PURCHASED",
-  "allPurchasedDone": "All planned items are purchased! 🎉",
+  "allPurchasedDone": "All planned items are purchased",
   "emptyShoppingListTitle": "Shopping list is empty",
   "emptyShoppingListPrompt": "Tap the button below to add your first item.",
   "noFilterResultsTitle": "No items for this filter",
@@ -511,7 +511,7 @@
     }
   },
   "tagNameEmptyError": "Enter tag name",
-  "tagNameTooLongError": "Maximum 10 characters",
+  "tagNameTooLongError": "Maximum 8 characters",
   "tagAlreadyExists": "A tag with this name already exists",
   "selectTagTitle": "Select Tag",
   "createNewTagAction": "Create new tag",
@@ -825,7 +825,7 @@
       }
     }
   },
-  "todaySummaryAllDone": "All shopping for today is done ✨",
+  "todaySummaryAllDone": "All shopping for today is done",
   "todayProgressText": "{bought} of {total} bought",
   "@todayProgressText": {
     "placeholders": {
@@ -873,5 +873,56 @@
       }
     }
   },
-  "listTotalPrefix": "Total:"
+  "listTotalPrefix": "Total:",
+  "offlineSyncStatus": "Offline · changes saved on device",
+  "syncingStatus": "Syncing changes…",
+  "shareInviteLinkButton": "Share invite link",
+  "shareInviteMessage": "Join our family «{familyName}» in Sambag!\n\nOpen link: {link}\nOr enter invite code: {code}",
+  "@shareInviteMessage": {
+    "placeholders": {
+      "familyName": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
+  },
+  "scanQrToJoinHint": "Scan with camera to join without typing the code",
+  "scanQrInviteButton": "Scan QR code",
+  "scanQrInviteDialogTitle": "Scan Family QR Code",
+  "scanQrInviteDialogHint": "Point the camera at the QR code on a family member's screen",
+  "inviteViaLinkOrQr": "Invite via link or QR",
+  "inviteLinkCopiedSuccess": "Invite link copied",
+  "invalidQrInviteError": "QR code does not contain a valid family invite",
+  "leaveFamilyAction": "Leave family",
+  "leaveFamilyConfirmButton": "Leave",
+  "leaveFamilyDialogTitle": "Leave family?",
+  "leaveFamilyDialogMessageMember": "You will leave «{familyName}». Afterwards, you can create your own family or join another one by link or QR code.",
+  "@leaveFamilyDialogMessageMember": {
+    "placeholders": {
+      "familyName": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveFamilyDialogMessageCreatorWithMembers": "You will leave «{familyName}», and creator rights will be transferred to another family member.",
+  "@leaveFamilyDialogMessageCreatorWithMembers": {
+    "placeholders": {
+      "familyName": {
+        "type": "String"
+      }
+    }
+  },
+  "leaveFamilyDialogMessageCreatorAlone": "You are the only member of «{familyName}». Leaving will delete this family, and you can create a new one or join another.",
+  "@leaveFamilyDialogMessageCreatorAlone": {
+    "placeholders": {
+      "familyName": {
+        "type": "String"
+      }
+    }
+  }
 }

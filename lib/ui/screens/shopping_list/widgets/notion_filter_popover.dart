@@ -6,10 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../features/stores/models/app_store.dart';
-import '../../../../features/stores/services/stores_service.dart';
+import '../../../../features/stores/providers/stores_provider.dart';
 import '../../../../features/tags/models/item_tag.dart';
 import '../../../../features/tags/providers/tags_provider.dart';
 import '../../../../models/shopping_item.dart';
+import '../../../components/chips/store_badge.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 
@@ -158,11 +159,45 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
         : null;
   }
 
+  List<AppStore> _resolveEffectiveStores(
+    List<AppStore> watchedStores,
+    Map<String, String> renames,
+  ) {
+    final result = <AppStore>[...watchedStores];
+    final seenNames = result.map((s) => s.name.trim().toLowerCase()).toSet();
+    final watchedAliases = <String>{
+      for (final s in watchedStores) ...s.aliases,
+    };
+
+    for (final s in widget.allStores) {
+      final lower = s.name.trim().toLowerCase();
+      if (lower.isEmpty ||
+          seenNames.contains(lower) ||
+          renames.containsKey(lower) ||
+          watchedAliases.contains(lower)) {
+        continue;
+      }
+      result.add(s);
+      seenNames.add(lower);
+    }
+    return result;
+  }
+
   void _toggleStore(String key) {
     HapticFeedback.selectionClick();
+    final renames = ref.read(storeRenamesProvider);
+    final effectiveStores = _resolveEffectiveStores(
+      ref.read(allStoresProvider),
+      renames,
+    );
     setState(() {
-      final current =
-          _stores != null ? Set<String>.from(_stores!) : <String>{};
+      final current = _stores != null
+          ? _stores!.map((k) {
+              if (k == '__no_store__') return k;
+              final synced = resolveSyncedStoreKey(k, renames, effectiveStores);
+              return synced.isNotEmpty ? synced.toLowerCase() : k;
+            }).toSet()
+          : <String>{};
       if (current.contains(key)) {
         current.remove(key);
       } else {
@@ -232,17 +267,28 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
 
   @override
   Widget build(BuildContext context) {
-    final hasActive = (_stores != null && _stores!.isNotEmpty) ||
+    final storeRenames = ref.watch(storeRenamesProvider);
+    final watchedStores = ref.watch(allStoresProvider);
+    final effectiveAllStores =
+        _resolveEffectiveStores(watchedStores, storeRenames);
+    final selectedStoreKeys = _stores?.map((k) {
+      if (k == '__no_store__') return k;
+      final synced = resolveSyncedStoreKey(k, storeRenames, effectiveAllStores);
+      return synced.isNotEmpty ? synced.toLowerCase() : k;
+    }).toSet();
+
+    final hasActive = (selectedStoreKeys != null && selectedStoreKeys.isNotEmpty) ||
         (_tags != null && _tags!.isNotEmpty) ||
         (_authors != null && _authors!.isNotEmpty);
 
     // 1. Доступные магазины (только те, которые реально есть у товаров в списке)
     final storeCountMap = <String, int>{};
     for (final item in widget.items) {
-      final rawKey = item.storeKey.trim();
-      final extractedName = rawKey.isNotEmpty
-          ? StoresService.extractStoreName(rawKey).trim()
-          : '';
+      final extractedName = resolveSyncedStoreKey(
+        item.storeKey,
+        storeRenames,
+        effectiveAllStores,
+      );
       final key = extractedName.toLowerCase();
       if (key.isNotEmpty &&
           key != 'without_store' &&
@@ -255,8 +301,8 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
     final availableStores = <_FilterStoreItem>[];
     final handledStoreKeys = <String>{};
 
-    for (final store in widget.allStores) {
-      final key = store.id.trim().toLowerCase();
+    for (final store in effectiveAllStores) {
+      final key = store.name.trim().toLowerCase();
       final count = storeCountMap[key] ?? 0;
       if (count > 0 &&
           key != 'other' &&
@@ -273,10 +319,11 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
     }
 
     for (final item in widget.items) {
-      final rawKey = item.storeKey.trim();
-      final extractedName = rawKey.isNotEmpty
-          ? StoresService.extractStoreName(rawKey).trim()
-          : '';
+      final extractedName = resolveSyncedStoreKey(
+        item.storeKey,
+        storeRenames,
+        effectiveAllStores,
+      );
       final key = extractedName.toLowerCase();
       if (key.isNotEmpty &&
           key != 'other' &&
@@ -297,10 +344,11 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
     }
 
     final noStoreCount = widget.items.where((i) {
-      final raw = i.storeKey.trim();
-      final extracted = raw.isNotEmpty
-          ? StoresService.extractStoreName(raw).trim()
-          : '';
+      final extracted = resolveSyncedStoreKey(
+        i.storeKey,
+        storeRenames,
+        effectiveAllStores,
+      );
       final key = extracted.toLowerCase();
       return key.isEmpty ||
           key == 'without_store' ||
@@ -440,20 +488,20 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                     if (hasStoresSection) ...[
                       _buildSectionHeader(
                         title: context.l10n.filterSectionStores,
-                        activeCount: _stores?.length ?? 0,
-                        onClear: _stores != null ? _clearStores : null,
+                        activeCount: selectedStoreKeys?.length ?? 0,
+                        onClear: selectedStoreKeys != null ? _clearStores : null,
                       ),
                       for (final store in availableStores)
                         _buildItemRow(
                           title: store.name,
                           count: store.count,
-                          isChecked:
-                              _stores != null && _stores!.contains(store.key),
+                          isChecked: selectedStoreKeys != null &&
+                              selectedStoreKeys.contains(store.key),
                           leading: Icon(
                             StoreIcons.getIcon(store.iconName),
                             size: 14,
-                            color: (_stores != null &&
-                                    _stores!.contains(store.key))
+                            color: (selectedStoreKeys != null &&
+                                    selectedStoreKeys.contains(store.key))
                                 ? AppColors.primary
                                 : AppColors.textSecondary,
                           ),
@@ -463,10 +511,9 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                         _buildItemRow(
                           title: context.l10n.filterNoStore,
                           count: noStoreCount,
-                          isChecked: _stores != null &&
-                              _stores!.contains('__no_store__'),
-                          leading: const Icon(
-                            Icons.storefront_outlined,
+                          isChecked: selectedStoreKeys != null &&
+                              selectedStoreKeys.contains('__no_store__'),
+                          leading: const StoreOffIcon(
                             size: 14,
                             color: AppColors.textTertiary,
                           ),
@@ -497,12 +544,23 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                           title: tag.name,
                           count: tagCountMap[tag.id] ?? 0,
                           isChecked: _tags != null && _tags!.contains(tag.id),
-                          leading: Container(
-                            width: 8,
-                            height: 8,
+                          customTitle: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2.5,
+                            ),
                             decoration: BoxDecoration(
-                              color: tag.color,
-                              shape: BoxShape.circle,
+                              color: tag.color.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              tag.name,
+                              style: AppTextStyles.labelMedium.copyWith(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: tag.color,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           onTap: () => _toggleTag(tag.id),
@@ -631,7 +689,8 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
     required String title,
     required int count,
     required bool isChecked,
-    required Widget leading,
+    Widget? leading,
+    Widget? customTitle,
     required VoidCallback onTap,
   }) {
     return InkWell(
@@ -646,21 +705,32 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
             children: [
               _buildNotionCheckbox(isChecked),
               const SizedBox(width: 8),
-              leading,
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  title,
-                  style: AppTextStyles.bodyPrimary.copyWith(
-                    fontWeight: isChecked ? FontWeight.w600 : FontWeight.w400,
-                    color: isChecked
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
-                    fontSize: 13,
+              if (customTitle != null)
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: customTitle,
                   ),
-                  overflow: TextOverflow.ellipsis,
+                )
+              else ...[
+                if (leading != null) ...[
+                  leading,
+                  const SizedBox(width: 6),
+                ],
+                Expanded(
+                  child: Text(
+                    title,
+                    style: AppTextStyles.bodyPrimary.copyWith(
+                      fontWeight: isChecked ? FontWeight.w600 : FontWeight.w400,
+                      color: isChecked
+                          ? AppColors.textPrimary
+                          : AppColors.textSecondary,
+                      fontSize: 13,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(width: 4),
               Text(
                 '($count)',

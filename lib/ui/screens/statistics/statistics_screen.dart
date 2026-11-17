@@ -91,6 +91,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
     final allItemsAsync = ref.watch(familyAllItemsStreamProvider(familyId));
     final listsAsync = ref.watch(shoppingListsStreamProvider(familyId));
     final allStores = ref.watch(allStoresProvider);
+    final storeRenames = ref.watch(storeRenamesProvider);
     final allTags = ref.watch(customTagsProvider);
     final familyAsync = ref.watch(currentFamilyProvider);
     final familyMembersAsync = ref.watch(familyMembersStreamProvider);
@@ -145,7 +146,12 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           final storeMap = <String, double>{};
           final storeCounts = <String, int>{};
           for (final item in purchasedItems) {
-            final key = item.storeKey.trim().toLowerCase();
+            final syncedStore = resolveSyncedStoreKey(
+              item.storeKey,
+              storeRenames,
+              allStores,
+            );
+            final key = syncedStore.trim().toLowerCase();
             final canonicalKey = (key == 'другой') ? 'other' : key;
             storeMap[canonicalKey] =
                 (storeMap[canonicalKey] ?? 0.0) + item.estimatedTotal;
@@ -157,7 +163,7 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
           final handledStores = <String>{};
 
           for (final store in allStores) {
-            final key = store.id.trim().toLowerCase();
+            final key = store.name.trim().toLowerCase();
             final canonicalKey = (key == 'другой') ? 'other' : key;
             final amount = storeMap[canonicalKey] ?? 0.0;
             if (amount > 0 && !handledStores.contains(canonicalKey)) {

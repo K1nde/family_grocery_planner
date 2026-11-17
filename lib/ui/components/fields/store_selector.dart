@@ -12,6 +12,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../chips/store_badge.dart';
 import '../popovers/notion_anchored_popover.dart';
 
 // StoreType enum lives in lib/features/items/models/store_type.dart
@@ -219,8 +220,7 @@ class StoreSelector extends StatelessWidget {
             borderRadius: BorderRadius.circular(size * 0.24),
           ),
           child: Center(
-            child: Icon(
-              Icons.storefront_outlined,
+            child: StoreOffIcon(
               color: const Color(0xFF787774),
               size: size * 0.58,
             ),
@@ -248,8 +248,7 @@ class StoreSelector extends StatelessWidget {
           borderRadius: BorderRadius.circular(size * 0.24),
         ),
         child: Center(
-          child: Icon(
-            Icons.storefront_outlined,
+          child: StoreOffIcon(
             color: const Color(0xFF787774),
             size: size * 0.58,
           ),
@@ -444,8 +443,7 @@ class StoreSelector extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(5),
                                     ),
                                     child: const Center(
-                                      child: Icon(
-                                        Icons.storefront_outlined,
+                                      child: StoreOffIcon(
                                         size: 12,
                                         color: Color(0xFF787774),
                                       ),

@@ -181,6 +181,19 @@ abstract class AppTheme {
       listTileTheme: ListTileThemeData(
         iconColor: colorScheme.onSurfaceVariant,
       ),
+      scrollbarTheme: ScrollbarThemeData(
+        thumbVisibility: const WidgetStatePropertyAll<bool>(false),
+        trackVisibility: const WidgetStatePropertyAll<bool>(false),
+        interactive: false,
+        thickness: const WidgetStatePropertyAll<double>(4.0),
+        radius: const Radius.circular(999),
+        crossAxisMargin: 2.5,
+        mainAxisMargin: 6.0,
+        minThumbLength: 36.0,
+        thumbColor: WidgetStatePropertyAll<Color>(
+          AppColors.textSecondary.withValues(alpha: 0.48),
+        ),
+      ),
     );
   }
 }

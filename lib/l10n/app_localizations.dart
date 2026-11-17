@@ -503,7 +503,7 @@ abstract class AppLocalizations {
   /// No description provided for @allPurchasedDone.
   ///
   /// In en, this message translates to:
-  /// **'All planned items are purchased! 🎉'**
+  /// **'All planned items are purchased'**
   String get allPurchasedDone;
 
   /// No description provided for @emptyShoppingListTitle.
@@ -2015,7 +2015,7 @@ abstract class AppLocalizations {
   /// No description provided for @tagNameTooLongError.
   ///
   /// In en, this message translates to:
-  /// **'Maximum 10 characters'**
+  /// **'Maximum 8 characters'**
   String get tagNameTooLongError;
 
   /// No description provided for @tagAlreadyExists.
@@ -2693,7 +2693,7 @@ abstract class AppLocalizations {
   /// No description provided for @todaySummaryAllDone.
   ///
   /// In en, this message translates to:
-  /// **'All shopping for today is done ✨'**
+  /// **'All shopping for today is done'**
   String get todaySummaryAllDone;
 
   /// No description provided for @todayProgressText.
@@ -2797,6 +2797,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Total:'**
   String get listTotalPrefix;
+
+  /// No description provided for @offlineSyncStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · changes saved on device'**
+  String get offlineSyncStatus;
+
+  /// No description provided for @syncingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing changes…'**
+  String get syncingStatus;
+
+  /// No description provided for @shareInviteLinkButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Share invite link'**
+  String get shareInviteLinkButton;
+
+  /// No description provided for @shareInviteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Join our family «{familyName}» in Sambag!\n\nOpen link: {link}\nOr enter invite code: {code}'**
+  String shareInviteMessage(String familyName, String code, String link);
+
+  /// No description provided for @scanQrToJoinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with camera to join without typing the code'**
+  String get scanQrToJoinHint;
+
+  /// No description provided for @scanQrInviteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan QR code'**
+  String get scanQrInviteButton;
+
+  /// No description provided for @scanQrInviteDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Family QR Code'**
+  String get scanQrInviteDialogTitle;
+
+  /// No description provided for @scanQrInviteDialogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at the QR code on a family member\'s screen'**
+  String get scanQrInviteDialogHint;
+
+  /// No description provided for @inviteViaLinkOrQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite via link or QR'**
+  String get inviteViaLinkOrQr;
+
+  /// No description provided for @inviteLinkCopiedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite link copied'**
+  String get inviteLinkCopiedSuccess;
+
+  /// No description provided for @invalidQrInviteError.
+  ///
+  /// In en, this message translates to:
+  /// **'QR code does not contain a valid family invite'**
+  String get invalidQrInviteError;
+
+  /// No description provided for @leaveFamilyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave family'**
+  String get leaveFamilyAction;
+
+  /// No description provided for @leaveFamilyConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get leaveFamilyConfirmButton;
+
+  /// No description provided for @leaveFamilyDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave family?'**
+  String get leaveFamilyDialogTitle;
+
+  /// No description provided for @leaveFamilyDialogMessageMember.
+  ///
+  /// In en, this message translates to:
+  /// **'You will leave «{familyName}». Afterwards, you can create your own family or join another one by link or QR code.'**
+  String leaveFamilyDialogMessageMember(String familyName);
+
+  /// No description provided for @leaveFamilyDialogMessageCreatorWithMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'You will leave «{familyName}», and creator rights will be transferred to another family member.'**
+  String leaveFamilyDialogMessageCreatorWithMembers(String familyName);
+
+  /// No description provided for @leaveFamilyDialogMessageCreatorAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'You are the only member of «{familyName}». Leaving will delete this family, and you can create a new one or join another.'**
+  String leaveFamilyDialogMessageCreatorAlone(String familyName);
 }
 
 class _AppLocalizationsDelegate

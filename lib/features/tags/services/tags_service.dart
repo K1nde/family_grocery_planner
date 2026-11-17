@@ -50,7 +50,7 @@ class TagsService {
     required List<ItemTag> currentTags,
   }) async {
     final cleanName = name.trim();
-    final safeName = cleanName.length > 10 ? cleanName.substring(0, 10) : cleanName;
+    final safeName = cleanName.length > 8 ? cleanName.substring(0, 8) : cleanName;
     if (safeName.isEmpty) return currentTags;
 
     // Проверяем на дубликат по имени без учета регистра
@@ -88,7 +88,7 @@ class TagsService {
     required List<ItemTag> currentTags,
   }) async {
     final cleanName = updatedTag.name.trim();
-    final safeName = cleanName.length > 10 ? cleanName.substring(0, 10) : cleanName;
+    final safeName = cleanName.length > 8 ? cleanName.substring(0, 8) : cleanName;
 
     final updated = currentTags.map((t) {
       if (t.id == updatedTag.id) {

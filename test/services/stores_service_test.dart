@@ -148,5 +148,47 @@ void main() {
       expect(StoreIcons.getIcon('apple'), isNotNull);
       expect(StoreIcons.getIcon('unknown_non_existent'), StoreIcons.getIcon('storefront'));
     });
+
+    test('renameCustomStore накапливает алиасы при повторном переименовании и сохраняет renames', () async {
+      final step1 = await service.renameCustomStore(
+        oldName: 'StoreA',
+        newName: 'StoreB',
+        currentCustomStores: ['StoreA', 'Target'],
+      );
+      final step2 = await service.renameCustomStore(
+        oldName: 'StoreB',
+        newName: 'StoreC',
+        currentCustomStores: step1,
+      );
+
+      final store = StoresService.deserializeStore(step2[0]);
+      expect(store.name, 'StoreC');
+      expect(store.aliases, containsAll(['storea', 'storeb']));
+
+      final persistedRenames = await service.getLocalStoreRenames();
+      expect(persistedRenames['storea'], 'StoreC');
+      expect(persistedRenames['storeb'], 'StoreC');
+    });
+
+    test('resolveAllStores игнорирует устаревшее семейное имя, присутствующее в алиасах локального магазина', () {
+      const family = Family(
+        id: 'fam_1',
+        name: 'Family',
+        ownerId: 'owner_1',
+        inviteCode: 'ABC123',
+        customStores: ['StoreA'],
+      );
+      final localRenamed = StoresService.serializeStore(
+        AppStore.custom('StoreC', aliases: ['storea', 'storeb']),
+      );
+
+      final stores = service.resolveAllStores(
+        family: family,
+        localCustomStores: [localRenamed],
+      );
+
+      final customNames = stores.where((s) => s.isCustom).map((s) => s.name).toList();
+      expect(customNames, ['StoreC']);
+    });
   });
 }

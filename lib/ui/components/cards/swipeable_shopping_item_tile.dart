@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../features/stores/providers/stores_provider.dart';
+import '../../../features/tags/models/item_tag.dart';
+import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../theme/app_avatars.dart';
 import '../../theme/app_spacing.dart';
@@ -9,7 +13,7 @@ import '../../theme/app_text_styles.dart';
 import '../fields/store_selector.dart';
 import 'shopping_item_tile.dart';
 
-class SwipeableShoppingItemTile extends StatefulWidget {
+class SwipeableShoppingItemTile extends ConsumerStatefulWidget {
   const SwipeableShoppingItemTile({
     super.key,
     required this.item,
@@ -30,11 +34,12 @@ class SwipeableShoppingItemTile extends StatefulWidget {
   final IconData? authorIcon;
 
   @override
-  State<SwipeableShoppingItemTile> createState() =>
+  ConsumerState<SwipeableShoppingItemTile> createState() =>
       _SwipeableShoppingItemTileState();
 }
 
-class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
+class _SwipeableShoppingItemTileState
+    extends ConsumerState<SwipeableShoppingItemTile>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late Animation<double> _animation;
@@ -119,16 +124,31 @@ class _SwipeableShoppingItemTileState extends State<SwipeableShoppingItemTile>
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
+    final customTags = ref.watch(customTagsProvider);
+    final storeRenames = ref.watch(storeRenamesProvider);
+    final allStores = ref.watch(allStoresProvider);
+
+    ItemTag? liveTag;
+    final tagId = item.tagId?.trim();
+    if (tagId != null && tagId.isNotEmpty) {
+      liveTag = customTags.where((t) => t.id == tagId).firstOrNull;
+    }
+
+    final effectiveStoreKey =
+        resolveSyncedStoreKey(item.storeKey, storeRenames, allStores);
+    final effectiveTagName = liveTag?.name ?? item.tagName;
+    final effectiveTagColor = liveTag?.colorValue ?? item.tagColor;
+
     final isDone = item.isDone;
     final isRightSwipe = _dragExtent > 1.0;
     final isLeftSwipe = _dragExtent < -1.0;
 
     final tile = ShoppingItemTile(
       name: item.name,
-      store: _storeKeyToType(item.storeKey),
-      storeName: item.storeKey,
-      tagName: item.tagName,
-      tagColor: item.tagColor,
+      store: _storeKeyToType(effectiveStoreKey),
+      storeName: effectiveStoreKey,
+      tagName: effectiveTagName,
+      tagColor: effectiveTagColor,
       quantity: item.quantity,
       estimatedPrice: item.estimatedPrice,
       note: item.note,

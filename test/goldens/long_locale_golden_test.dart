@@ -95,10 +95,10 @@ void main() {
             child: ShoppingItemTile(
               name: 'Органический цельнозерновой безглютеновый хлеб',
               store: StoreType.other,
-              storeName: 'Ашан Сити',
-              quantity: 5,
+              storeName: 'АшанСити',
+              quantity: 9999,
               status: ShoppingItemStatus.planned,
-              tagName: 'Диетическое питание',
+              tagName: 'Органика',
               tagColor: 0xFF4CAF50,
               estimatedPrice: 350.0,
               note: 'Проверить срок годности',

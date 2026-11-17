@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../models/shopping_item.dart';
+import '../../stores/services/stores_service.dart';
 
 class ItemsRepository {
   ItemsRepository({FirebaseFirestore? firestore})
@@ -122,6 +123,92 @@ class ItemsRepository {
       }
       await batch.commit();
     } catch (_) {}
+  }
+
+  /// Обновляет название и цвет тега у всех товаров семьи с указанным [tagId].
+  Future<void> updateItemsTag({
+    required String familyId,
+    required String tagId,
+    required String newName,
+    required int newColor,
+  }) async {
+    if (familyId.isEmpty || tagId.isEmpty) return;
+    final snapshot = await _itemsCol(familyId)
+        .where('tagId', isEqualTo: tagId)
+        .get();
+    if (snapshot.docs.isEmpty) return;
+
+    final docs = snapshot.docs;
+    for (var i = 0; i < docs.length; i += 400) {
+      final end = (i + 400 < docs.length) ? i + 400 : docs.length;
+      final batch = _firestore.batch();
+      for (final doc in docs.sublist(i, end)) {
+        batch.update(doc.reference, {
+          'tagName': newName,
+          'tagColor': newColor,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+  }
+
+  /// Переименовывает магазин у всех товаров семьи, где магазин совпадает с [oldName] или его алиасами.
+  Future<void> renameItemsStore({
+    required String familyId,
+    required String oldName,
+    required String newName,
+    Set<String> aliases = const {},
+    bool healOrphanedCustomStores = false,
+  }) async {
+    if (familyId.isEmpty) return;
+    final cleanOld = StoresService.extractStoreName(oldName).trim().toLowerCase();
+    final cleanNew = StoresService.extractStoreName(newName).trim();
+    if (cleanNew.isEmpty) return;
+    final cleanNewLower = cleanNew.toLowerCase();
+    final normalizedAliases = aliases
+        .map((a) => a.trim().toLowerCase())
+        .where((a) => a.isNotEmpty && a != cleanNewLower)
+        .toSet();
+    if ((cleanOld.isEmpty || cleanOld == cleanNewLower) &&
+        normalizedAliases.isEmpty &&
+        !healOrphanedCustomStores) {
+      return;
+    }
+
+    final snapshot = await _itemsCol(familyId).get();
+    if (snapshot.docs.isEmpty) return;
+
+    final matchingDocs = snapshot.docs.where((doc) {
+      final rawStoreKey = (doc.data()['storeKey'] ?? '').toString();
+      final extracted =
+          StoresService.extractStoreName(rawStoreKey).trim().toLowerCase();
+      if (extracted.isEmpty || extracted == cleanNewLower) return false;
+      if (extracted == cleanOld || normalizedAliases.contains(extracted)) {
+        return true;
+      }
+      if (healOrphanedCustomStores &&
+          extracted != 'walmart' &&
+          extracted != 'kroger' &&
+          extracted != 'other' &&
+          extracted != 'without_store' &&
+          extracted != 'другой') {
+        return true;
+      }
+      return false;
+    }).toList();
+
+    for (var i = 0; i < matchingDocs.length; i += 400) {
+      final end = (i + 400 < matchingDocs.length) ? i + 400 : matchingDocs.length;
+      final batch = _firestore.batch();
+      for (final doc in matchingDocs.sublist(i, end)) {
+        batch.update(doc.reference, {
+          'storeKey': cleanNew,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
   }
 
   /// Стрим товаров активного списка/семьи

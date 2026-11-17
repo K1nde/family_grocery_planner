@@ -13,6 +13,18 @@ class FamilyRepository {
 
   static const String _collection = 'families';
 
+  /// Максимальная длина названия семьи (чтобы не ломать шапку настроек).
+  static const int maxFamilyNameLength = 30;
+
+  /// Обрезает пробелы и ограничивает название семьи до [maxFamilyNameLength] символов.
+  static String normalizeFamilyName(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.length > maxFamilyNameLength) {
+      return trimmed.substring(0, maxFamilyNameLength).trimRight();
+    }
+    return trimmed;
+  }
+
   CollectionReference<Map<String, dynamic>> get _col =>
       _firestore.collection(_collection);
 
@@ -22,13 +34,14 @@ class FamilyRepository {
     final docRef = _col.doc();
     final familyId = docRef.id;
     final inviteCode = _generateInviteCode();
+    final normalizedName = normalizeFamilyName(name);
 
     // ✅ В MVP один список на семью, поэтому shoppingListId == familyId.
     // Поле можно вообще не передавать — оно по умолчанию равно id,
     // но для ясности оставляем явное указание.
     final family = Family(
       id: familyId,
-      name: name.isEmpty ? 'My Family' : name,
+      name: normalizedName.isEmpty ? 'My Family' : normalizedName,
       ownerId: ownerId,
       inviteCode: inviteCode,
       memberIds: [ownerId],
@@ -132,6 +145,54 @@ class FamilyRepository {
     await batch.commit();
   }
 
+  /// Добровольный выход пользователя из семьи.
+  ///
+  /// Если выходит создатель (`ownerId`):
+  /// - при наличии других участников права создателя передаются следующему участнику;
+  /// - если участник был единственным, документ семьи удаляется.
+  Future<void> leaveFamily({
+    required String familyId,
+    required String userId,
+    bool clearUserFamilyId = true,
+  }) async {
+    final familyRef = _col.doc(familyId);
+    final familySnap = await familyRef.get();
+    final batch = _firestore.batch();
+
+    if (familySnap.exists && familySnap.data() != null) {
+      final family = Family.fromMap(familySnap.id, familySnap.data()!);
+      final remainingMembers =
+          family.memberIds.where((id) => id != userId).toList();
+
+      if (remainingMembers.isEmpty) {
+        batch.delete(familyRef);
+      } else {
+        final updates = <String, dynamic>{
+          'memberIds': remainingMembers,
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+        if (family.ownerId == userId) {
+          updates['ownerId'] = remainingMembers.first;
+        }
+        batch.update(familyRef, updates);
+      }
+    }
+
+    if (clearUserFamilyId) {
+      final userRef = _firestore.collection('users').doc(userId);
+      batch.set(
+        userRef,
+        {
+          'familyId': null,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+    }
+
+    await batch.commit();
+  }
+
   /// Обновляет список пользовательских магазинов семьи
   Future<void> updateCustomStores(String familyId, List<String> customStores) async {
     await _col.doc(familyId).update({
@@ -159,7 +220,7 @@ class FamilyRepository {
   /// Обновляет название семьи
   Future<void> updateFamilyName(String familyId, String newName) async {
     await _col.doc(familyId).update({
-      'name': newName.trim(),
+      'name': normalizeFamilyName(newName),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }

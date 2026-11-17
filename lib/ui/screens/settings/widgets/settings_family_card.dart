@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../../features/family/presentation/screens/invite_screen.dart';
 import '../../../../models/family.dart';
 import '../../../components/feedback/app_snackbar.dart';
 import '../../../theme/app_avatars.dart';
@@ -12,7 +13,7 @@ import '../../../theme/app_text_styles.dart';
 import '../controllers/settings_controller.dart';
 
 /// Карточка семьи со списком участников и быстрым копированием кода приглашения в стиле Notion.
-class SettingsFamilyCard extends ConsumerWidget {
+class SettingsFamilyCard extends ConsumerStatefulWidget {
   const SettingsFamilyCard({
     super.key,
     required this.family,
@@ -28,176 +29,96 @@ class SettingsFamilyCard extends ConsumerWidget {
   final bool isCreator;
   final SettingsController controller;
 
-  void _showRenameFamilyDialog(BuildContext context, WidgetRef ref) {
-    if (family == null) return;
-    final textController = TextEditingController(text: family!.name);
+  @override
+  ConsumerState<SettingsFamilyCard> createState() => _SettingsFamilyCardState();
+}
 
-    Future<void> save(BuildContext dialogCtx) async {
-      final newName = textController.text.trim();
-      if (newName.isNotEmpty && newName != family!.name) {
-        await controller.updateFamilyName(
-          ref: ref,
-          familyId: family!.id,
-          newName: newName,
-        );
-        if (context.mounted) {
-          showAppSnackBar(
-            context,
-            context.l10n.familyRenamedSuccess,
-          );
-        }
-      }
-      if (dialogCtx.mounted) {
-        Navigator.of(dialogCtx).pop();
-      }
-    }
+class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
+  bool _isEditingFamilyName = false;
+  late final TextEditingController _familyNameController;
+  late final FocusNode _familyNameFocusNode;
 
-    showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'RenameFamilyDialog',
-      barrierColor: Colors.black.withValues(alpha: 0.25),
-      transitionDuration: const Duration(milliseconds: 140),
-      pageBuilder: (dialogCtx, anim1, anim2) {
-        return Center(
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              width: MediaQuery.of(dialogCtx).size.width * 0.88,
-              constraints: const BoxConstraints(maxWidth: 360),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: AppColors.outlineVariant,
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.10),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.edit_outlined,
-                        size: 18,
-                        color: AppColors.primaryAccent,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          context.l10n.renameFamilyDialogTitle,
-                          style: AppTextStyles.titleMedium.copyWith(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15.5,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      InkWell(
-                        splashColor: Colors.transparent,
-                        highlightColor: Colors.transparent,
-                        onTap: () => Navigator.of(dialogCtx).pop(),
-                        child: const Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: AppColors.outlineVariant,
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: textController,
-                    autofocus: true,
-                    onTapOutside: (_) =>
-                        FocusManager.instance.primaryFocus?.unfocus(),
-                    style: AppTextStyles.bodyPrimary.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: context.l10n.renameFamilyDialogHint,
-                      hintStyle: AppTextStyles.bodySecondary.copyWith(
-                        color: AppColors.textTertiary,
-                        fontSize: 14,
-                      ),
-                      filled: false,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                      border: const UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.outlineVariant),
-                      ),
-                      enabledBorder: const UnderlineInputBorder(
-                        borderSide: BorderSide(color: AppColors.outlineVariant),
-                      ),
-                      focusedBorder: const UnderlineInputBorder(
-                        borderSide: BorderSide(
-                          color: AppColors.primaryAccent,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                    onSubmitted: (_) => save(dialogCtx),
-                  ),
-                  const SizedBox(height: 16),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => save(dialogCtx),
-                    child: Container(
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.textPrimary,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        context.l10n.renameFamilyDialogSave,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-      transitionBuilder: (ctx, anim1, anim2, child) {
-        return FadeTransition(
-          opacity: anim1,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.95, end: 1.0).animate(
-              CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic),
-            ),
-            child: child,
-          ),
-        );
-      },
-    );
+  @override
+  void initState() {
+    super.initState();
+    _familyNameController =
+        TextEditingController(text: widget.family?.name ?? '');
+    _familyNameFocusNode = FocusNode()..addListener(_onFamilyNameFocusChanged);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void didUpdateWidget(covariant SettingsFamilyCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isEditingFamilyName &&
+        oldWidget.family?.name != widget.family?.name) {
+      _familyNameController.text = widget.family?.name ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _familyNameFocusNode.removeListener(_onFamilyNameFocusChanged);
+    _familyNameFocusNode.dispose();
+    _familyNameController.dispose();
+    super.dispose();
+  }
+
+  void _onFamilyNameFocusChanged() {
+    if (!_familyNameFocusNode.hasFocus && _isEditingFamilyName) {
+      _saveEditedFamilyName();
+    }
+  }
+
+  void _startEditingFamilyName() {
+    final currentFamily = widget.family;
+    if (!widget.isCreator || currentFamily == null) return;
+    _familyNameController.text = currentFamily.name;
+    setState(() => _isEditingFamilyName = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _familyNameFocusNode.requestFocus();
+      _familyNameController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _familyNameController.text.length,
+      );
+    });
+  }
+
+  Future<void> _saveEditedFamilyName() async {
+    if (!_isEditingFamilyName) return;
+    final currentFamily = widget.family;
+    final currentName = currentFamily?.name ?? '';
+    final newName = _familyNameController.text.trim();
+    if (currentFamily == null || newName.isEmpty || newName == currentName) {
+      _familyNameController.text = currentName;
+      if (mounted) {
+        setState(() => _isEditingFamilyName = false);
+      }
+      return;
+    }
+
+    final familyId = currentFamily.id;
+    setState(() => _isEditingFamilyName = false);
+    await widget.controller.updateFamilyName(
+      ref: ref,
+      familyId: familyId,
+      newName: newName,
+    );
+    if (mounted) {
+      showAppSnackBar(
+        context,
+        context.l10n.familyRenamedSuccess,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final family = widget.family;
+    final membersList = widget.membersList;
+    final currentUserId = widget.currentUserId;
+    final isCreator = widget.isCreator;
+    final controller = widget.controller;
     final familyName = family?.name ?? context.l10n.myFamily;
     final inviteCode = family?.inviteCode ?? '';
 
@@ -231,108 +152,146 @@ class SettingsFamilyCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Шапка семьи: Название + Кнопка переименования + Чип кода приглашения
+              // Шапка семьи: Название + Инлайн-переименование
               Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEDF3EC),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.group_outlined,
-                        size: 16,
-                        color: Color(0xFF448361),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              familyName,
-                              style: AppTextStyles.titleMedium.copyWith(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14.5,
-                                color: AppColors.textPrimary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (isCreator) ...[
-                            const SizedBox(width: 4),
-                            InkWell(
-                              splashColor: Colors.transparent,
-                              highlightColor: Colors.transparent,
-                              borderRadius: BorderRadius.circular(4),
-                              onTap: () => _showRenameFamilyDialog(context, ref),
-                              child: const Padding(
-                                padding: EdgeInsets.all(4),
-                                child: Icon(
-                                  Icons.edit_outlined,
-                                  size: 13,
-                                  color: AppColors.textTertiary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-
-                    // Спокойный чип кода приглашения в стиле Notion с копированием в 1 тап
-                    if (inviteCode.isNotEmpty)
-                      InkWell(
-                        splashColor: Colors.transparent,
-                        highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          controller.copyInviteCode(context, inviteCode);
-                          showAppSnackBar(
-                            context,
-                            context.l10n.codeCopiedSuccess(inviteCode),
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F1EF),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                context.l10n.familyInviteCodeChip(inviteCode),
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              const Icon(
-                                Icons.copy_rounded,
-                                size: 12,
-                                color: Color(0xFF787774),
-                              ),
-                            ],
-                          ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: SizedBox(
+                  height: 30,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEDF3EC),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: const Icon(
+                          Icons.group_outlined,
+                          size: 16,
+                          color: Color(0xFF448361),
                         ),
                       ),
-                  ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _isEditingFamilyName
+                            ? Row(
+                                key: const ValueKey('family_name_editing_row'),
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _familyNameController,
+                                      focusNode: _familyNameFocusNode,
+                                      autofocus: true,
+                                      maxLines: 1,
+                                      cursorColor: AppColors.primary,
+                                      textCapitalization:
+                                          TextCapitalization.sentences,
+                                      inputFormatters: [
+                                        LengthLimitingTextInputFormatter(30),
+                                      ],
+                                      onTapOutside: (_) =>
+                                          _saveEditedFamilyName(),
+                                      onSubmitted: (_) =>
+                                          _saveEditedFamilyName(),
+                                      style: AppTextStyles.titleMedium.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14.5,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                      decoration: InputDecoration(
+                                        hintText:
+                                            context.l10n.renameFamilyDialogHint,
+                                        hintStyle: AppTextStyles.bodySecondary
+                                            .copyWith(
+                                          color: AppColors.textTertiary,
+                                          fontSize: 14,
+                                        ),
+                                        isCollapsed: true,
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        filled: false,
+                                        fillColor: Colors.transparent,
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        disabledBorder: InputBorder.none,
+                                        errorBorder: InputBorder.none,
+                                        focusedErrorBorder: InputBorder.none,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  TextFieldTapRegion(
+                                    child: InkWell(
+                                      key: const ValueKey(
+                                        'family_name_save_button',
+                                      ),
+                                      splashColor: Colors.transparent,
+                                      highlightColor: Colors.transparent,
+                                      borderRadius: BorderRadius.circular(4),
+                                      onTap: _saveEditedFamilyName,
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(4),
+                                        child: Icon(
+                                          Icons.check_rounded,
+                                          size: 16,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Row(
+                                key: const ValueKey('family_name_display_row'),
+                                children: [
+                                  Flexible(
+                                    child: GestureDetector(
+                                      onTap: isCreator && family != null
+                                          ? _startEditingFamilyName
+                                          : null,
+                                      child: Text(
+                                        familyName,
+                                        style:
+                                            AppTextStyles.titleMedium.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14.5,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isCreator && family != null) ...[
+                                    const SizedBox(width: 4),
+                                    InkWell(
+                                      key: const ValueKey(
+                                        'family_name_edit_button',
+                                      ),
+                                      splashColor: Colors.transparent,
+                                      highlightColor: Colors.transparent,
+                                      borderRadius: BorderRadius.circular(4),
+                                      onTap: _startEditingFamilyName,
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(4),
+                                        child: Icon(
+                                          Icons.edit_outlined,
+                                          size: 13,
+                                          color: AppColors.textTertiary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
@@ -377,7 +336,7 @@ class SettingsFamilyCard extends ConsumerWidget {
                                   : 'Member');
 
                           final isOwner =
-                              family != null && memberUid == family!.ownerId;
+                              family != null && memberUid == family.ownerId;
                           final isSelf = memberUid == currentUserId;
                           final canKick = isCreator && !isOwner && !isSelf;
 
@@ -401,7 +360,7 @@ class SettingsFamilyCard extends ConsumerWidget {
                                 ? () => controller.confirmRemoveMember(
                                       context: context,
                                       ref: ref,
-                                      familyId: family!.id,
+                                      familyId: family.id,
                                       memberId: memberUid,
                                       memberName: memberName,
                                     )
@@ -412,6 +371,125 @@ class SettingsFamilyCard extends ConsumerWidget {
                     ],
                   ],
                 ),
+              if (family != null && inviteCode.isNotEmpty) ...[
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: AppColors.divider,
+                ),
+                InkWell(
+                  splashColor: Colors.transparent,
+                  highlightColor: AppColors.outlineVariant.withValues(alpha: 0.2),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    InviteScreen.show(context, family);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF4F0F7),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: const Icon(
+                            Icons.qr_code_2_rounded,
+                            size: 16,
+                            color: Color(0xFF9065B0),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            context.l10n.inviteViaLinkOrQr,
+                            style: AppTextStyles.bodyPrimary.copyWith(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.chevron_right,
+                          size: 18,
+                          color: AppColors.textTertiary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if (family != null && currentUserId.isNotEmpty) ...[
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: AppColors.divider,
+                ),
+                InkWell(
+                  splashColor: Colors.transparent,
+                  highlightColor: const Color(0xFFFDEBEC).withValues(alpha: 0.45),
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(11),
+                  ),
+                  onTap: () => controller.confirmLeaveFamily(
+                    context: context,
+                    ref: ref,
+                    family: family,
+                    currentUserId: currentUserId,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFDEBEC),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: const Icon(
+                            Icons.group_remove_outlined,
+                            size: 16,
+                            color: Color(0xFFD44C47),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            context.l10n.leaveFamilyAction,
+                            style: AppTextStyles.bodyPrimary.copyWith(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFFD44C47),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.chevron_right,
+                          size: 18,
+                          color: AppColors.textTertiary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -439,29 +517,29 @@ class SettingsFamilyCard extends ConsumerWidget {
         children: [
           // Аватар участника в каноничной палитре Notion
           Container(
-            width: 34,
-            height: 34,
+            width: 30,
+            height: 30,
             decoration: BoxDecoration(
               color: avatarBg,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(7),
             ),
             child: avatarFile != null
                 ? ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(7),
                     child: Image.file(
                       avatarFile,
-                      width: 34,
-                      height: 34,
+                      width: 30,
+                      height: 30,
                       fit: BoxFit.cover,
                     ),
                   )
                 : Icon(
                     avatarIcon,
                     color: avatarColor,
-                    size: 20,
+                    size: 16,
                   ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
 
           // Имя и email
           Expanded(

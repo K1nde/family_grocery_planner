@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -142,6 +143,9 @@ class _CreateFamilyScreenState extends ConsumerState<CreateFamilyScreen> {
                   TextField(
                     controller: _familyNameController,
                     enabled: !isLoading,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(30),
+                    ],
                     onTapOutside: (_) =>
                         FocusManager.instance.primaryFocus?.unfocus(),
                     style: AppTextStyles.authFieldText,

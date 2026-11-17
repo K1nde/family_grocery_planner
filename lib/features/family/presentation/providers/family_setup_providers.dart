@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/user_display_name.dart';
 import '../../../../models/family.dart';
 import '../../../auth/providers/auth_providers.dart';
+import '../../../items/providers/items_providers.dart';
 import '../../data/family_activity_repository.dart';
 import '../../domain/family_exceptions.dart';
 import '../providers/family_providers.dart';
@@ -129,6 +130,7 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
     }
 
     final repository = ref.read(familyRepositoryProvider);
+    final previousFamilyId = ref.read(authStateProvider).value?.familyId;
     state = state.copyWith(isLoading: true, clearError: true);
 
     try {
@@ -141,10 +143,24 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
       final family = await repository.getFamilyByInviteCode(code);
       debugPrint('🔍 JoinFamily: family id = ${family.id}');
 
-      // 3. Привязываем пользователя к семье
+      // 3. Привязываем пользователя к новой семье
       debugPrint('🔍 JoinFamily: linking user to family...');
       await repository.linkUserToFamily(userId, family.id);
+      ref.read(activeShoppingListProvider.notifier).clear();
       debugPrint('🔍 JoinFamily: user linked successfully');
+
+      // 4. Аккуратно выводим пользователя из прежней семьи (с передачей прав ownerId)
+      if (previousFamilyId != null &&
+          previousFamilyId.isNotEmpty &&
+          previousFamilyId != family.id) {
+        try {
+          await repository.leaveFamily(
+            familyId: previousFamilyId,
+            userId: userId,
+            clearUserFamilyId: false,
+          );
+        } catch (_) {}
+      }
 
       // 4. Логируем событие для уведомлений семьи
       try {

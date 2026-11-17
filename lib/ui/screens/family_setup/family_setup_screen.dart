@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/utils/invite_link_parser.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
+import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/auth/providers/pending_invite_provider.dart';
 import '../../../features/family/presentation/providers/family_setup_providers.dart';
 import '../../components/app_top_bar.dart';
@@ -12,6 +14,7 @@ import '../../components/buttons/springy_button.dart';
 import '../../components/chips/app_segmented_control.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
+import '../../components/qr/notion_qr_scanner_dialog.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
@@ -20,7 +23,12 @@ import '../../theme/app_text_styles.dart';
 enum FamilySetupMode { create, join }
 
 class FamilySetupScreen extends ConsumerStatefulWidget {
-  const FamilySetupScreen({super.key});
+  final String? initialInviteCode;
+
+  const FamilySetupScreen({
+    super.key,
+    this.initialInviteCode,
+  });
 
   @override
   ConsumerState<FamilySetupScreen> createState() => _FamilySetupScreenState();
@@ -33,15 +41,52 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
 
   FamilySetupMode _mode = FamilySetupMode.create;
   String? _serverError;
+  String? _lastAutoSubmittedCode;
 
   @override
   void initState() {
     super.initState();
+    final deepLinkCode = widget.initialInviteCode?.trim().toUpperCase();
     final pendingCode = ref.read(pendingInviteCodeProvider);
-    if (pendingCode != null && pendingCode.isNotEmpty) {
+    final initialCode = (deepLinkCode != null && deepLinkCode.isNotEmpty)
+        ? deepLinkCode
+        : pendingCode;
+
+    if (initialCode != null && initialCode.isNotEmpty) {
       _mode = FamilySetupMode.join;
-      _inviteCodeController.text = pendingCode;
+      _inviteCodeController.text = initialCode;
     }
+
+    if (deepLinkCode != null && deepLinkCode.length == 6) {
+      _scheduleAutoSubmit(deepLinkCode);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant FamilySetupScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextCode = widget.initialInviteCode?.trim().toUpperCase();
+    if (nextCode != null &&
+        nextCode.isNotEmpty &&
+        nextCode != oldWidget.initialInviteCode?.trim().toUpperCase()) {
+      setState(() {
+        _mode = FamilySetupMode.join;
+        _inviteCodeController.text = nextCode;
+        _serverError = null;
+      });
+      if (nextCode.length == 6) {
+        _scheduleAutoSubmit(nextCode);
+      }
+    }
+  }
+
+  void _scheduleAutoSubmit(String code) {
+    if (_lastAutoSubmittedCode == code) return;
+    _lastAutoSubmittedCode = code;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _submit();
+    });
   }
 
   @override
@@ -132,7 +177,29 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
     );
   }
 
+  Future<void> _scanQrCode() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final code = await NotionQrScannerDialog.show(context);
+    if (code == null || !mounted) return;
+
+    setState(() {
+      _mode = FamilySetupMode.join;
+      _inviteCodeController.text = code;
+      _serverError = null;
+    });
+    await _submit();
+  }
+
   Future<void> _handleBack() async {
+    final existingFamilyId = ref.read(authStateProvider).value?.familyId;
+    if (existingFamilyId != null && existingFamilyId.isNotEmpty) {
+      await ref.read(pendingInviteCodeProvider.notifier).clear();
+      if (mounted) {
+        context.go('/shopping-list');
+      }
+      return;
+    }
+
     final confirmed = await showAppConfirmDialog(
       context,
       title: context.l10n.signOutDialogTitle,
@@ -149,6 +216,18 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Подтягиваем отложенный код приглашения из deep link, если он обновился асинхронно.
+    ref.listen<String?>(pendingInviteCodeProvider, (_, next) {
+      if (next != null &&
+          next.isNotEmpty &&
+          _inviteCodeController.text.isEmpty) {
+        setState(() {
+          _mode = FamilySetupMode.join;
+          _inviteCodeController.text = next;
+        });
+      }
+    });
+
     // Слушаем результаты create / join
     ref.listen<CreateFamilyState>(createFamilyProvider, (_, next) {
       if (next.error != null) {
@@ -166,7 +245,8 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
         setState(() => _serverError = next.error);
       }
       if (next.joinedFamily != null) {
-        // Роутер автоматически перенаправит на нужный экран
+        ref.read(pendingInviteCodeProvider.notifier).clear();
+        context.go('/shopping-list');
       }
     });
 
@@ -301,6 +381,9 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                         const SizedBox(height: 5),
                         TextFormField(
                           controller: _familyNameController,
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(30),
+                          ],
                           onTapOutside: (_) =>
                               FocusManager.instance.primaryFocus?.unfocus(),
                           textCapitalization: TextCapitalization.words,
@@ -339,10 +422,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                           textCapitalization: TextCapitalization.characters,
                           textInputAction: TextInputAction.done,
                           inputFormatters: [
-                            LengthLimitingTextInputFormatter(6),
-                            FilteringTextInputFormatter.allow(
-                              RegExp(r'[a-zA-Z0-9]'),
-                            ),
+                            _InviteCodePasteFormatter(),
                           ],
                           style: AppTextStyles.authFieldText.copyWith(
                             fontWeight: FontWeight.w700,
@@ -351,6 +431,17 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                           decoration: _buildInputDecoration(
                             hint: context.l10n.inviteCodeHint,
                             prefixIcon: Icons.key_outlined,
+                            suffixIcon: IconButton(
+                              tooltip: context.l10n.scanQrInviteButton,
+                              splashColor: Colors.transparent,
+                              highlightColor: Colors.transparent,
+                              icon: const Icon(
+                                Icons.qr_code_scanner_rounded,
+                                size: 20,
+                                color: AppColors.textSecondary,
+                              ),
+                              onPressed: isLoading ? null : _scanQrCode,
+                            ),
                           ),
                           validator: (value) {
                             final input = value?.trim() ?? '';
@@ -363,6 +454,48 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                             return null;
                           },
                           onFieldSubmitted: (_) => _submit(),
+                        ),
+                        const SizedBox(height: 10),
+                        SpringyButton(
+                          scaleDown: 0.98,
+                          onTap: isLoading ? null : _scanQrCode,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: AppColors.outlineVariant,
+                                width: 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.qr_code_scanner_rounded,
+                                  size: 16,
+                                  color: AppColors.textPrimary,
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    context.l10n.scanQrInviteButton,
+                                    style: AppTextStyles.bodyPrimary.copyWith(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ],
 
@@ -435,6 +568,33 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Поддерживает как ручной ввод 6 символов, так и вставку полной ссылки/сообщения.
+class _InviteCodePasteFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final extracted = InviteLinkParser.extractFromRaw(newValue.text);
+    if (extracted != null && newValue.text.trim().length > 6) {
+      return TextEditingValue(
+        text: extracted,
+        selection: TextSelection.collapsed(offset: extracted.length),
+      );
+    }
+
+    final filtered = newValue.text
+        .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')
+        .toUpperCase();
+    final clamped =
+        filtered.length > 6 ? filtered.substring(0, 6) : filtered;
+    return TextEditingValue(
+      text: clamped,
+      selection: TextSelection.collapsed(offset: clamped.length),
     );
   }
 }

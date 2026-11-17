@@ -39,6 +39,33 @@ void main() {
       );
     });
 
+    test('verifyCodeDetailed передаёт password и displayName и возвращает userCreated', () async {
+      Map<String, dynamic>? capturedData;
+      final service = EmailVerificationService(
+        caller: (name, data) async {
+          expect(name, 'verifyEmailCode');
+          capturedData = data;
+          return {'verified': true, 'userCreated': true, 'uid': 'u1'};
+        },
+      );
+
+      final result = await service.verifyCodeDetailed(
+        email: testEmail,
+        inputCode: ' 654321 ',
+        password: 'secret123',
+        displayName: '  Анна  ',
+      );
+
+      expect(result.verified, isTrue);
+      expect(result.userCreated, isTrue);
+      expect(capturedData, {
+        'email': 'user@example.com',
+        'code': '654321',
+        'password': 'secret123',
+        'displayName': 'Анна',
+      });
+    });
+
     test('клиент не содержит и не принимает код от сервера в ответе отправки', () async {
       final service = EmailVerificationService(
         caller: (name, data) async => {'ok': true},
@@ -76,6 +103,8 @@ void main() {
           AuthErrorCode.emailAlreadyInUse);
       expect((await errorFor('invalid-argument', 'invalid-email')).code,
           AuthErrorCode.invalidEmail);
+      expect((await errorFor('invalid-argument', 'weak-password')).code,
+          AuthErrorCode.weakPassword);
       expect((await errorFor('unavailable', null)).code,
           AuthErrorCode.networkError);
       expect((await errorFor('internal', null)).code, AuthErrorCode.unknown);

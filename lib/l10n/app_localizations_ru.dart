@@ -227,7 +227,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get purchasedSection => 'КУПЛЕНО';
 
   @override
-  String get allPurchasedDone => 'Все запланированные товары куплены! 🎉';
+  String get allPurchasedDone => 'Все запланированные товары куплены';
 
   @override
   String get emptyShoppingListTitle => 'Список покупок пуст';
@@ -1104,7 +1104,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get tagNameEmptyError => 'Введите название тега';
 
   @override
-  String get tagNameTooLongError => 'Не более 10 символов';
+  String get tagNameTooLongError => 'Не более 8 символов';
 
   @override
   String get tagAlreadyExists => 'Тег с таким названием уже существует';
@@ -1559,7 +1559,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get todaySummaryAllDone => 'Все покупки на сегодня завершены ✨';
+  String get todaySummaryAllDone => 'Все покупки на сегодня завершены';
 
   @override
   String todayProgressText(int bought, int total) {
@@ -1629,4 +1629,64 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get listTotalPrefix => 'Итого:';
+
+  @override
+  String get offlineSyncStatus => 'Нет сети · изменения сохранены';
+
+  @override
+  String get syncingStatus => 'Синхронизация изменений…';
+
+  @override
+  String get shareInviteLinkButton => 'Поделиться ссылкой';
+
+  @override
+  String shareInviteMessage(String familyName, String code, String link) {
+    return 'Присоединяйтесь к нашей семье «$familyName» в Sambag!\n\nОткройте ссылку: $link\nИли введите код приглашения: $code';
+  }
+
+  @override
+  String get scanQrToJoinHint => 'Наведите камеру, чтобы войти без ввода кода';
+
+  @override
+  String get scanQrInviteButton => 'Сканировать QR-код';
+
+  @override
+  String get scanQrInviteDialogTitle => 'Сканировать QR-код семьи';
+
+  @override
+  String get scanQrInviteDialogHint =>
+      'Наведите камеру на QR-код на экране участника семьи';
+
+  @override
+  String get inviteViaLinkOrQr => 'Пригласить по ссылке или QR';
+
+  @override
+  String get inviteLinkCopiedSuccess => 'Ссылка-приглашение скопирована';
+
+  @override
+  String get invalidQrInviteError => 'QR-код не содержит приглашения в семью';
+
+  @override
+  String get leaveFamilyAction => 'Покинуть семью';
+
+  @override
+  String get leaveFamilyConfirmButton => 'Выйти';
+
+  @override
+  String get leaveFamilyDialogTitle => 'Покинуть семью?';
+
+  @override
+  String leaveFamilyDialogMessageMember(String familyName) {
+    return 'Вы выйдете из семьи «$familyName». После этого вы сможете создать свою семью или войти в другую по ссылке или QR-коду.';
+  }
+
+  @override
+  String leaveFamilyDialogMessageCreatorWithMembers(String familyName) {
+    return 'Вы выйдете из семьи «$familyName», а права создателя автоматически перейдут другому участнику.';
+  }
+
+  @override
+  String leaveFamilyDialogMessageCreatorAlone(String familyName) {
+    return 'Вы единственный участник семьи «$familyName». При выходе она будет удалена, и вы сможете создать новую или войти в другую.';
+  }
 }

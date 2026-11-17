@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../features/items/providers/item_suggestions_provider.dart';
+import '../../../features/stores/providers/stores_provider.dart';
 import '../../../features/tags/models/item_tag.dart';
+import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/feedback/app_snackbar.dart';
@@ -155,7 +157,12 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
         return;
       }
     }
-    final result = _controller.prepareSaveResult(formKey: _formKey);
+    final result = _controller.prepareSaveResult(
+      formKey: _formKey,
+      availableTags: ref.read(customTagsProvider),
+      storeRenames: ref.read(storeRenamesProvider),
+      allStores: ref.read(allStoresProvider),
+    );
     if (result == null) return;
 
     if (!_controller.isEditing &&

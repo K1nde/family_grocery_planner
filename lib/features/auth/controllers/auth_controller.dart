@@ -76,16 +76,33 @@ class AuthController extends Notifier<AsyncValue<void>> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final verificationService = ref.read(emailVerificationServiceProvider);
-      await verificationService.verifyCode(
+      final result = await verificationService.verifyCodeDetailed(
         email: pending.email,
         inputCode: code,
+        password: pending.password,
+        displayName: pending.displayName,
       );
+      if (!result.verified) {
+        throw const AuthException(
+          AuthErrorCode.invalidVerificationCode,
+          'Invalid verification code. Please check and try again.',
+        );
+      }
 
-      await ref.read(authServiceProvider).signUp(
-            email: pending.email,
-            password: pending.password,
-            displayName: pending.displayName,
-          );
+      final authService = ref.read(authServiceProvider);
+      if (result.userCreated) {
+        await authService.signIn(
+          email: pending.email,
+          password: pending.password,
+          fallbackDisplayName: pending.displayName,
+        );
+      } else {
+        await authService.signUp(
+          email: pending.email,
+          password: pending.password,
+          displayName: pending.displayName,
+        );
+      }
 
       _pendingRegistration = null;
     });
@@ -125,6 +142,23 @@ class AuthController extends Notifier<AsyncValue<void>> {
           );
     });
     return !state.hasError;
+  }
+
+  /// Вход через Google. Возвращает `true`, если вход завершён успешно.
+  Future<bool> signInWithGoogle() =>
+      _runSocialSignIn(() => ref.read(authServiceProvider).signInWithGoogle());
+
+  /// Вход через Apple. Возвращает `true`, если вход завершён успешно.
+  Future<bool> signInWithApple() =>
+      _runSocialSignIn(() => ref.read(authServiceProvider).signInWithApple());
+
+  Future<bool> _runSocialSignIn(Future<bool> Function() action) async {
+    var signedIn = false;
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      signedIn = await action();
+    });
+    return !state.hasError && signedIn;
   }
 
   Future<void> signOut() => ref.read(authServiceProvider).signOut();

@@ -20,6 +20,7 @@ class EmptyState extends StatelessWidget {
     this.message,
     this.actionLabel,
     this.onAction,
+    this.celebrate = false,
   });
 
   final IconData? icon;
@@ -31,6 +32,7 @@ class EmptyState extends StatelessWidget {
   final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final bool celebrate;
 
   @override
   Widget build(BuildContext context) {
@@ -38,12 +40,19 @@ class EmptyState extends StatelessWidget {
     if (imageWidget != null) {
       visual = imageWidget;
     } else if (imageAsset != null) {
-      visual = MascotIllustration(
-        assetPath: imageAsset!,
-        fallbackIcon: fallbackIcon ?? icon,
-        height: imageHeight,
-        width: imageHeight,
-      );
+      visual = celebrate
+          ? CelebrationMascot(
+              assetPath: imageAsset!,
+              fallbackIcon: fallbackIcon ?? icon,
+              height: imageHeight,
+              width: imageHeight,
+            )
+          : MascotIllustration(
+              assetPath: imageAsset!,
+              fallbackIcon: fallbackIcon ?? icon,
+              height: imageHeight,
+              width: imageHeight,
+            );
     } else if (icon != null) {
       visual = Icon(
         icon,
