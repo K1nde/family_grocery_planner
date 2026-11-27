@@ -1,8 +1,99 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import '../../../ui/components/fields/store_selector.dart';
 import 'kroger_product_service.dart';
 import 'open_food_facts_service.dart';
 import 'walmart_product_service.dart';
+
+/// Вызов облачной функции поиска товара по штрихкоду.
+typedef BarcodeCloudCaller = Future<Map<String, dynamic>> Function(
+  String name,
+  Map<String, dynamic> data,
+);
+
+/// Проверяет, доступна ли авторизованная сессия Firebase для вызова прокси штрихкодов.
+bool isBarcodeCloudAvailable() {
+  if (Firebase.apps.isEmpty) return false;
+  try {
+    return FirebaseAuth.instance.currentUser != null;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Стандартный вызов Cloud Function для поиска штрихкода в регионе `us-central1`.
+Future<Map<String, dynamic>> defaultBarcodeCloudCaller(
+  String name,
+  Map<String, dynamic> data,
+) async {
+  final callable =
+      FirebaseFunctions.instanceFor(region: 'us-central1').httpsCallable(
+    name,
+    options: HttpsCallableOptions(timeout: const Duration(seconds: 6)),
+  );
+  final result = await callable.call<Object?>(data);
+  final raw = result.data;
+  return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+}
+
+/// Запрашивает товар у серверной функции `lookupStoreBarcode` с фолбэком в null при сбое.
+Future<BarcodeProductInfo?> lookupBarcodeViaCloud({
+  required String provider,
+  required String barcode,
+  required StoreType fallbackStore,
+  required String defaultSource,
+  required BarcodeCloudCaller cloudCaller,
+  required bool shouldTryCloud,
+}) async {
+  if (!shouldTryCloud) return null;
+  try {
+    final raw = await cloudCaller('lookupStoreBarcode', {
+      'provider': provider,
+      'barcode': barcode,
+    });
+    final productRaw = raw['product'];
+    if (productRaw is Map) {
+      final productMap = Map<String, dynamic>.from(productRaw);
+      final name = (productMap['name'] as String?)?.trim() ?? '';
+      if (name.isNotEmpty) {
+        productMap['barcode'] ??= barcode;
+        productMap['suggestedStore'] ??= fallbackStore.name;
+        productMap['source'] ??= defaultSource;
+        return BarcodeProductInfo.fromMap(productMap);
+      }
+    }
+  } catch (e) {
+    debugPrint('Cloud lookupStoreBarcode ($provider) fallback: $e');
+  }
+  return null;
+}
+
+/// Общий список собственных торговых марок Walmart для сопоставления в сервисах штрихкодов.
+const List<String> kWalmartStoreBrands = [
+  'great value',
+  'equate',
+  'marketside',
+  'mainstays',
+  "sam's choice",
+  'sams choice',
+  'freshness guaranteed',
+  'spring valley',
+  "parent's choice",
+  'parents choice',
+  'no boundaries',
+  'time and tru',
+  'wonder nation',
+  'ozark trail',
+  'athletic works',
+  'hyper tough',
+  'onn',
+  'better homes & gardens',
+  'pen+gear',
+  'special choice',
+];
 
 /// Модель данных о товаре, полученная из базы штрихкодов или API магазинов
 class BarcodeProductInfo {
@@ -103,7 +194,17 @@ class BarcodeCatalogService {
   final KrogerProductService _krogerService;
   final WalmartProductService _walmartService;
 
+  static const int _maxMemoryCacheEntries = 200;
   static final Map<String, BarcodeProductInfo> _memoryCache = {};
+
+  static void _putInMemoryCache(String key, BarcodeProductInfo info) {
+    if (_memoryCache.containsKey(key)) {
+      _memoryCache.remove(key);
+    } else if (_memoryCache.length >= _maxMemoryCacheEntries) {
+      _memoryCache.remove(_memoryCache.keys.first);
+    }
+    _memoryCache[key] = info;
+  }
 
   /// Список сохраненных в памяти штрихкодов
   static List<BarcodeProductInfo> get sampleBarcodes =>
@@ -211,8 +312,8 @@ class BarcodeCatalogService {
 
           if (doc.exists && doc.data() != null) {
             final info = BarcodeProductInfo.fromMap(doc.data()!);
-            _memoryCache[cleanCode] = info;
-            _memoryCache[code] = info;
+            _putInMemoryCache(cleanCode, info);
+            _putInMemoryCache(code, info);
             return info;
           }
         } catch (_) {
@@ -229,7 +330,7 @@ class BarcodeCatalogService {
       final results = await Future.wait([
         _krogerService.lookup(code),
         _walmartService.lookup(code),
-        _openFoodFacts.lookup(code),
+        _openFoodFacts.lookup(code, expandVariants: false),
       ]);
 
       final krogerProduct = results[0];
@@ -268,7 +369,7 @@ class BarcodeCatalogService {
     FirebaseFirestore? firestore,
     String? familyId,
   }) async {
-    _memoryCache[info.barcode] = info;
+    _putInMemoryCache(info.barcode, info);
 
     if (firestore != null && familyId != null && familyId.isNotEmpty) {
       try {
@@ -289,7 +390,7 @@ class BarcodeCatalogService {
     FirebaseFirestore? firestore,
     String? familyId,
   }) {
-    _memoryCache[info.barcode] = info;
+    _putInMemoryCache(info.barcode, info);
     if (firestore != null && familyId != null && familyId.isNotEmpty) {
       firestore
           .collection('families')

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/items/models/store_type.dart';
 import '../../../features/stores/models/app_store.dart';
+import '../../../features/stores/models/branded_store_spec.dart';
 import '../../../features/stores/services/stores_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
@@ -33,7 +34,7 @@ extension StoreTypeX on StoreType {
       };
 }
 
-/// Фирменный логотип Walmart с использованием изображения из lib/assets/images/walmart.png (walmart.jpg).
+/// Фирменный логотип Walmart с использованием изображения из lib/assets/images/walmart.png.
 class WalmartLogo extends StatelessWidget {
   const WalmartLogo({super.key, this.size = 26});
 
@@ -41,6 +42,7 @@ class WalmartLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cachePx = (size * 3).round().clamp(24, 256);
     return Container(
       width: size,
       height: size,
@@ -54,15 +56,13 @@ class WalmartLogo extends StatelessWidget {
           'lib/assets/images/walmart.png',
           width: size * 0.76,
           height: size * 0.76,
+          cacheWidth: cachePx,
+          cacheHeight: cachePx,
           fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => Image.asset(
-            'lib/assets/images/walmart.jpg',
-            fit: BoxFit.contain,
-            errorBuilder: (context2, error2, stackTrace2) => Icon(
-              Icons.shopping_bag_rounded,
-              color: Colors.white,
-              size: size * 0.6,
-            ),
+          errorBuilder: (context, error, stackTrace) => Icon(
+            Icons.shopping_bag_rounded,
+            color: Colors.white,
+            size: size * 0.6,
           ),
         ),
       ),
@@ -70,7 +70,7 @@ class WalmartLogo extends StatelessWidget {
   }
 }
 
-/// Фирменный логотип Kroger с использованием изображения из lib/assets/images/Kroger.png (kroger.jpg).
+/// Фирменный логотип Kroger с использованием изображения из lib/assets/images/Kroger.png.
 class KrogerLogo extends StatelessWidget {
   const KrogerLogo({super.key, this.size = 26});
 
@@ -78,6 +78,7 @@ class KrogerLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cachePx = (size * 3).round().clamp(24, 256);
     return Container(
       width: size,
       height: size,
@@ -91,22 +92,14 @@ class KrogerLogo extends StatelessWidget {
           'lib/assets/images/Kroger.png',
           width: size * 0.76,
           height: size * 0.76,
+          cacheWidth: cachePx,
+          cacheHeight: cachePx,
           fit: BoxFit.contain,
           color: Colors.white,
-          errorBuilder: (context, error, stackTrace) => Image.asset(
-            'lib/assets/images/kroger.jpg',
-            fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => Icon(
+            Icons.shopping_cart_rounded,
             color: Colors.white,
-            errorBuilder: (context2, error2, stackTrace2) => Image.asset(
-              'lib/assets/images/kroger.png',
-              fit: BoxFit.contain,
-              color: Colors.white,
-              errorBuilder: (context3, error3, stackTrace3) => Icon(
-                Icons.shopping_cart_rounded,
-                color: Colors.white,
-                size: size * 0.6,
-              ),
-            ),
+            size: size * 0.6,
           ),
         ),
       ),
@@ -172,6 +165,56 @@ class OtherStoreLogo extends StatelessWidget {
           StoreIcons.getIcon(iconName),
           color: fg,
           size: size * 0.62,
+        ),
+      ),
+    );
+  }
+}
+
+/// Фирменный логотип предустановленной торговой сети (PNG-эмблема).
+class BrandedStoreLogo extends StatelessWidget {
+  const BrandedStoreLogo({
+    super.key,
+    required this.spec,
+    this.size = 26,
+  });
+
+  final BrandedStoreSpec spec;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final cachePx = (size * 3).round().clamp(24, 256);
+    final radius = size * 0.22;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: spec.backgroundColor,
+        borderRadius: BorderRadius.circular(radius),
+        border: spec.hasLightBackground
+            ? Border.all(
+                color: AppColors.outlineVariant,
+                width: 0.8,
+              )
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.asset(
+          spec.assetPath,
+          width: size,
+          height: size,
+          cacheWidth: cachePx,
+          cacheHeight: cachePx,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => Center(
+            child: Icon(
+              spec.fallbackIcon,
+              color: spec.hasLightBackground ? spec.badgeFgColor : Colors.white,
+              size: size * 0.6,
+            ),
+          ),
         ),
       ),
     );
@@ -255,8 +298,22 @@ class StoreSelector extends StatelessWidget {
         ),
       );
     }
-    if (clean == 'walmart') return WalmartLogo(size: size);
-    if (clean == 'kroger') return KrogerLogo(size: size);
+    if (customImagePath != null && customImagePath.trim().isNotEmpty) {
+      return OtherStoreLogo(
+        size: size,
+        iconName: iconName,
+        customImagePath: customImagePath,
+      );
+    }
+    final useDefaultIcon = iconName == null || iconName == 'storefront';
+    if (useDefaultIcon) {
+      if (clean == 'walmart') return WalmartLogo(size: size);
+      if (clean == 'kroger') return KrogerLogo(size: size);
+      final spec = BrandedStoreCatalog.findByName(clean);
+      if (spec != null) {
+        return BrandedStoreLogo(spec: spec, size: size);
+      }
+    }
     return OtherStoreLogo(
       size: size,
       iconName: iconName,
@@ -277,42 +334,48 @@ class StoreSelector extends StatelessWidget {
     GlobalKey? anchorKey,
   }) {
     final effectiveCurrentName = currentStoreName ?? currentStore?.name ?? '';
-    final allStoreOptions = <_StoreOption>[
-      _StoreOption(
-        type: StoreType.walmart,
-        name: 'Walmart',
-        displayName: 'Walmart',
-        description: context.l10n.walmartDescription,
-      ),
-      _StoreOption(
-        type: StoreType.kroger,
-        name: 'Kroger',
-        displayName: 'Kroger',
-        description: context.l10n.krogerDescription,
-      ),
-    ];
+    final lowerCurrent = effectiveCurrentName.trim().toLowerCase();
+    final isNoStoreValue = (currentStore == null && lowerCurrent.isEmpty) ||
+        lowerCurrent == 'without_store' ||
+        lowerCurrent == 'other' ||
+        lowerCurrent == 'другой';
+    final allStoreOptions = <_StoreOption>[];
+    final seenNames = <String>{};
 
     if (customStores != null) {
       for (final custom in customStores) {
         final store = StoresService.deserializeStore(custom);
         final clean = store.name.trim();
-        if (clean.isNotEmpty &&
-            clean.toLowerCase() != 'walmart' &&
-            clean.toLowerCase() != 'kroger' &&
-            clean.toLowerCase() != 'other' &&
-            clean.toLowerCase() != 'другой') {
-          allStoreOptions.add(
-            _StoreOption(
-              type: StoreType.other,
-              name: clean,
-              displayName: clean,
-              description: context.l10n.customStoreDescription,
-              iconName: store.iconName,
-              customImagePath: store.customImagePath,
-              isCustom: true,
-            ),
-          );
+        final lower = clean.toLowerCase();
+        if (clean.isEmpty ||
+            lower == 'other' ||
+            lower == 'другой' ||
+            lower == 'without_store' ||
+            seenNames.contains(lower)) {
+          continue;
         }
+        seenNames.add(lower);
+        final optionType = switch (lower) {
+          'walmart' => StoreType.walmart,
+          'kroger' => StoreType.kroger,
+          _ => StoreType.other,
+        };
+        final description = switch (optionType) {
+          StoreType.walmart => context.l10n.walmartDescription,
+          StoreType.kroger => context.l10n.krogerDescription,
+          StoreType.other => context.l10n.customStoreDescription,
+        };
+        allStoreOptions.add(
+          _StoreOption(
+            type: optionType,
+            name: clean,
+            displayName: clean,
+            description: description,
+            iconName: store.iconName,
+            customImagePath: store.customImagePath,
+            isCustom: optionType == StoreType.other,
+          ),
+        );
       }
     }
 
@@ -346,12 +409,18 @@ class StoreSelector extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.storefront_outlined,
-                      size: 13,
-                      color: AppColors.textSecondary,
+                    const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: Center(
+                        child: Icon(
+                          Icons.storefront_outlined,
+                          size: 14,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         context.l10n.storeLabel,
@@ -364,7 +433,7 @@ class StoreSelector extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (hasSelection && onClear != null)
+                    if (!isNoStoreValue && onClear != null)
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
@@ -407,16 +476,8 @@ class StoreSelector extends StatelessWidget {
                       // Опция «Без магазина»
                       Builder(
                         builder: (context) {
-                          final isNoStoreSelected = hasSelection &&
-                              ((currentStore == null &&
-                                      (currentStoreName == null ||
-                                          currentStoreName.isEmpty)) ||
-                                  effectiveCurrentName.toLowerCase() ==
-                                      'without_store' ||
-                                  effectiveCurrentName.toLowerCase() ==
-                                      'other' ||
-                                  effectiveCurrentName.toLowerCase() ==
-                                      'другой');
+                          final isNoStoreSelected =
+                              hasSelection && isNoStoreValue;
 
                           return InkWell(
                             splashColor: Colors.transparent,
@@ -485,8 +546,8 @@ class StoreSelector extends StatelessWidget {
                         Builder(
                           builder: (context) {
                             final isSelected = hasSelection &&
-                                (option.name.toLowerCase() ==
-                                        effectiveCurrentName.toLowerCase() ||
+                                !isNoStoreValue &&
+                                (option.name.toLowerCase() == lowerCurrent ||
                                     (option.isCustom == false &&
                                         option.type == currentStore &&
                                         (currentStoreName == null ||

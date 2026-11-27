@@ -163,13 +163,13 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
                         const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                     decoration: BoxDecoration(
                       color: isDone
-                          ? const Color(0xFFE7F3F8)
-                          : const Color(0xFFEDF3EC),
+                          ? AppColors.notionBlueBg
+                          : AppColors.notionGreenBg,
                       borderRadius: borderRadius,
                       border: Border.all(
                         color: isDone
-                            ? const Color(0xFF337EA9).withValues(alpha: 0.25)
-                            : const Color(0xFF448361).withValues(alpha: 0.25),
+                            ? AppColors.notionBlue.withValues(alpha: 0.25)
+                            : AppColors.notionGreen.withValues(alpha: 0.25),
                         width: 1.0,
                       ),
                     ),
@@ -181,8 +181,8 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
                               ? Icons.replay_rounded
                               : Icons.check_circle_outline_rounded,
                           color: isDone
-                              ? const Color(0xFF337EA9)
-                              : const Color(0xFF448361),
+                              ? AppColors.notionBlue
+                              : AppColors.notionGreen,
                           size: 22,
                         ),
                         const SizedBox(width: 8),
@@ -194,8 +194,8 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: isDone
-                                ? const Color(0xFF337EA9)
-                                : const Color(0xFF448361),
+                                ? AppColors.notionBlue
+                                : AppColors.notionGreen,
                           ),
                         ),
                       ],
@@ -208,14 +208,13 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
                             horizontal: AppSpacing.lg),
                         decoration: BoxDecoration(
                           color: isDone
-                              ? const Color(0xFFF1F1EF)
-                              : const Color(0xFFFDEBEC),
+                              ? AppColors.notionWarmGreyBg
+                              : AppColors.notionRedBg,
                           borderRadius: borderRadius,
                           border: Border.all(
                             color: isDone
                                 ? AppColors.outlineVariant
-                                : const Color(0xFFD44C47)
-                                    .withValues(alpha: 0.25),
+                                : AppColors.notionRed.withValues(alpha: 0.25),
                             width: 1.0,
                           ),
                         ),
@@ -232,7 +231,7 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
                                 fontWeight: FontWeight.w600,
                                 color: isDone
                                     ? AppColors.textPrimary
-                                    : const Color(0xFFD44C47),
+                                    : AppColors.notionRed,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -242,7 +241,7 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
                                   : Icons.delete_outline_rounded,
                               color: isDone
                                   ? AppColors.textPrimary
-                                  : const Color(0xFFD44C47),
+                                  : AppColors.notionRed,
                               size: 22,
                             ),
                           ],

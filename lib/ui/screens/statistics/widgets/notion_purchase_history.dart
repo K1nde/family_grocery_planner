@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/utils/string_utils.dart';
 import '../../../../features/items/utils/product_icon_resolver.dart';
@@ -200,7 +201,7 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
                     vertical: 1.5,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F1EF),
+                    color: AppColors.notionWarmGreyBg,
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
@@ -208,13 +209,16 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF787774),
+                      color: AppColors.textTertiary,
                     ),
                   ),
                 ),
                 const Spacer(),
                 Text(
-                  formatCurrencySmart(dayTotal),
+                  formatCurrencySmart(
+                    dayTotal,
+                    currency: AppCurrencyScope.of(context),
+                  ),
                   style: AppTextStyles.price(
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
@@ -305,7 +309,7 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
                 vertical: 1.5,
               ),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F1EF),
+                color: AppColors.notionWarmGreyBg,
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
@@ -313,7 +317,7 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF787774),
+                  color: AppColors.textTertiary,
                 ),
               ),
             ),
@@ -322,7 +326,10 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
 
           // Сумма в спокойном нейтральном цвете
           Text(
-            formatCurrencySmart(item.estimatedTotal),
+            formatCurrencySmart(
+              item.estimatedTotal,
+              currency: AppCurrencyScope.of(context),
+            ),
             style: AppTextStyles.labelSmall.copyWith(
               fontSize: 12,
               fontWeight: FontWeight.w600,

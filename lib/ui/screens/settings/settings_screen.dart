@@ -9,7 +9,6 @@ import '../../components/states/loading_state.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
-import '../../theme/app_text_styles.dart';
 import 'controllers/settings_controller.dart';
 import 'widgets/settings_family_card.dart';
 import 'widgets/settings_profile_card.dart';
@@ -93,44 +92,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
             physics: const SnappyBouncingScrollPhysics(),
             slivers: [
-              AppTopBar.wrapSliver(
-                context,
-                SliverAppBar(
-                  toolbarHeight: AppTopBar.toolbarHeightFor(context),
-                  title: Text(
-                    context.l10n.tabProfile,
-                    style: AppTextStyles.headlineSmall,
-                  ),
-                  centerTitle: true,
-                  backgroundColor: AppColors.background,
-                  surfaceTintColor: Colors.transparent,
-                  elevation: 0,
-                  scrolledUnderElevation: 0,
-                  floating: false,
-                  snap: false,
-                  leading: !widget.isTab
-                      ? IconButton(
-                          icon: const Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            size: 18,
-                            color: AppColors.textPrimary,
-                          ),
-                          onPressed: () {
-                            if (Navigator.of(context).canPop()) {
-                              Navigator.of(context).pop();
-                            }
-                          },
-                        )
-                      : null,
-                  bottom: const PreferredSize(
-                    preferredSize: Size.fromHeight(1.0),
-                    child: Divider(
-                      height: 1.0,
-                      thickness: 1.0,
-                      color: AppColors.divider,
-                    ),
-                  ),
-                ),
+              NotionSliverHeader(
+                title: context.l10n.tabProfile,
+                showBackButton: !widget.isTab,
               ),
               SliverPadding(
                 padding: const EdgeInsets.symmetric(
@@ -188,7 +152,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 96),
                   ]),
                 ),
               ),

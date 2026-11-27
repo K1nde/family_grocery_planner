@@ -19,6 +19,8 @@ class EmptyState extends StatelessWidget {
     required this.title,
     this.message,
     this.actionLabel,
+    this.actionIcon,
+    this.actionVariant = AppButtonVariant.obsidian,
     this.onAction,
     this.celebrate = false,
   });
@@ -31,6 +33,8 @@ class EmptyState extends StatelessWidget {
   final String title;
   final String? message;
   final String? actionLabel;
+  final IconData? actionIcon;
+  final AppButtonVariant actionVariant;
   final VoidCallback? onAction;
   final bool celebrate;
 
@@ -100,6 +104,8 @@ class EmptyState extends StatelessWidget {
               const SizedBox(height: AppSpacing.xl),
               AppButton(
                 label: actionLabel!,
+                icon: actionIcon,
+                variant: actionVariant,
                 onPressed: onAction,
               ),
             ],

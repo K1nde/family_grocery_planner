@@ -3,109 +3,48 @@ import 'package:http/http.dart' as http;
 import '../../../ui/components/fields/store_selector.dart';
 import 'barcode_catalog_service.dart';
 
-/// Сервис интеграции с каталогом товаров Walmart по UPC / штрихкоду
+/// Сервис поиска товаров Walmart по UPC / штрихкоду.
+///
+/// Запросы к официальному Walmart API выполняются на сервере через Cloud Function
+/// `lookupStoreBarcode` (ключ хранится только в Firebase Secret Manager).
 class WalmartProductService {
   WalmartProductService({
     http.Client? client,
-    String? apiKey,
+    BarcodeCloudCaller? cloudCaller,
+    bool Function()? isCloudAvailable,
   })  : _client = client ?? http.Client(),
-        apiKey = apiKey ??
-            (const String.fromEnvironment('WALMART_API_KEY').isNotEmpty
-                ? const String.fromEnvironment('WALMART_API_KEY')
-                : null);
+        _cloudCaller = cloudCaller ?? defaultBarcodeCloudCaller,
+        _hasCustomCloudCaller = cloudCaller != null,
+        _isCloudAvailable = isCloudAvailable ?? isBarcodeCloudAvailable;
 
   final http.Client _client;
-  final String? apiKey;
+  final BarcodeCloudCaller _cloudCaller;
+  final bool _hasCustomCloudCaller;
+  final bool Function() _isCloudAvailable;
 
-  static const String _walmartApiBase =
-      'https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items';
   static const String _openUpcBase =
       'https://api.upcitemdb.com/prod/trial/lookup';
 
-  static const List<String> _walmartBrands = [
-    'great value',
-    'equate',
-    'marketside',
-    'mainstays',
-    'sam\'s choice',
-    'sams choice',
-    'freshness guaranteed',
-    'spring valley',
-    'parent\'s choice',
-    'parents choice',
-    'no boundaries',
-    'time and tru',
-    'wonder nation',
-    'ozark trail',
-    'athletic works',
-    'hyper tough',
-    'onn',
-    'better homes & gardens',
-    'pen+gear',
-    'special choice',
-  ];
-
-  /// Поиск информации о товаре Walmart по штрихкоду UPC
+  /// Поиск информации о товаре Walmart по штрихкоду UPC.
   Future<BarcodeProductInfo?> lookup(String barcode) async {
     final cleanCode = barcode.replaceAll(RegExp(r'[\s-]+'), '').trim();
     if (cleanCode.isEmpty) return null;
 
-    // 1. Официальный API Walmart (если передан ключ аффилиата)
-    if (apiKey != null && apiKey!.isNotEmpty) {
-      final officialResult = await _lookupOfficialApi(cleanCode);
-      if (officialResult != null) return officialResult;
+    // 1. Серверный прокси официального API Walmart
+    final cloudProduct = await lookupBarcodeViaCloud(
+      provider: 'walmart',
+      barcode: cleanCode,
+      fallbackStore: StoreType.walmart,
+      defaultSource: 'Walmart API',
+      cloudCaller: _cloudCaller,
+      shouldTryCloud: _hasCustomCloudCaller || _isCloudAvailable(),
+    );
+    if (cloudProduct != null) {
+      return cloudProduct;
     }
 
-    // 2. Открытый поиск по базе UPC товаров Walmart / ритейлеров (с официальными фото и ценами)
+    // 2. Открытый поиск по базе UPC товаров Walmart / ритейлеров
     return _lookupOpenUpc(cleanCode);
-  }
-
-  Future<BarcodeProductInfo?> _lookupOfficialApi(String cleanCode) async {
-    try {
-      final url = Uri.parse('$_walmartApiBase?upc=$cleanCode');
-      final response = await _client.get(
-        url,
-        headers: {
-          'WM_SEC.KEY_VERSION': '1',
-          'WM_CONSUMER.ID': apiKey!,
-          'Accept': 'application/json',
-        },
-      ).timeout(const Duration(milliseconds: 3500));
-
-      if (response.statusCode == 200) {
-        final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
-        if (decoded is Map<String, dynamic>) {
-          final items = decoded['items'];
-          if (items is List && items.isNotEmpty) {
-            final item = items.first as Map<String, dynamic>;
-            final title = (item['name'] ?? item['title']) as String?;
-            if (title != null && title.isNotEmpty) {
-              final price = (item['salePrice'] ?? item['price'] as num?)
-                  ?.toDouble();
-              final brand = item['brandName'] as String?;
-              final imageUrl = (item['largeImage'] ??
-                  item['mediumImage'] ??
-                  item['thumbnailImage']) as String?;
-              final category = item['categoryNode'] as String?;
-
-              return BarcodeProductInfo(
-                barcode: cleanCode,
-                name: title,
-                brand: brand,
-                suggestedStore: StoreType.walmart,
-                estimatedPrice: price,
-                imageUrl: imageUrl,
-                category: category,
-                source: 'Walmart API',
-              );
-            }
-          }
-        }
-      }
-    } catch (_) {
-      // Фолбек к открытой базе
-    }
-    return null;
   }
 
   Future<BarcodeProductInfo?> _lookupOpenUpc(String cleanCode) async {
@@ -248,7 +187,7 @@ class WalmartProductService {
     final lowerBrand = (brand ?? '').toLowerCase();
     final lowerTitle = title.toLowerCase();
 
-    for (final wb in _walmartBrands) {
+    for (final wb in kWalmartStoreBrands) {
       if (lowerBrand.contains(wb) || lowerTitle.contains(wb)) {
         return true;
       }

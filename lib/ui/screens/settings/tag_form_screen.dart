@@ -7,6 +7,7 @@ import '../../../features/tags/models/item_tag.dart';
 import '../../../features/tags/providers/tags_provider.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/feedback/app_snackbar.dart';
+import '../../components/fields/app_text_field.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_scroll_physics.dart';
@@ -67,8 +68,9 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
     _nameController = TextEditingController(text: initialName);
     _nameFocusNode = FocusNode();
 
-    _selectedColorValue =
-        widget.initialTag?.colorValue ?? ItemTag.presetColorValues.first;
+    _selectedColorValue = ItemTag.normalizeColorValue(
+      widget.initialTag?.colorValue ?? ItemTag.presetColorValues.first,
+    );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -200,51 +202,22 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: TextField(
+          child: AppTextField(
+            variant: AppTextFieldVariant.title,
             controller: _nameController,
             focusNode: _nameFocusNode,
-            onTapOutside: (_) =>
-                FocusManager.instance.primaryFocus?.unfocus(),
             maxLength: 8,
             inputFormatters: [
               LengthLimitingTextInputFormatter(8),
             ],
-            style: AppTextStyles.titleMedium.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
-              height: 1.25,
-            ),
-            decoration: InputDecoration(
-              hintText: context.l10n.tagNameLabel,
-              hintStyle: AppTextStyles.titleMedium.copyWith(
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-                color: AppColors.textTertiary,
-              ),
-              errorText: _errorText,
-              errorStyle: AppTextStyles.bodySecondary.copyWith(
-                color: AppColors.error,
-                fontSize: 11,
-              ),
-              filled: false,
-              fillColor: Colors.transparent,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              errorBorder: InputBorder.none,
-              focusedErrorBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              isDense: true,
-              counterText: '',
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
-            ),
+            hintText: context.l10n.tagNameLabel,
+            errorText: _errorText,
             onChanged: (_) {
               setState(() {
                 if (_errorText != null) _errorText = null;
               });
             },
-            onSubmitted: (_) => _save(),
+            onFieldSubmitted: (_) => _save(),
           ),
         ),
       ],
@@ -338,45 +311,69 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            spacing: 10,
-                            runSpacing: 10,
-                            children: ItemTag.presetColorValues.map((colorValue) {
-                              final isSelected = _selectedColorValue == colorValue;
-                              final color = Color(colorValue);
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(18),
-                                onTap: () {
-                                  setState(() {
-                                    _selectedColorValue = colorValue;
-                                  });
-                                  HapticFeedback.selectionClick();
-                                },
-                                child: Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: color,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? AppColors.textPrimary
-                                          : Colors.transparent,
-                                      width: 2.5,
-                                    ),
-                                  ),
-                                  child: isSelected
-                                      ? const Center(
-                                          child: Icon(
-                                            Icons.check_rounded,
-                                            size: 16,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : null,
+                          Align(
+                            alignment: Alignment.center,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 344),
+                              child: GridView.builder(
+                                padding: EdgeInsets.zero,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: ItemTag.presetColorValues.length,
+                                gridDelegate:
+                                    const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 7,
+                                  crossAxisSpacing: 8,
+                                  mainAxisSpacing: 10,
+                                  childAspectRatio: 1,
                                 ),
-                              );
-                            }).toList(),
+                                itemBuilder: (context, index) {
+                                  final colorValue =
+                                      ItemTag.presetColorValues[index];
+                                  final isSelected =
+                                      _selectedColorValue == colorValue;
+                                  final color = Color(colorValue);
+                                  return InkWell(
+                                    splashColor: Colors.transparent,
+                                    highlightColor: Colors.transparent,
+                                    borderRadius: BorderRadius.circular(20),
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedColorValue = colorValue;
+                                      });
+                                      HapticFeedback.selectionClick();
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.all(2.5),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: isSelected
+                                              ? AppColors.textPrimary
+                                              : Colors.transparent,
+                                          width: 1.8,
+                                        ),
+                                      ),
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: color,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: isSelected
+                                            ? const Center(
+                                                child: Icon(
+                                                  Icons.check_rounded,
+                                                  size: 15,
+                                                  color: Colors.white,
+                                                ),
+                                              )
+                                            : null,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 14),
                           const Divider(

@@ -18,8 +18,18 @@ const TEMPLATES = {
   },
 };
 
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 function buildHtml(code, locale, senderName) {
   const t = TEMPLATES[locale] || TEMPLATES.en;
+  const safeSenderName = escapeHtml(senderName);
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -32,7 +42,7 @@ function buildHtml(code, locale, senderName) {
     <tr><td align="center">
       <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:480px;background-color:#FFFFFF;border-radius:16px;border:1px solid #E5E7EB;padding:36px 24px;text-align:center;">
         <tr><td align="center" style="padding-bottom:12px;">
-          <h1 style="margin:0;color:#439F01;font-size:24px;font-weight:700;">${senderName}</h1>
+          <h1 style="margin:0;color:#439F01;font-size:24px;font-weight:700;">${safeSenderName}</h1>
         </td></tr>
         <tr><td align="center" style="padding-bottom:24px;">
           <p style="margin:0;color:#4B5563;font-size:15px;line-height:1.5;">${t.intro}</p>

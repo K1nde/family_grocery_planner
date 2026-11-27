@@ -14,29 +14,6 @@ class OpenFoodFactsService {
   static const String _userAgent =
       'FamilyGroceryPlanner/1.0 (https://github.com/family-grocery-planner; contact@familygrocery.app)';
 
-  static const List<String> _walmartBrands = [
-    'great value',
-    'equate',
-    'marketside',
-    'mainstays',
-    'sam\'s choice',
-    'sams choice',
-    'freshness guaranteed',
-    'spring valley',
-    'parent\'s choice',
-    'parents choice',
-    'no boundaries',
-    'time and tru',
-    'wonder nation',
-    'ozark trail',
-    'athletic works',
-    'hyper tough',
-    'onn',
-    'better homes & gardens',
-    'pen+gear',
-    'special choice',
-  ];
-
   static const List<String> _krogerBrands = [
     'kroger',
     'simple truth',
@@ -50,9 +27,16 @@ class OpenFoodFactsService {
   ];
 
   /// Запрашивает информацию о товаре по штрихкоду (EAN / UPC)
-  Future<BarcodeProductInfo?> lookup(String barcode) async {
+  Future<BarcodeProductInfo?> lookup(
+    String barcode, {
+    bool expandVariants = true,
+  }) async {
     final cleanCode = barcode.replaceAll(RegExp(r'[\s-]+'), '').trim();
     if (cleanCode.isEmpty) return null;
+
+    if (!expandVariants) {
+      return _queryOpenFoodFacts(cleanCode, cleanCode);
+    }
 
     // Сначала пробуем исходный код, затем при необходимости с/без лидирующего нуля
     final codesToTry = [
@@ -122,7 +106,7 @@ class OpenFoodFactsService {
 
       final lowerBrand = brand?.toLowerCase() ?? '';
       final isWalmart = stores.contains('walmart') ||
-          _walmartBrands.any((b) => lowerBrand.contains(b));
+          kWalmartStoreBrands.any((b) => lowerBrand.contains(b));
       final isKroger = stores.contains('kroger') ||
           _krogerBrands.any((b) => lowerBrand.contains(b));
 

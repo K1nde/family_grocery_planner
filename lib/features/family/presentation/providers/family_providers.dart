@@ -6,15 +6,17 @@ import '../../../auth/providers/auth_providers.dart';
 
 /// Singleton-провайдер репозитория семьи.
 final familyRepositoryProvider = Provider<FamilyRepository>((ref) {
-  return FamilyRepository();
+  return FamilyRepository(firestore: ref.watch(firestoreProvider));
 });
 
 /// Id текущей семьи пользователя.
-/// Берётся из UserProfile, который отдаёт authStateProvider.
+/// Берётся из UserProfile только если он соответствует текущему FirebaseAuth User.
 final currentFamilyIdProvider = Provider<String?>((ref) {
-  // ✅ Используем authStateProvider (возвращает UserProfile?)
+  final authUser = ref.watch(authStateChangesProvider).value;
+  if (authUser == null) return null;
   final profile = ref.watch(authStateProvider).value;
-  return profile?.familyId;
+  if (profile == null || profile.uid != authUser.uid) return null;
+  return profile.familyId;
 });
 
 /// Стрим текущей семьи. Возвращает null, если семья не создана.

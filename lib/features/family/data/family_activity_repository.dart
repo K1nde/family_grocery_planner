@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/family_event.dart';
 import '../../../models/shopping_item.dart';
+import '../../auth/providers/auth_providers.dart';
 
 final familyActivityRepositoryProvider = Provider<FamilyActivityRepository>((ref) {
-  return FamilyActivityRepository();
+  return FamilyActivityRepository(firestore: ref.watch(firestoreProvider));
 });
 
 final familyActivitiesStreamProvider =
@@ -56,7 +57,7 @@ class FamilyActivityRepository {
       type: FamilyEventType.itemAdded,
       itemId: item.id,
       itemTitle: item.name,
-      details: '${item.quantity} шт.',
+      details: '${item.quantity}',
       createdAt: DateTime.now(),
     );
     await logEvent(event);
@@ -98,7 +99,7 @@ class FamilyActivityRepository {
       type: FamilyEventType.itemEdited,
       itemId: item.id,
       itemTitle: item.name,
-      details: '${item.quantity} шт.',
+      details: '${item.quantity}',
       createdAt: DateTime.now(),
     );
     await logEvent(event);
@@ -121,7 +122,7 @@ class FamilyActivityRepository {
       type: FamilyEventType.itemStatusChanged,
       itemId: item.id,
       itemTitle: item.name,
-      details: isDone ? 'Куплено' : 'Нужно купить',
+      details: isDone ? 'purchased' : 'restored',
       createdAt: DateTime.now(),
     );
     await logEvent(event);
@@ -140,7 +141,7 @@ class FamilyActivityRepository {
       authorName: memberName,
       authorAvatarIndex: memberAvatarIndex,
       type: FamilyEventType.userJoined,
-      details: 'Присоединился к семье',
+      details: 'joined',
       createdAt: DateTime.now(),
     );
     await logEvent(event);

@@ -7,12 +7,14 @@ import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../ui/components/app_top_bar.dart';
 import '../../../../ui/components/buttons/springy_button.dart';
 import '../../../../ui/components/feedback/app_snackbar.dart';
+import '../../../../ui/components/illustrations/mascot_illustration.dart';
 import '../../../../ui/theme/app_colors.dart';
 import '../../../../ui/theme/app_scroll_physics.dart';
 import '../../../../ui/theme/app_spacing.dart';
 import '../../../../ui/theme/app_text_styles.dart';
 import '../providers/family_setup_providers.dart';
 import '../../../auth/providers/auth_providers.dart';
+import '../../../auth/providers/pending_invite_provider.dart';
 
 class CreateFamilyScreen extends ConsumerStatefulWidget {
   const CreateFamilyScreen({super.key});
@@ -45,10 +47,11 @@ class _CreateFamilyScreenState extends ConsumerState<CreateFamilyScreen> {
     // Слушаем изменения state: ошибки и навигация
     ref.listen<CreateFamilyState>(createFamilyProvider, (_, next) {
       if (next.error != null) {
-        showAppSnackBar(context, next.error!);
+        showAppSnackBar(context, next.error!.localizedMessage(context.l10n));
       }
       if (next.createdFamily != null) {
-        context.pushReplacement('/invite', extra: next.createdFamily);
+        ref.read(pendingInviteCodeProvider.notifier).clear();
+        context.go('/shopping-list');
       }
     });
 
@@ -91,29 +94,16 @@ class _CreateFamilyScreenState extends ConsumerState<CreateFamilyScreen> {
                   children: [
                   const SizedBox(height: 12),
 
-                  // Notion Workspace Icon Badge
-                  Center(
-                    child: Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEDF3EC), // Notion pastel sage
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: const Color(0xFF448361).withValues(alpha: 0.25),
-                          width: 1.0,
-                        ),
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.group_add_outlined,
-                          size: 26,
-                          color: Color(0xFF448361),
-                        ),
-                      ),
+                  // Sam creating a new family space
+                  const Center(
+                    child: MascotIllustration(
+                      assetPath: MascotAssets.createFamily,
+                      height: 190,
+                      width: 190,
+                      fallbackIcon: Icons.add_home_outlined,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
 
                   // Notion Typography Header
                   Text(
@@ -160,32 +150,28 @@ class _CreateFamilyScreenState extends ConsumerState<CreateFamilyScreen> {
                         color: AppColors.textTertiary,
                         size: 18,
                       ),
-                      filled: true,
-                      fillColor: AppColors.surface,
+                      filled: false,
                       isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
+                      border: const UnderlineInputBorder(
+                        borderSide: BorderSide(
                           color: AppColors.outlineVariant,
                           width: 1.0,
                         ),
                       ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
+                      enabledBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(
                           color: AppColors.outlineVariant,
                           width: 1.0,
                         ),
                       ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
+                      focusedBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(
                           color: AppColors.textPrimary,
-                          width: 1.2,
+                          width: 1.4,
                         ),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
+                        horizontal: 4,
                         vertical: 11,
                       ),
                     ),

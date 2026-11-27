@@ -120,16 +120,18 @@ class AppSegmentedControl<T> extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 6),
                                 ],
-                                AnimatedDefaultTextStyle(
-                                  duration: const Duration(milliseconds: 180),
-                                  style: isSelected
-                                      ? AppTextStyles.authTabActive
-                                      : AppTextStyles.authTabInactive,
-                                  child: Text(
-                                    item.label,
-                                    textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                Flexible(
+                                  child: AnimatedDefaultTextStyle(
+                                    duration: const Duration(milliseconds: 180),
+                                    style: isSelected
+                                        ? AppTextStyles.authTabActive
+                                        : AppTextStyles.authTabInactive,
+                                    child: Text(
+                                      item.label,
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                                 ),
                               ],

@@ -103,6 +103,28 @@ function evaluateAttempt(record, email, code, now) {
   return { status: 'ok', attempts };
 }
 
+/**
+ * Оценивает результат проверки Firebase App Check для callable-функции.
+ * Возвращает { ok, status, appId }, где status: 'valid' | 'missing' | 'invalid'.
+ */
+function evaluateAppCheck(request, enforce) {
+  const appId = request?.app?.appId;
+  if (typeof appId === 'string' && appId.length > 0) {
+    return { ok: true, status: 'valid', appId };
+  }
+  const rawHeader =
+    typeof request?.rawRequest?.header === 'function'
+      ? request.rawRequest.header('X-Firebase-AppCheck')
+      : request?.rawRequest?.headers?.['x-firebase-appcheck'];
+  const hasHeader =
+    typeof rawHeader === 'string' && rawHeader.trim().length > 0;
+  return {
+    ok: !enforce,
+    status: hasHeader ? 'invalid' : 'missing',
+    appId: null,
+  };
+}
+
 module.exports = {
   CODE_TTL_MS,
   MAX_ATTEMPTS,
@@ -122,4 +144,5 @@ module.exports = {
   safeEqualHex,
   bumpWindow,
   evaluateAttempt,
+  evaluateAppCheck,
 };

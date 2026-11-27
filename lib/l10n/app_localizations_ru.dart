@@ -41,7 +41,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get passwordLabel => 'Пароль';
 
   @override
-  String get passwordHint => 'Минимум 8 символов';
+  String get passwordHint => 'Минимум 6 символов';
 
   @override
   String get displayNameLabel => 'Имя (необязательно)';
@@ -83,14 +83,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get signInWithApple => 'Войти через Apple';
 
   @override
-  String get googleAuthLater => 'Вход через Google будет доступен позже';
-
-  @override
   String get appleAuthLater => 'Вход через Apple будет доступен позже';
 
   @override
   String get termsFooter =>
-      'НАЖИМАЯ «ВОЙТИ», ВЫ СОГЛАШАЕТЕСЬ С НАШИМИ УСЛОВИЯМИ ИСПОЛЬЗОВАНИЯ И ПОЛИТИКОЙ КОНФИДЕНЦИАЛЬНОСТИ';
+      'Продолжая, вы соглашаетесь с условиями использования и политикой конфиденциальности.';
 
   @override
   String get invitedBanner =>
@@ -199,11 +196,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get codeSentSuccess => 'Новый код отправлен на вашу почту.';
-
-  @override
-  String debugCodeBanner(String code) {
-    return 'Debug-код: $code';
-  }
 
   @override
   String get pasteAction => 'Вставить';
@@ -546,11 +538,15 @@ class AppLocalizationsRu extends AppLocalizations {
       'Раздел управления премиум-подпиской будет доступен в следующем обновлении.';
 
   @override
-  String get familySetupTitle => 'Добро пожаловать в FamilyCart!';
+  String get familySetupTitle => 'Ваша семья в Sambag';
 
   @override
   String get familySetupSubtitle =>
-      'Покупки лучше делать вместе. Создайте новую семью или присоединитесь к существующей';
+      'Придумайте название для семейного пространства — после этого вы сможете пригласить близких в семью.';
+
+  @override
+  String get familySetupJoinSubtitle =>
+      'Введите 6-значный код приглашения от участника вашей семьи или отсканируйте QR-код.';
 
   @override
   String get createTab => 'Создать';
@@ -796,7 +792,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get noCustomStoresYet => 'Вы пока не добавили свои магазины';
+  String get noCustomStoresYet => 'Список магазинов пуст';
 
   @override
   String get addCustomStorePrompt =>
@@ -1689,4 +1685,382 @@ class AppLocalizationsRu extends AppLocalizations {
   String leaveFamilyDialogMessageCreatorAlone(String familyName) {
     return 'Вы единственный участник семьи «$familyName». При выходе она будет удалена, и вы сможете создать новую или войти в другую.';
   }
+
+  @override
+  String get forgotPasswordLink => 'Забыли пароль?';
+
+  @override
+  String get resetPasswordDialogTitle => 'Сброс пароля';
+
+  @override
+  String resetPasswordDialogMessage(String email) {
+    return 'Мы отправим ссылку для сброса пароля на $email.';
+  }
+
+  @override
+  String get resetPasswordSendButton => 'Отправить ссылку';
+
+  @override
+  String resetPasswordSent(String email) {
+    return 'Письмо для сброса пароля отправлено на $email.';
+  }
+
+  @override
+  String get familyAuthRequired => 'Необходимо войти в аккаунт.';
+
+  @override
+  String get familyCreateFailed =>
+      'Не удалось создать семью. Попробуйте ещё раз.';
+
+  @override
+  String get familyJoinInvalidCode => 'Введите 6-значный код приглашения.';
+
+  @override
+  String get familyInviteNotFound =>
+      'Код приглашения не найден. Проверьте код и попробуйте снова.';
+
+  @override
+  String get familyAlreadyMember => 'Вы уже состоите в этой семье.';
+
+  @override
+  String get familyJoinFailed =>
+      'Не удалось присоединиться к семье. Попробуйте снова.';
+
+  @override
+  String get unexpectedError =>
+      'Произошла непредвиденная ошибка. Попробуйте снова.';
+
+  @override
+  String activityItemPieces(int count) {
+    return '$count шт.';
+  }
+
+  @override
+  String get stapleMilk => 'Молоко';
+
+  @override
+  String get stapleBread => 'Хлеб';
+
+  @override
+  String get stapleEggs => 'Яйца';
+
+  @override
+  String get stapleCheese => 'Сыр';
+
+  @override
+  String get stapleApples => 'Яблоки';
+
+  @override
+  String get stapleBananas => 'Бананы';
+
+  @override
+  String get stapleChicken => 'Куриное филе';
+
+  @override
+  String get stapleTea => 'Чай чёрный';
+
+  @override
+  String get stapleCoffee => 'Кофе молотый';
+
+  @override
+  String get staplePasta => 'Макароны';
+
+  @override
+  String get profileUpdateFailed =>
+      'Не удалось обновить профиль. Попробуйте снова.';
+
+  @override
+  String get familyUpdateFailed =>
+      'Не удалось обновить название семьи. Попробуйте снова.';
+
+  @override
+  String get socialProviderGoogle => 'Google';
+
+  @override
+  String get socialProviderApple => 'Apple';
+
+  @override
+  String get welcomeSkipButton => 'Пропустить';
+
+  @override
+  String get welcomeNextButton => 'Далее';
+
+  @override
+  String get welcomeGetStartedButton => 'Начать';
+
+  @override
+  String welcomeStepIndicator(int current, int total) {
+    return 'Шаг $current из $total';
+  }
+
+  @override
+  String get welcomeSlide1Badge => 'СЕМЕЙНЫЙ ДОСТУП';
+
+  @override
+  String get welcomeSlide1Title => 'Один список покупок для всей семьи';
+
+  @override
+  String get welcomeSlide1Subtitle =>
+      'Регистрация создаёт защищённое семейное пространство. Пригласите близких в семью — список покупок синхронизируется мгновенно на всех устройствах.';
+
+  @override
+  String get welcomeSlide1Feature1 =>
+      'Мгновенная синхронизация между участниками семьи';
+
+  @override
+  String get welcomeSlide1Feature2 =>
+      'Видно, кто добавил товар и что уже куплено';
+
+  @override
+  String get welcomeSlide2Badge => 'УМНЫЙ ПОРЯДОК';
+
+  @override
+  String get welcomeSlide2Title => 'Магазины, теги и штрихкоды в облаке';
+
+  @override
+  String get welcomeSlide2Subtitle =>
+      'Добавляйте товары голосом или сканером и распределяйте их по магазинам. Аккаунт бережно сохранит ваши списки, свои магазины и теги на любом телефоне.';
+
+  @override
+  String get welcomeSlide2Feature1 =>
+      'Голосовой ввод и сканер штрихкодов (Walmart, Kroger и др.)';
+
+  @override
+  String get welcomeSlide2Feature2 =>
+      'Облачное хранение ваших магазинов, категорий и архива';
+
+  @override
+  String get welcomeSlide3Badge => 'СЕМЕЙНЫЙ БЮДЖЕТ';
+
+  @override
+  String get welcomeSlide3Title => 'Контроль расходов и история покупок';
+
+  @override
+  String get welcomeSlide3Subtitle =>
+      'Узнавайте примерную сумму чека ещё до похода в магазин, следите за месячным лимитом семьи и смотрите статистику покупок по каждому участнику.';
+
+  @override
+  String get welcomeSlide3Feature1 =>
+      'Расчёт чека по магазинам и контроль месячного бюджета';
+
+  @override
+  String get welcomeSlide3Feature2 =>
+      'Наглядная статистика расходов и вклада участников семьи';
+
+  @override
+  String get onboardingItemSwipeRightTitle =>
+      'Смахните вправо — отметить покупку';
+
+  @override
+  String get onboardingItemSwipeRightNote =>
+      'Товар переместится в блок «Куплено» внизу списка';
+
+  @override
+  String get onboardingItemSwipeRightTag => 'Свайп →';
+
+  @override
+  String get onboardingItemSwipeLeftTitle =>
+      'Смахните влево — удалить карточку';
+
+  @override
+  String get onboardingItemSwipeLeftNote =>
+      'После удаления появится кнопка «Отменить»';
+
+  @override
+  String get onboardingItemSwipeLeftTag => '← Свайп';
+
+  @override
+  String get onboardingItemTapDetailsTitle => 'Нажмите на карточку для деталей';
+
+  @override
+  String get onboardingItemTapDetailsNote =>
+      'Укажите цену, магазин, тег, заметку или фото';
+
+  @override
+  String get onboardingItemTapDetailsTag => 'Детали';
+
+  @override
+  String get onboardingItemAddBarTitle => 'Добавляйте товары строкой снизу';
+
+  @override
+  String get onboardingItemAddBarNote =>
+      'Быстрый ввод текстом, сканер штрихкода и голос';
+
+  @override
+  String get onboardingItemAddBarTag => 'Старт';
+
+  @override
+  String get defaultTagUrgent => 'Срочно';
+
+  @override
+  String get defaultTagDairy => 'Молочка';
+
+  @override
+  String get defaultTagProduce => 'Овощи';
+
+  @override
+  String get defaultTagBakery => 'Выпечка';
+
+  @override
+  String get defaultTagHome => 'Дом';
+
+  @override
+  String get defaultStoreWalmart => 'Walmart';
+
+  @override
+  String get defaultStoreKroger => 'Kroger';
+
+  @override
+  String get defaultStoreTarget => 'Target';
+
+  @override
+  String get defaultStoreCostco => 'Costco';
+
+  @override
+  String get defaultStoreAldi => 'Aldi';
+
+  @override
+  String get defaultStorePublix => 'Publix';
+
+  @override
+  String get defaultStoreSafeway => 'Safeway';
+
+  @override
+  String get defaultStoreMagnit => 'Магнит';
+
+  @override
+  String get defaultStoreLenta => 'Лента';
+
+  @override
+  String get defaultStoreVkusVill => 'ВкусВилл';
+
+  @override
+  String get defaultStoreAuchan => 'Ашан';
+
+  @override
+  String get defaultStoreDixy => 'Дикси';
+
+  @override
+  String get defaultStoreOkey => 'ОКЕЙ';
+
+  @override
+  String get createListTabEmpty => 'Обычный';
+
+  @override
+  String get createListTabRecipe => 'Из рецепта';
+
+  @override
+  String get recipeInputSectionLabel => 'ССЫЛКА ИЛИ ТЕКСТ РЕЦЕПТА';
+
+  @override
+  String get recipeInputHint =>
+      'Вставьте ссылку на рецепт или скопируйте текст со списком продуктов…';
+
+  @override
+  String get recipePasteAction => 'Вставить';
+
+  @override
+  String get recipeClearAction => 'Очистить';
+
+  @override
+  String get recipeExtractButton => 'Найти продукты';
+
+  @override
+  String get recipeReextractButton => 'Обновить список';
+
+  @override
+  String get recipeParsingStatus => 'Разбираем рецепт…';
+
+  @override
+  String get recipeParsedBadgeAi => 'Разобрано с AI';
+
+  @override
+  String get recipeParsedBadgeLocal => 'Разобрано локально';
+
+  @override
+  String recipeIngredientsHeader(int selected, int total) {
+    return 'ПРОДУКТЫ ($selected из $total)';
+  }
+
+  @override
+  String get recipeSelectAllAction => 'Выбрать все';
+
+  @override
+  String get recipeDeselectAllAction => 'Снять все';
+
+  @override
+  String recipeCreateWithCountButton(int count) {
+    return 'Создать список ($count)';
+  }
+
+  @override
+  String get recipeAddCustomIngredientHint => 'Добавить продукт вручную…';
+
+  @override
+  String get recipeInputEmptyError => 'Вставьте ссылку или текст рецепта';
+
+  @override
+  String get recipeNetworkError =>
+      'Не удалось открыть ссылку. Скопируйте текст рецепта и вставьте его сюда.';
+
+  @override
+  String get recipeSiteBlockedError =>
+      'Сайт запрещает автозагрузку — вставьте текст рецепта';
+
+  @override
+  String get recipeNoIngredientsError =>
+      'Не удалось найти продукты. Попробуйте вставить список ингредиентов построчно.';
+
+  @override
+  String get recipeSelectAtLeastOneError => 'Выберите хотя бы один продукт';
+
+  @override
+  String get recipeDefaultListTitle => 'Рецепт';
+
+  @override
+  String listCreatedWithItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Список создан · добавлено $count товаров',
+      many: 'Список создан · добавлено $count товаров',
+      few: 'Список создан · добавлено $count товара',
+      one: 'Список создан · добавлен $count товар',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get currencySettingTitle => 'Валюта';
+
+  @override
+  String get currencySettingSubtitle => 'Отображение цен и бюджета';
+
+  @override
+  String get currencyPickerNote =>
+      'Общий знак отображения для всей семьи, без пересчёта сумм';
+
+  @override
+  String get currencyUsdName => 'Доллар США';
+
+  @override
+  String get currencyEurName => 'Евро';
+
+  @override
+  String get currencyRubName => 'Российский рубль';
+
+  @override
+  String get currencyGbpName => 'Фунт стерлингов';
+
+  @override
+  String get currencyCnyName => 'Китайский юань';
+
+  @override
+  String get currencyJpyName => 'Японская иена';
+
+  @override
+  String get currencyChfName => 'Швейцарский франк';
+
+  @override
+  String get currencyCadName => 'Канадский доллар';
 }

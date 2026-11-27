@@ -26,6 +26,22 @@ class NotionDropdownMenuItem<T> {
   final bool isSelected;
 }
 
+class _NotionPopoverScope extends InheritedWidget {
+  const _NotionPopoverScope({
+    required this.closeWithResult,
+    required super.child,
+  });
+
+  final void Function(Object? result) closeWithResult;
+
+  static _NotionPopoverScope? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<_NotionPopoverScope>();
+  }
+
+  @override
+  bool updateShouldNotify(_NotionPopoverScope oldWidget) => false;
+}
+
 /// Выпадающее меню в стиле Notion с аккуратными строками, иконками и индикатором выбора.
 class NotionDropdownMenu<T> extends StatelessWidget {
   const NotionDropdownMenu({
@@ -62,7 +78,12 @@ class NotionDropdownMenu<T> extends StatelessWidget {
         highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
         onTap: () {
           HapticFeedback.selectionClick();
-          Navigator.of(context).pop();
+          final scope = _NotionPopoverScope.maybeOf(context);
+          if (scope != null) {
+            scope.closeWithResult(item.value);
+          } else {
+            Navigator.of(context).pop(item.value);
+          }
           onSelected(item.value);
         },
         child: Padding(
@@ -125,8 +146,10 @@ class NotionDropdownMenu<T> extends StatelessWidget {
 }
 
 /// Показывает заякоренный поповер в стиле Notion под элементом с [anchorKey],
-/// используя точно такую же плавную микроанимацию Fade + ScaleTransition (0.95 -> 1.0, 140ms),
-/// как у кнопки фильтров.
+/// используя плавную микроанимацию Fade + ScaleTransition (0.95 -> 1.0, 140ms).
+///
+/// При наличии [Overlay] рендерится через [OverlayEntry] без создания [ModalRoute],
+/// чтобы верхнее замутнение и стиль статус-бара не сбрасывались при открытии.
 Future<T?> showNotionAnchoredPopover<T>({
   required BuildContext context,
   required GlobalKey anchorKey,
@@ -135,11 +158,85 @@ Future<T?> showNotionAnchoredPopover<T>({
   double? maxHeight,
   String barrierLabel = 'Popover',
 }) {
+  final overlayState = Overlay.maybeOf(context, rootOverlay: true);
   final renderBox =
       anchorKey.currentContext?.findRenderObject() as RenderBox?;
+  final hasRenderBox = renderBox != null && renderBox.hasSize;
   final buttonOffset =
-      renderBox?.localToGlobal(Offset.zero) ?? const Offset(16, 100);
-  final buttonSize = renderBox?.size ?? const Size(100, 32);
+      hasRenderBox ? renderBox.localToGlobal(Offset.zero) : const Offset(16, 100);
+  final buttonSize = hasRenderBox ? renderBox.size : const Size(100, 32);
+
+  if (overlayState != null) {
+    final completer = Completer<T?>();
+    T? selectedResult;
+    late final OverlayEntry entry;
+    final popoverKey = GlobalKey<_NotionAnchoredOverlayWidgetState>();
+
+    void removeEntry() {
+      if (entry.mounted) {
+        entry.remove();
+      }
+      if (!completer.isCompleted) {
+        completer.complete(selectedResult);
+      }
+    }
+
+    void closePopover([T? result]) {
+      selectedResult = result;
+      final state = popoverKey.currentState;
+      if (state != null) {
+        unawaited(state.dismiss());
+      } else {
+        removeEntry();
+      }
+    }
+
+    entry = OverlayEntry(
+      builder: (ctx) => _NotionAnchoredOverlayWidget(
+        key: popoverKey,
+        anchorKey: anchorKey,
+        anchorOffset: buttonOffset,
+        anchorSize: buttonSize,
+        width: width,
+        maxHeightLimit: maxHeight,
+        barrierColor: Colors.transparent,
+        onDismiss: removeEntry,
+        contentBuilder: (contentCtx, overlayMaxHeight) {
+          final effectiveMaxHeight = maxHeight != null
+              ? math.min(maxHeight, overlayMaxHeight)
+              : overlayMaxHeight;
+          return _NotionPopoverScope(
+            closeWithResult: (Object? value) => closePopover(value as T?),
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                constraints: BoxConstraints(maxHeight: effectiveMaxHeight),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.outlineVariant,
+                    width: 1.0,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: builder(contentCtx),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    overlayState.insert(entry);
+    return completer.future;
+  }
 
   return showGeneralDialog<T>(
     context: context,
@@ -255,8 +352,9 @@ Future<void> showNotionAnchoredOverlay({
   required NotionPopoverBuilder builder,
   double width = 236.0,
   Color barrierColor = Colors.transparent,
+  bool alignRight = false,
 }) async {
-  final overlayState = Overlay.maybeOf(context);
+  final overlayState = Overlay.maybeOf(context, rootOverlay: true);
   if (overlayState == null) return;
 
   final renderBox =
@@ -287,6 +385,8 @@ Future<void> showNotionAnchoredOverlay({
       anchorSize: anchorSize,
       width: width,
       barrierColor: barrierColor,
+      alignRight: alignRight,
+      maxHeightLimit: 320.0,
       onDismiss: removeEntry,
       contentBuilder: (contentCtx, maxHeight) => builder(
         contentCtx,
@@ -310,6 +410,8 @@ class _NotionAnchoredOverlayWidget extends StatefulWidget {
     required this.barrierColor,
     required this.onDismiss,
     required this.contentBuilder,
+    this.alignRight = false,
+    this.maxHeightLimit,
   });
 
   final GlobalKey anchorKey;
@@ -319,6 +421,8 @@ class _NotionAnchoredOverlayWidget extends StatefulWidget {
   final Color barrierColor;
   final VoidCallback onDismiss;
   final Widget Function(BuildContext context, double maxHeight) contentBuilder;
+  final bool alignRight;
+  final double? maxHeightLimit;
 
   @override
   State<_NotionAnchoredOverlayWidget> createState() =>
@@ -401,9 +505,12 @@ class _NotionAnchoredOverlayWidgetState
     final openUpward = availableBelow < 220.0 && availableAbove > availableBelow;
 
     final popoverWidth = math.min(widget.width, screenWidth - 24.0);
+    final rawLeft = widget.alignRight
+        ? anchorDx + anchorSize.width - popoverWidth
+        : anchorDx;
     final left = math.max(
       12.0,
-      math.min(anchorDx, screenWidth - popoverWidth - 12.0),
+      math.min(rawLeft, screenWidth - popoverWidth - 12.0),
     );
 
     // Центр масштабирования при появлении: исходит от чипа
@@ -420,11 +527,17 @@ class _NotionAnchoredOverlayWidgetState
     final double? bottom;
 
     if (openUpward) {
-      maxHeight = math.max(160.0, math.min(320.0, availableAbove));
+      final unconstrainedMax = math.max(160.0, availableAbove);
+      maxHeight = widget.maxHeightLimit != null
+          ? math.min(widget.maxHeightLimit!, unconstrainedMax)
+          : unconstrainedMax;
       bottom = screenHeight - anchorDy + 6.0;
       top = null;
     } else {
-      maxHeight = math.max(160.0, math.min(320.0, availableBelow));
+      final unconstrainedMax = math.max(160.0, availableBelow);
+      maxHeight = widget.maxHeightLimit != null
+          ? math.min(widget.maxHeightLimit!, unconstrainedMax)
+          : unconstrainedMax;
       top = anchorDy + anchorHeight + 6.0;
       bottom = null;
     }

@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../../core/utils/string_utils.dart';
 import '../../../components/buttons/springy_button.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
@@ -45,8 +47,6 @@ class NotionEditBudgetDialog extends StatefulWidget {
 }
 
 class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
-  static const List<int> _presetBudgets = [200, 400, 600, 800, 1000];
-
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
 
@@ -139,10 +139,17 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final currency = AppCurrencyScope.of(context);
+    final presetBudgets = currency.budgetPresets;
     final currentValue = double.tryParse(
       _controller.text.trim().replaceAll(',', '.'),
     );
     final hasKeyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final affixStyle = AppTextStyles.bodyPrimary.copyWith(
+      fontSize: 15,
+      fontWeight: FontWeight.w500,
+      color: AppColors.textSecondary,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -246,13 +253,11 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                                 filled: false,
                                 isDense: true,
                                 contentPadding: EdgeInsets.zero,
-                                prefixText: '\$ ',
-                                prefixStyle: AppTextStyles.bodyPrimary.copyWith(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textSecondary,
-                                ),
-                                hintText: '500',
+                                prefixText: currency.inputPrefixText,
+                                prefixStyle: affixStyle,
+                                suffixText: currency.inputSuffixText,
+                                suffixStyle: affixStyle,
+                                hintText: presetBudgets[1].toString(),
                                 hintStyle: AppTextStyles.bodySecondary.copyWith(
                                   fontSize: 15,
                                   color: AppColors.textTertiary,
@@ -274,7 +279,7 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                             child: Wrap(
                               spacing: 6,
                               runSpacing: 6,
-                              children: _presetBudgets.map((preset) {
+                              children: presetBudgets.map((preset) {
                                 final isSelected =
                                     currentValue != null &&
                                     currentValue.round() == preset;
@@ -310,7 +315,10 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                                       ),
                                     ),
                                     child: Text(
-                                      '\$$preset',
+                                      formatCurrencySmart(
+                                        preset.toDouble(),
+                                        currency: currency,
+                                      ),
                                       style:
                                           AppTextStyles.bodySecondary.copyWith(
                                         fontSize: 12.5,

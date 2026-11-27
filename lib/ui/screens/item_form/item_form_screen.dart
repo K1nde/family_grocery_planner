@@ -7,12 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../features/items/providers/item_suggestions_provider.dart';
+import '../../../features/items/providers/items_providers.dart';
 import '../../../features/stores/providers/stores_provider.dart';
 import '../../../features/tags/models/item_tag.dart';
 import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/feedback/app_snackbar.dart';
+import '../../components/fields/app_text_field.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_scroll_physics.dart';
@@ -118,6 +120,7 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
       initialStoreKey: widget.initialStoreKey,
       initialTag: widget.initialTag,
       vsync: this,
+      barcodeService: ref.read(barcodeCatalogServiceProvider),
     );
     if (widget.initialMode != ItemInputMode.manual) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -324,42 +327,17 @@ class _ItemFormScreenState extends ConsumerState<ItemFormScreen>
 
             // Поле: Название товара (Notion Page Title - чистый заголовок без рамки)
             Expanded(
-              child: TextFormField(
+              child: AppTextField(
+                variant: AppTextFieldVariant.title,
                 controller: _controller.nameController,
                 focusNode: _nameFocusNode,
-                onTapOutside: (_) =>
-                    FocusManager.instance.primaryFocus?.unfocus(),
-                style: AppTextStyles.titleMedium.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 18,
-                  height: 1.25,
-                ),
                 maxLength: 60,
                 minLines: 1,
                 maxLines: null,
-                buildCounter: (_, {required currentLength, required isFocused, maxLength}) =>
-                    null,
                 inputFormatters: [
                   LengthLimitingTextInputFormatter(60),
                 ],
-                decoration: InputDecoration(
-                  hintText: context.l10n.itemNameHint,
-                  hintStyle: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 18,
-                    color: AppColors.textTertiary,
-                  ),
-                  filled: false,
-                  fillColor: Colors.transparent,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  errorBorder: InputBorder.none,
-                  focusedErrorBorder: InputBorder.none,
-                  isDense: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
-                ),
+                hintText: context.l10n.itemNameHint,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return context.l10n.enterItemNameError;

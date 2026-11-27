@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/locale_provider.dart';
 import '../../family/presentation/providers/family_providers.dart';
 import '../../items/providers/items_providers.dart';
 import '../models/app_store.dart';
@@ -149,7 +150,11 @@ String resolveSyncedStoreKey(
   if (!isStandardOrEmpty && renamedLower == lower) {
     final activeCustomStores = allStores
         .where(
-          (s) => s.isCustom && !renames.containsKey(s.name.trim().toLowerCase()),
+          (s) =>
+              s.isCustom &&
+              s.name.trim().toLowerCase() != 'walmart' &&
+              s.name.trim().toLowerCase() != 'kroger' &&
+              !renames.containsKey(s.name.trim().toLowerCase()),
         )
         .toList();
     if (activeCustomStores.length == 1) {
@@ -166,14 +171,23 @@ class CustomStoresNotifier extends Notifier<List<String>> {
 
   @override
   List<String> build() {
-    final family =
-        _isFirebaseInitialized ? ref.watch(currentFamilyProvider).value : null;
+    final familyAsync =
+        _isFirebaseInitialized ? ref.watch(currentFamilyProvider) : null;
+    final family = familyAsync?.value;
+    final isFamilyLoading = _isFirebaseInitialized &&
+        (familyAsync == null ||
+            (familyAsync.isLoading && !familyAsync.hasValue));
+    final canSeedDefaults =
+        !_isFirebaseInitialized || (!isFamilyLoading && family != null);
     final familyStores = family?.customStores ?? [];
-    _init(familyStores);
+    _init(familyStores, canSeedDefaults: canSeedDefaults);
     return familyStores;
   }
 
-  Future<void> _init(List<String> familyStores) async {
+  Future<void> _init(
+    List<String> familyStores, {
+    required bool canSeedDefaults,
+  }) async {
     final generation = ++_initGeneration;
     final service = ref.read(storesServiceProvider);
     final localRenames = await service.getLocalStoreRenames();
@@ -231,6 +245,24 @@ class CustomStoresNotifier extends Notifier<List<String>> {
         }
       }
     }
+
+    if (map.isEmpty && canSeedDefaults) {
+      final alreadySeeded = await service.hasSeededDefaultStores();
+      if (generation != _initGeneration) return;
+      if (!alreadySeeded) {
+        final seeded = await service.seedDefaultStores(
+          locale: ref.read(localeProvider),
+          familyId: _resolveFamilyId(),
+        );
+        if (generation != _initGeneration) return;
+        state = seeded;
+        return;
+      }
+    } else if (map.isNotEmpty) {
+      await service.markDefaultStoresSeeded();
+      if (generation != _initGeneration) return;
+    }
+
     state = map.values.toList();
   }
 
@@ -341,27 +373,12 @@ final customStoresProvider =
   CustomStoresNotifier.new,
 );
 
-/// Провайдер полного списка всех магазинов (стандартные + кастомные)
+/// Провайдер полного единого списка магазинов семьи
 final allStoresProvider = Provider<List<AppStore>>((ref) {
   final service = ref.watch(storesServiceProvider);
-  final rawFamily =
-      _isFirebaseInitialized ? ref.watch(currentFamilyProvider).value : null;
-  final renames = ref.watch(storeRenamesProvider);
-  final family = (rawFamily != null && renames.isNotEmpty)
-      ? rawFamily.copyWith(
-          customStores: rawFamily.customStores
-              .where(
-                (s) => !renames.containsKey(
-                  StoresService.extractStoreName(s).trim().toLowerCase(),
-                ),
-              )
-              .toList(),
-        )
-      : rawFamily;
   final localCustomStores = ref.watch(customStoresProvider);
 
   return service.resolveAllStores(
-    family: family,
     localCustomStores: localCustomStores,
   );
 });

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/utils/string_utils.dart';
 import '../../../../models/shopping_item.dart';
@@ -21,6 +22,7 @@ class NotionInsightsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final currency = AppCurrencyScope.of(context);
     // 1. Поиск топ-3 самых дорогих купленных товаров
     final sortedByPrice = List<ShoppingItem>.from(purchasedItems)
       ..sort((a, b) => b.estimatedTotal.compareTo(a.estimatedTotal));
@@ -84,8 +86,10 @@ class NotionInsightsCard extends StatelessWidget {
               icon: Icons.star_border_rounded,
               text: context.l10n.statsTopItemsInsight(
                 topPurchases
-                    .map((item) =>
-                        '${item.name} (${formatCurrencySmart(item.estimatedTotal)})')
+                    .map(
+                      (item) =>
+                          '${item.name} (${formatCurrencySmart(item.estimatedTotal, currency: currency)})',
+                    )
                     .join(', '),
               ),
             ),
@@ -97,7 +101,7 @@ class NotionInsightsCard extends StatelessWidget {
               icon: Icons.schedule_rounded,
               text: context.l10n.statsPlannedVsSpentInsight(
                 pendingItems.length,
-                formatCurrencySmart(totalPlanned),
+                formatCurrencySmart(totalPlanned, currency: currency),
               ),
             ),
             const SizedBox(height: 7),
@@ -107,7 +111,7 @@ class NotionInsightsCard extends StatelessWidget {
             _buildInsightRow(
               icon: Icons.calculate_outlined,
               text: context.l10n.statsAverageReceiptInsight(
-                formatCurrencySmart(avgPrice),
+                formatCurrencySmart(avgPrice, currency: currency),
               ),
             ),
             const SizedBox(height: 7),

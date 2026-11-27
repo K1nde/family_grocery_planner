@@ -385,7 +385,6 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
               await StoreSelector.showStorePicker(
                 context,
                 anchorKey: _storeChipKey,
-                hasSelection: quickStoreName != null,
                 currentStore: quickStoreName != null
                     ? ItemFormController.storeKeyToType(quickStoreName)
                     : null,

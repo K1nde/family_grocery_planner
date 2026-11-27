@@ -141,10 +141,10 @@ class _SwipeableSettingsTileState extends State<SwipeableSettingsTile>
                     padding:
                         const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFDEBEC),
+                      color: AppColors.notionRedBg,
                       borderRadius: borderRadii,
                       border: Border.all(
-                        color: const Color(0xFFD44C47).withValues(alpha: 0.25),
+                        color: AppColors.notionRed.withValues(alpha: 0.25),
                         width: 1.0,
                       ),
                     ),
@@ -157,13 +157,13 @@ class _SwipeableSettingsTileState extends State<SwipeableSettingsTile>
                           style: AppTextStyles.bodyPrimary.copyWith(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: const Color(0xFFD44C47),
+                            color: AppColors.notionRed,
                           ),
                         ),
                         const SizedBox(width: 8),
                         const Icon(
                           Icons.delete_outline_rounded,
-                          color: Color(0xFFD44C47),
+                          color: AppColors.notionRed,
                           size: 20,
                         ),
                       ],

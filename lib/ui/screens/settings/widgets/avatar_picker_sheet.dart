@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../components/feedback/app_snackbar.dart';
 import '../../../theme/app_avatars.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
@@ -12,6 +13,7 @@ void showAvatarPickerSheet(
   SettingsController controller, {
   String? userId,
 }) {
+  final parentContext = context;
   showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
@@ -24,7 +26,10 @@ void showAvatarPickerSheet(
           color: Colors.transparent,
           child: Container(
             width: MediaQuery.of(dialogCtx).size.width * 0.88,
-            constraints: const BoxConstraints(maxWidth: 350),
+            constraints: BoxConstraints(
+              maxWidth: 350,
+              maxHeight: MediaQuery.of(dialogCtx).size.height * 0.85,
+            ),
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(12),
@@ -44,10 +49,11 @@ void showAvatarPickerSheet(
             child: ListenableBuilder(
               listenable: controller,
               builder: (context, _) {
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                return SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                     // Заголовок и кнопка назад
                     Row(
                       children: [
@@ -90,9 +96,15 @@ void showAvatarPickerSheet(
                           AppColors.outlineVariant.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                       onTap: () {
+                        final errorMsg = context.l10n.uploadImageFailed;
                         Navigator.of(dialogCtx).pop();
                         controller.pickImageFromGallery(
-                          errorText: context.l10n.uploadImageFailed,
+                          errorText: errorMsg,
+                          onError: (message) {
+                            if (parentContext.mounted) {
+                              showAppSnackBar(parentContext, message);
+                            }
+                          },
                         );
                       },
                       child: Container(
@@ -156,56 +168,72 @@ void showAvatarPickerSheet(
                     ),
                     const SizedBox(height: 10),
 
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      alignment: WrapAlignment.center,
-                      children: List.generate(
-                        SettingsController.presetAvatars.length,
-                        (index) {
-                          final isSelected =
-                              controller.customAvatarFile == null &&
-                              controller.selectedPresetAvatar == index;
-                          final avatarColor = AppAvatars.getAvatarColor(index);
-                          final avatarBg =
-                              AppAvatars.getAvatarBackgroundColor(index);
-                          return InkWell(
-                            splashColor: Colors.transparent,
-                            highlightColor: Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () {
-                              controller.selectPresetAvatar(
-                                index,
-                                userId: userId,
-                              );
-                              Navigator.of(dialogCtx).pop();
-                            },
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: avatarBg,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? avatarColor
-                                      : avatarColor.withValues(alpha: 0.22),
-                                  width: isSelected ? 1.8 : 0.9,
+                    Align(
+                      alignment: Alignment.center,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 238),
+                        child: GridView.builder(
+                          padding: EdgeInsets.zero,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: AppAvatars.presetAssets.length,
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 4,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: 10,
+                            childAspectRatio: 1,
+                          ),
+                          itemBuilder: (context, index) {
+                            final isSelected =
+                                controller.customAvatarFile == null &&
+                                controller.selectedPresetAvatar == index;
+                            final avatarColor = AppAvatars.getAvatarColor(index);
+                            final avatarBg =
+                                AppAvatars.getAvatarBackgroundColor(index);
+                            return InkWell(
+                              splashColor: Colors.transparent,
+                              highlightColor: Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () {
+                                final errorMsg =
+                                    context.l10n.profileUpdateFailed;
+                                controller.selectPresetAvatar(
+                                  index,
+                                  userId: userId,
+                                  onError: () {
+                                    if (parentContext.mounted) {
+                                      showAppSnackBar(parentContext, errorMsg);
+                                    }
+                                  },
+                                );
+                                Navigator.of(dialogCtx).pop();
+                              },
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: avatarBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? avatarColor
+                                        : avatarColor.withValues(alpha: 0.22),
+                                    width: isSelected ? 1.8 : 0.9,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: AppAvatarGlyph(
+                                    avatarIndex: index,
+                                    size: 42,
+                                  ),
                                 ),
                               ),
-                              child: Center(
-                                child: Icon(
-                                  AppAvatars.getAvatarIcon(index),
-                                  color: avatarColor,
-                                  size: 24,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),

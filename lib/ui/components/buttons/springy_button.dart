@@ -7,12 +7,14 @@ class SpringyButton extends StatefulWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onPressedChanged,
     this.scaleDown = 0.94,
     this.duration = const Duration(milliseconds: 70),
   });
 
   final Widget child;
   final VoidCallback? onTap;
+  final ValueChanged<bool>? onPressedChanged;
   final double scaleDown;
   final Duration duration;
 
@@ -46,6 +48,7 @@ class _SpringyButtonState extends State<SpringyButton>
 
   void _onTapDown(TapDownDetails details) {
     if (widget.onTap == null) return;
+    widget.onPressedChanged?.call(true);
     _controller.forward();
     HapticFeedback.lightImpact();
   }
@@ -56,11 +59,15 @@ class _SpringyButtonState extends State<SpringyButton>
       await _controller.forward();
     }
     await _controller.reverse();
+    if (mounted) {
+      widget.onPressedChanged?.call(false);
+    }
     widget.onTap?.call();
   }
 
   void _onTapCancel() {
     if (widget.onTap == null) return;
+    widget.onPressedChanged?.call(false);
     _controller.reverse();
   }
 

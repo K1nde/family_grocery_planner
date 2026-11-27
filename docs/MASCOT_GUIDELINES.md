@@ -71,6 +71,11 @@ ImagePaths: [
 2. **Размещение в проекте**:
    Файлы помещаются в `lib/assets/images/` и регистрируются в `MascotAssets`:
    - `lib/assets/images/sam_welcome.png` — Экран входа / авторизации (Сэм приветливо встречает и машет рукой)
+   - `lib/assets/images/sam_welcome_family.png` — Welcome слайд 1: семейный доступ, QR-приглашение и синхронизация списков
+   - `lib/assets/images/sam_welcome_cloud.png` — Welcome слайд 2: сканер штрихкодов, голосовой ввод, магазины и теги в облаке
+   - `lib/assets/images/sam_welcome_budget.png` — Welcome слайд 3: контроль семейного бюджета, чек и статистика расходов
+   - `lib/assets/images/sam_create_family.png` — Создание семьи (Сэм с семейным домиком и сердечком)
+   - `lib/assets/images/sam_join_family.png` — Присоединение к семье (Сэм с открытым конвертом-приглашением)
    - `lib/assets/images/sam_empty_bag.png` — Список товаров пуст
    - `lib/assets/images/sam_all_done.png` — Все товары внутри конкретного списка куплены (Сэм с полным пакетом)
    - `lib/assets/images/sam_all_lists_done.png` — Все списки покупок завершены (Сэм с отмеченным мастер-чеклистом и кружкой)

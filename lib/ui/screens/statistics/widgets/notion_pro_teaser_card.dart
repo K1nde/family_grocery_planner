@@ -171,7 +171,7 @@ Widget _buildProBulletItem(String text) {
         child: Icon(
           Icons.check_circle_rounded,
           size: 14,
-          color: Color(0xFF448361),
+          color: AppColors.notionGreen,
         ),
       ),
       const SizedBox(width: 8),
@@ -205,7 +205,7 @@ class NotionProTeaserCard extends StatelessWidget {
           child: Icon(
             Icons.check_circle_rounded,
             size: 14,
-            color: Color(0xFF448361),
+            color: AppColors.notionGreen,
           ),
         ),
         const SizedBox(width: 8),
@@ -224,8 +224,8 @@ class NotionProTeaserCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const proColor = Color(0xFF9065B0);
-    const proBg = Color(0xFFF4F0F7);
+    const proColor = AppColors.notionPurple;
+    const proBg = AppColors.notionPurpleBg;
 
     return Container(
       decoration: BoxDecoration(

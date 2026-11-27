@@ -7,6 +7,8 @@ const _kPendingInviteKey = 'pending_invite_code';
 /// Invite code, полученный по deep link, пока пользователь не авторизован.
 /// UX_FLOWS, flow 2: код сохраняется локально и используется после входа.
 class PendingInviteNotifier extends Notifier<String?> {
+  int _generation = 0;
+
   @override
   String? build() {
     // При старте приложения поднимаем сохранённый код, если он был.
@@ -15,12 +17,17 @@ class PendingInviteNotifier extends Notifier<String?> {
   }
 
   Future<void> _load() async {
+    final loadGen = _generation;
     final prefs = await SharedPreferences.getInstance();
-    final code = prefs.getString(_kPendingInviteKey);
-    if (code != null) state = code;
+    if (!ref.mounted || _generation != loadGen) return;
+    final code = prefs.getString(_kPendingInviteKey)?.trim().toUpperCase();
+    if (code != null && code.isNotEmpty) {
+      state = code;
+    }
   }
 
   Future<void> save(String code) async {
+    _generation++;
     final normalized = code.trim().toUpperCase();
     state = normalized;
     final prefs = await SharedPreferences.getInstance();
@@ -28,6 +35,7 @@ class PendingInviteNotifier extends Notifier<String?> {
   }
 
   Future<void> clear() async {
+    _generation++;
     state = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kPendingInviteKey);

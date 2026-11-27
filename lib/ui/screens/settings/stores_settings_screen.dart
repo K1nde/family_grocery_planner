@@ -7,8 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/stores/models/app_store.dart';
+import '../../../features/stores/models/branded_store_spec.dart';
 import '../../../features/stores/providers/stores_provider.dart';
 import '../../../features/stores/services/stores_service.dart';
+import '../../components/app_top_bar.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/cards/swipeable_settings_tile.dart';
 import '../../components/dialogs/confirm_dialog.dart';
@@ -97,63 +99,7 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
     );
   }
 
-  Widget _buildStandardStoreTile({
-    required String name,
-    required String subtitle,
-    required StoreType storeType,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          StoreSelector.buildStoreLogoForName(
-            name,
-            size: 28,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: AppTextStyles.bodyPrimary.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  subtitle,
-                  style: AppTextStyles.bodySecondary.copyWith(
-                    fontSize: 12,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceVariant,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              context.l10n.defaultStoreBadge,
-              style: AppTextStyles.labelSmall.copyWith(
-                fontSize: 10,
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCustomStoreTile({
+  Widget _buildStoreTile({
     required String rawStore,
     required bool isFirst,
     required bool isLast,
@@ -161,6 +107,9 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
     final store = StoresService.deserializeStore(rawStore);
     final hasCustomImage = store.customImagePath != null &&
         File(store.customImagePath!).existsSync();
+    final isBrandedDefaultLogo = !hasCustomImage &&
+        BrandedStoreCatalog.hasBrandedLogo(store.name) &&
+        (store.iconName == null || store.iconName == 'storefront');
 
     return SwipeableSettingsTile(
       key: ValueKey(rawStore),
@@ -179,59 +128,53 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              // Иконка или фото магазина
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.10),
+              // Иконка, брендовый логотип или фото магазина
+              if (hasCustomImage)
+                ClipRRect(
                   borderRadius: BorderRadius.circular(7),
+                  child: Image.file(
+                    File(store.customImagePath!),
+                    width: 32,
+                    height: 32,
+                    fit: BoxFit.cover,
+                  ),
+                )
+              else if (isBrandedDefaultLogo)
+                StoreSelector.buildStoreLogoForName(
+                  store.name,
+                  size: 32,
+                )
+              else
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      StoreIcons.getIcon(store.iconName),
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
+                  ),
                 ),
-                child: Center(
-                  child: hasCustomImage
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(7),
-                          child: Image.file(
-                            File(store.customImagePath!),
-                            width: 32,
-                            height: 32,
-                            fit: BoxFit.cover,
-                          ),
-                        )
-                      : Icon(
-                          StoreIcons.getIcon(store.iconName),
-                          size: 18,
-                          color: AppColors.primary,
-                        ),
-                ),
-              ),
               const SizedBox(width: 12),
 
               // Название магазина
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      store.name,
-                      style: AppTextStyles.bodyPrimary.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      context.l10n.customStoreDescription,
-                      style: AppTextStyles.bodySecondary.copyWith(
-                        fontSize: 12,
-                        color: AppColors.textTertiary,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  store.name,
+                  style: AppTextStyles.bodyPrimary.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 8),
 
               // Иконка перехода к редактированию в стиле Notion
               const Icon(
@@ -248,7 +191,7 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final customStores = ref.watch(customStoresProvider);
+    final stores = ref.watch(customStoresProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -299,18 +242,20 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
             child: Column(
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                controller: _scrollController,
-                physics: const SnappyBouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Информационная плашка Notion
-                    RepaintBoundary(
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
+              child: Stack(
+                children: [
+                  SingleChildScrollView(
+                    controller: _scrollController,
+                    physics: const SnappyBouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Информационная плашка Notion
+                        RepaintBoundary(
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
@@ -344,51 +289,16 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
 
                     const SizedBox(height: 20),
 
-                    // СЕКЦИЯ 1: СТАНДАРТНЫЕ СЕТИ
-                    _buildSectionHeader(context.l10n.standardStores),
-                    RepaintBoundary(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.outlineVariant,
-                            width: 1.0,
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            _buildStandardStoreTile(
-                              name: 'Walmart',
-                              subtitle: context.l10n.walmartDescription,
-                              storeType: StoreType.walmart,
-                            ),
-                            const Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: AppColors.outlineVariant,
-                            ),
-                            _buildStandardStoreTile(
-                              name: 'Kroger',
-                              subtitle: context.l10n.krogerDescription,
-                              storeType: StoreType.kroger,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // СЕКЦИЯ 2: ПОЛЬЗОВАТЕЛЬСКИЕ МАГАЗИНЫ
-                    _buildSectionHeader(context.l10n.customStores),
-                    if (customStores.isEmpty)
+                    // ЕДИНЫЙ СПИСОК МАГАЗИНОВ
+                    _buildSectionHeader(context.l10n.storesSettings),
+                    if (stores.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
                         child: EmptyState(
-                          imageAsset: MascotAssets.emptyTagsStores,
+                          imageAsset: MascotAssets.emptyStores,
                           fallbackIcon: Icons.storefront_outlined,
                           title: context.l10n.noCustomStoresYet,
+                          message: context.l10n.addCustomStorePrompt,
                         ),
                       )
                     else
@@ -404,7 +314,7 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
                           ),
                           child: Column(
                             children: [
-                              for (int i = 0; i < customStores.length; i++) ...[
+                              for (int i = 0; i < stores.length; i++) ...[
                                 if (i > 0)
                                   const Divider(
                                     height: 1,
@@ -412,10 +322,10 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
                                     color: AppColors.outlineVariant,
                                   ),
                                 RepaintBoundary(
-                                  child: _buildCustomStoreTile(
-                                    rawStore: customStores[i],
+                                  child: _buildStoreTile(
+                                    rawStore: stores[i],
                                     isFirst: i == 0,
-                                    isLast: i == customStores.length - 1,
+                                    isLast: i == stores.length - 1,
                                   ),
                                 ),
                               ],
@@ -426,7 +336,15 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
                   ],
                 ),
               ),
-            ),
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: NotionHeaderBottomFade(),
+              ),
+            ],
+          ),
+        ),
 
             // Фиксированная нижняя панель с кнопкой добавления магазина
             Container(

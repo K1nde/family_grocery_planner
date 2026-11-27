@@ -36,7 +36,7 @@ class TagSelector extends StatelessWidget {
           return Material(
             color: Colors.transparent,
             child: Container(
-              width: 230,
+              width: 236,
               constraints: BoxConstraints(maxHeight: maxCardHeight),
               decoration: BoxDecoration(
                 color: AppColors.background,
@@ -62,15 +62,21 @@ class TagSelector extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.label_outline_rounded,
-                          size: 14,
-                          color: AppColors.textSecondary,
+                        const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: Center(
+                            child: Icon(
+                              Icons.label_outline_rounded,
+                              size: 14,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            context.l10n.selectTagTitle,
+                            context.l10n.tagLabel,
                             style: AppTextStyles.labelMedium.copyWith(
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
@@ -160,7 +166,7 @@ class TagSelector extends StatelessWidget {
       return showNotionAnchoredOverlay(
         context: context,
         anchorKey: anchorKey!,
-        width: 230.0,
+        width: 236.0,
         builder: (ctx, maxHeight, close) => buildPopoverCard(maxHeight, close),
       );
     }
@@ -211,11 +217,27 @@ class TagSelector extends StatelessWidget {
         ),
         child: Row(
           children: [
-            if (tagColor != null)
+            if (tagColor != null) ...[
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: Center(
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: tagColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Container(
+                    key: ValueKey('tag_picker_pill_$label'),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 3,
@@ -236,16 +258,20 @@ class TagSelector extends StatelessWidget {
                     ),
                   ),
                 ),
-              )
-            else ...[
-              SizedBox(
-                width: 18,
-                height: 18,
+              ),
+            ] else ...[
+              Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F1EF),
+                  borderRadius: BorderRadius.circular(5),
+                ),
                 child: Center(
                   child: Icon(
                     icon ?? Icons.label_off_outlined,
-                    size: 14,
-                    color: AppColors.textTertiary,
+                    size: 12,
+                    color: const Color(0xFF787774),
                   ),
                 ),
               ),

@@ -18,17 +18,20 @@ class ItemTag {
   /// Цвет иконки в формате ARGB int (например, 0xFF10B981).
   final int colorValue;
 
-  /// Цвет для отображения в UI (с мягкой нормализацией под палитру Notion).
-  Color get color => switch (colorValue) {
-        0xFF10B981 || 0xFF14B8A6 || 0xFF84CC16 => const Color(0xFF448361),
-        0xFF0EA5E9 || 0xFF3B82F6 => const Color(0xFF337EA9),
-        0xFF6366F1 || 0xFF8B5CF6 => const Color(0xFF9065B0),
-        0xFFEC4899 || 0xFFF43F5E => const Color(0xFFC14C8A),
-        0xFFEF4444 => const Color(0xFFD44C47),
-        0xFFF97316 => const Color(0xFFD9730D),
-        0xFFF59E0B => const Color(0xFFCB912F),
-        _ => Color(colorValue),
+  /// Нормализует устаревшие hex-цвета к каноничной палитре Notion.
+  static int normalizeColorValue(int colorValue) => switch (colorValue) {
+        0xFF10B981 || 0xFF14B8A6 || 0xFF84CC16 => 0xFF448361,
+        0xFF0EA5E9 || 0xFF3B82F6 => 0xFF337EA9,
+        0xFF6366F1 || 0xFF8B5CF6 => 0xFF9065B0,
+        0xFFEC4899 || 0xFFF43F5E => 0xFFC14C8A,
+        0xFFEF4444 => 0xFFD44C47,
+        0xFFF97316 => 0xFFD9730D,
+        0xFFF59E0B => 0xFFCB912F,
+        _ => colorValue,
       };
+
+  /// Цвет для отображения в UI (с мягкой нормализацией под палитру Notion).
+  Color get color => Color(normalizeColorValue(colorValue));
 
   /// Копирование с изменением полей.
   ItemTag copyWith({
@@ -80,17 +83,24 @@ class ItemTag {
     );
   }
 
-  /// Список каноничных приглушённых цветов Notion Light Mode для тегов.
+  /// Список 14 каноничных приглушённых цветов Notion Light Mode для тегов.
   static const List<int> presetColorValues = [
-    0xFF448361, // Notion Green
+    // Ряд 1 — природные и холодные оттенки (7)
+    0xFF448361, // Notion Green (Sage)
+    0xFF7A8B3C, // Olive Moss
+    0xFF2F8583, // Muted Teal
     0xFF337EA9, // Notion Blue
+    0xFF5468A8, // Muted Indigo
     0xFF9065B0, // Notion Purple
     0xFFC14C8A, // Notion Pink
+    // Ряд 2 — тёплые и нейтральные оттенки (7)
+    0xFF9E475B, // Dusty Berry
     0xFFD44C47, // Notion Red
     0xFFD9730D, // Notion Orange
-    0xFFCB912F, // Notion Yellow
+    0xFFCB912F, // Notion Yellow (Ochre)
     0xFF9F6B53, // Notion Brown
-    0xFF787774, // Notion Grey
+    0xFF787774, // Notion Grey (Warm Stone)
+    0xFF37352F, // Notion Ink (Warm Charcoal)
   ];
 
   @override

@@ -12,6 +12,7 @@ class FamilyRepository {
   final FirebaseFirestore _firestore;
 
   static const String _collection = 'families';
+  static const String _invitesCollection = 'family_invites';
 
   /// Максимальная длина названия семьи (чтобы не ломать шапку настроек).
   static const int maxFamilyNameLength = 30;
@@ -28,13 +29,27 @@ class FamilyRepository {
   CollectionReference<Map<String, dynamic>> get _col =>
       _firestore.collection(_collection);
 
-  /// Создаёт семью и возвращает объект Family.
-  Future<Family> createFamily(String name, String ownerId) async {
+  CollectionReference<Map<String, dynamic>> get _invitesCol =>
+      _firestore.collection(_invitesCollection);
+
+  /// Создаёт семью и индекс приглашения в `family_invites/{inviteCode}`.
+  Future<Family> createFamily(
+    String name,
+    String ownerId, {
+    List<String> initialStores = const [],
+    List<String> initialTags = const [],
+    String? currency,
+  }) async {
     final now = FieldValue.serverTimestamp();
     final docRef = _col.doc();
     final familyId = docRef.id;
     final inviteCode = _generateInviteCode();
     final normalizedName = normalizeFamilyName(name);
+    final trimmedCurrency = currency?.trim().toUpperCase();
+    final normalizedCurrency =
+        (trimmedCurrency == null || trimmedCurrency.isEmpty)
+            ? null
+            : trimmedCurrency;
 
     // ✅ В MVP один список на семью, поэтому shoppingListId == familyId.
     // Поле можно вообще не передавать — оно по умолчанию равно id,
@@ -45,6 +60,9 @@ class FamilyRepository {
       ownerId: ownerId,
       inviteCode: inviteCode,
       memberIds: [ownerId],
+      customStores: initialStores,
+      customTags: initialTags,
+      currency: normalizedCurrency,
       // shoppingListId: familyId,  // можно убрать — дефолт = id
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
@@ -54,7 +72,14 @@ class FamilyRepository {
       ..['createdAt'] = now
       ..['updatedAt'] = now;
 
-    await docRef.set(data);
+    final batch = _firestore.batch();
+    batch.set(docRef, data);
+    batch.set(_invitesCol.doc(inviteCode), {
+      'familyId': familyId,
+      'ownerId': ownerId,
+      'createdAt': now,
+    });
+    await batch.commit();
     return family;
   }
 
@@ -66,29 +91,89 @@ class FamilyRepository {
     });
   }
 
-  /// Находит семью по invite code.
+  /// Находит семью по invite code (через индекс `family_invites`, с legacy-фоллбэком).
   Future<Family> getFamilyByInviteCode(String code) async {
-    if (code.length != 6) {
+    final cleanCode = code.trim().toUpperCase();
+    if (cleanCode.length != 6) {
       throw const InvalidInviteCodeException();
     }
 
-    final snapshot = await _col
-        .where('inviteCode', isEqualTo: code.toUpperCase())
-        .limit(1)
-        .get();
-
-    if (snapshot.docs.isEmpty) {
-      throw const FamilyNotFoundException();
+    final inviteSnap = await _invitesCol.doc(cleanCode).get();
+    if (inviteSnap.exists && inviteSnap.data() != null) {
+      final familyId = inviteSnap.data()!['familyId'] as String?;
+      if (familyId == null || familyId.isEmpty) {
+        throw const FamilyNotFoundException();
+      }
+      final doc = await _col.doc(familyId).get();
+      if (!doc.exists || doc.data() == null) {
+        throw const FamilyNotFoundException();
+      }
+      return Family.fromMap(doc.id, doc.data()!);
     }
 
-    final doc = snapshot.docs.first;
-    return Family.fromMap(doc.id, doc.data());
+    // Fallback для старых семей до создания индекса family_invites.
+    try {
+      final snapshot = await _col
+          .where('inviteCode', isEqualTo: cleanCode)
+          .limit(1)
+          .get();
+
+      if (snapshot.docs.isEmpty) {
+        throw const FamilyNotFoundException();
+      }
+
+      final doc = snapshot.docs.first;
+      return Family.fromMap(doc.id, doc.data());
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        throw const FamilyNotFoundException();
+      }
+      rethrow;
+    }
   }
 
-  /// Присоединяет пользователя к семье по invite code.
-  Future<void> joinFamilyByInviteCode(String code, String userId) async {
-    final family = await getFamilyByInviteCode(code);
+  /// Присоединяет пользователя к семье по invite code и возвращает объект [Family].
+  Future<Family> joinFamilyByInviteCode(String code, String userId) async {
+    final cleanCode = code.trim().toUpperCase();
+    if (cleanCode.length != 6) {
+      throw const InvalidInviteCodeException();
+    }
 
+    final inviteSnap = await _invitesCol.doc(cleanCode).get();
+    if (inviteSnap.exists && inviteSnap.data() != null) {
+      final familyId = inviteSnap.data()!['familyId'] as String?;
+      if (familyId == null || familyId.isEmpty) {
+        throw const FamilyNotFoundException();
+      }
+
+      // Если пользователь уже в семье — чтение пройдёт; если нет — ожидаем permission-denied
+      // при включённых строгих правилах чтения `families`.
+      try {
+        final existingSnap = await _col.doc(familyId).get();
+        if (existingSnap.exists && existingSnap.data() != null) {
+          final existing = Family.fromMap(existingSnap.id, existingSnap.data()!);
+          if (existing.memberIds.contains(userId)) {
+            throw const AlreadyMemberException();
+          }
+        }
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied') rethrow;
+      }
+
+      await _col.doc(familyId).update({
+        'memberIds': FieldValue.arrayUnion([userId]),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      final joinedSnap = await _col.doc(familyId).get();
+      if (!joinedSnap.exists || joinedSnap.data() == null) {
+        throw const FamilyNotFoundException();
+      }
+      return Family.fromMap(joinedSnap.id, joinedSnap.data()!);
+    }
+
+    // Fallback для старых семей без записи в family_invites.
+    final family = await getFamilyByInviteCode(cleanCode);
     if (family.memberIds.contains(userId)) {
       throw const AlreadyMemberException();
     }
@@ -97,6 +182,7 @@ class FamilyRepository {
       'memberIds': FieldValue.arrayUnion([userId]),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    return family.copyWith(memberIds: [...family.memberIds, userId]);
   }
 
   /// Стрим семьи по id.
@@ -166,6 +252,22 @@ class FamilyRepository {
 
       if (remainingMembers.isEmpty) {
         batch.delete(familyRef);
+        final cleanInviteCode = family.inviteCode.trim().toUpperCase();
+        if (cleanInviteCode.isNotEmpty) {
+          // Для старых семей индекс family_invites может отсутствовать (или
+          // правила ещё не задеплоены): удаление несуществующего/недоступного
+          // документа в одном batch отклонит всю операцию выхода на сервере.
+          var inviteExists = false;
+          try {
+            final inviteSnap = await _invitesCol.doc(cleanInviteCode).get();
+            inviteExists = inviteSnap.exists;
+          } on FirebaseException catch (e) {
+            if (e.code != 'permission-denied') rethrow;
+          }
+          if (inviteExists) {
+            batch.delete(_invitesCol.doc(cleanInviteCode));
+          }
+        }
       } else {
         final updates = <String, dynamic>{
           'memberIds': remainingMembers,
@@ -213,6 +315,14 @@ class FamilyRepository {
   Future<void> updateMonthlyBudget(String familyId, double? budget) async {
     await _col.doc(familyId).update({
       'monthlyBudget': budget,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Обновляет валюту семьи (ISO-код, например 'USD', 'RUB').
+  Future<void> updateCurrency(String familyId, String currencyCode) async {
+    await _col.doc(familyId).update({
+      'currency': currencyCode.trim().toUpperCase(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }

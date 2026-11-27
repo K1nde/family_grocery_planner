@@ -1,9 +1,16 @@
-import 'dart:convert';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 
 import '../../../ui/components/fields/store_selector.dart';
 import 'voice_parser_dictionaries.dart';
+
+/// Вызов облачной функции разбора голосовой/текстовой диктовки товаров.
+typedef VoiceCloudCaller = Future<Map<String, dynamic>> Function(
+  String name,
+  Map<String, dynamic> data,
+);
 
 /// Результат разбора голосовой или текстовой фразы для добавления товара.
 class ParsedItemData {
@@ -536,182 +543,74 @@ class VoiceItemParser {
         t == 'и';
   }
 
-  /// Парсинг с использованием Gemini AI Structured Output
-  static Future<ParsedItemData> parseWithAi(
-    String transcript, {
-    String? apiKey,
-    http.Client? client,
-  }) async {
-    if (transcript.trim().isEmpty) {
-      return const ParsedItemData(name: '');
-    }
-
-    if (apiKey == null || apiKey.isEmpty) {
-      return parseLocal(transcript);
-    }
-
-    final httpClient = client ?? http.Client();
-    final url = Uri.parse(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey',
-    );
-
-    final prompt = '''
-You are an expert grocery shopping list parser.
-Extract structured product data from this user voice transcript: "$transcript".
-Respond ONLY with a JSON object following this strict schema:
-{
-  "name": "Standardized capitalized product name (in the same language as input, nominative case)",
-  "quantity": 1 (integer, minimum 1),
-  "unit": "unit of measurement if specified (e.g. шт, кг, л, пач, pack, kg, etc.) or null",
-  "estimatedPrice": 0.00 (float or null),
-  "store": "walmart" | "kroger" | "other",
-  "note": "any extra attributes like fat %, brand, organic, flavor or null"
-}
-''';
-
+  static bool _defaultIsCloudAvailable() {
+    if (Firebase.apps.isEmpty) return false;
     try {
-      final response = await httpClient
-          .post(
-            url,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'contents': [
-                {
-                  'parts': [
-                    {'text': prompt}
-                  ]
-                }
-              ],
-              'generationConfig': {
-                'response_mime_type': 'application/json',
-                'temperature': 0.1,
-              }
-            }),
-          )
-          .timeout(const Duration(seconds: 4));
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final candidates = data['candidates'] as List?;
-        if (candidates != null && candidates.isNotEmpty) {
-          final content = candidates[0]['content'];
-          final parts = content['parts'] as List?;
-          if (parts != null && parts.isNotEmpty) {
-            final jsonStr = parts[0]['text'] as String;
-            final parsedMap = jsonDecode(jsonStr) as Map<String, dynamic>;
-            parsedMap['rawTranscript'] = transcript;
-            parsedMap['isAiParsed'] = true;
-            parsedMap['confidence'] = 0.99;
-            return ParsedItemData.fromMap(parsedMap);
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('AI Voice Parser fallback: $e');
-    } finally {
-      if (client == null) {
-        httpClient.close();
-      }
+      return FirebaseAuth.instance.currentUser != null;
+    } catch (_) {
+      return false;
     }
-
-    return parseLocal(transcript);
   }
 
-  /// Парсинг одного или нескольких товаров из голосовой фразы с использованием Gemini AI.
-  /// При отсутствии сети, ключа или ошибках гарантированно переключается на встроенный офлайн-парсер.
+  static Future<Map<String, dynamic>> _defaultCloudCaller(
+    String name,
+    Map<String, dynamic> data,
+  ) async {
+    final callable =
+        FirebaseFunctions.instanceFor(region: 'us-central1').httpsCallable(
+      name,
+      options: HttpsCallableOptions(timeout: const Duration(seconds: 6)),
+    );
+    final result = await callable.call<Object?>(data);
+    final raw = result.data;
+    return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+  }
+
+  /// Парсинг одного или нескольких товаров из голосовой фразы через Cloud Function `parseVoiceItems`.
+  /// При отсутствии авторизации, сети или ошибке гарантированно переключается на встроенный офлайн-парсер.
   static Future<List<ParsedItemData>> parseMultipleWithAi(
     String transcript, {
-    String? apiKey,
-    http.Client? client,
+    String languageCode = 'ru',
+    VoiceCloudCaller? cloudCaller,
+    bool Function()? isCloudAvailable,
   }) async {
     final clean = transcript.trim();
     if (clean.isEmpty) return [];
 
-    if (apiKey == null || apiKey.isEmpty) {
+    final shouldTryCloud =
+        cloudCaller != null || (isCloudAvailable ?? _defaultIsCloudAvailable)();
+    if (!shouldTryCloud) {
       return parseMultiple(clean);
     }
 
-    final httpClient = client ?? http.Client();
-    final url = Uri.parse(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey',
-    );
-
-    final prompt = '''
-You are an expert grocery shopping list parser.
-Extract structured product data from this user voice transcript: "$clean".
-A user may dictate multiple products separated by words like "и", "также", commas, or spoken naturally.
-Respond ONLY with a JSON array of items following this strict schema:
-[
-  {
-    "name": "Standardized capitalized product name in nominative case (e.g. Молоко, Яблоки, Хлеб)",
-    "quantity": 1,
-    "unit": "unit of measurement if specified (e.g. шт, кг, л, пач) or null",
-    "estimatedPrice": 0.00,
-    "store": "walmart" | "kroger" | "other",
-    "note": "any extra attributes like fat %, organic, flavor or null"
-  }
-]
-''';
-
+    final caller = cloudCaller ?? _defaultCloudCaller;
     try {
-      final response = await httpClient
-          .post(
-            url,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'contents': [
-                {
-                  'parts': [
-                    {'text': prompt}
-                  ]
-                }
-              ],
-              'generationConfig': {
-                'response_mime_type': 'application/json',
-                'temperature': 0.1,
-              }
-            }),
-          )
-          .timeout(const Duration(seconds: 3));
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final candidates = data['candidates'] as List?;
-        if (candidates != null && candidates.isNotEmpty) {
-          final content = candidates[0]['content'];
-          final parts = content['parts'] as List?;
-          if (parts != null && parts.isNotEmpty) {
-            final jsonStr = parts[0]['text'] as String;
-            final decoded = jsonDecode(jsonStr);
-            final List<dynamic> itemsList = decoded is List ? decoded : [decoded];
-            final result = <ParsedItemData>[];
-            for (final raw in itemsList) {
-              if (raw is Map<String, dynamic>) {
-                raw['rawTranscript'] = clean;
-                raw['isAiParsed'] = true;
-                raw['confidence'] = 0.99;
-                final item = ParsedItemData.fromMap(raw);
-                if (item.name.isNotEmpty) {
-                  result.add(item);
-                }
-              }
-            }
-            if (result.isNotEmpty) {
-              return result;
-            }
+      final raw = await caller('parseVoiceItems', {
+        'transcript': clean,
+        'locale': languageCode.startsWith('ru') ? 'ru' : 'en',
+      });
+      final rawItems = raw['items'];
+      if (rawItems is List && rawItems.isNotEmpty) {
+        final result = <ParsedItemData>[];
+        for (final entry in rawItems) {
+          if (entry is! Map) continue;
+          final map = Map<String, dynamic>.from(entry);
+          map['rawTranscript'] = clean;
+          map['isAiParsed'] = true;
+          map['confidence'] ??= 0.99;
+          final item = ParsedItemData.fromMap(map);
+          if (item.name.isNotEmpty) {
+            result.add(item);
           }
+        }
+        if (result.isNotEmpty) {
+          return result;
         }
       }
     } catch (e) {
-      debugPrint('AI Voice Multiple Parser fallback: $e');
-    } finally {
-      if (client == null) {
-        httpClient.close();
-      }
+      debugPrint('Cloud parseVoiceItems fallback: $e');
     }
 
     return parseMultiple(clean);
   }
-
-  // ---------------------------------------------------------------------------
 }

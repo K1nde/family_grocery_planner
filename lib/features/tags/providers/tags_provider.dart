@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/locale_provider.dart';
 import '../../family/presentation/providers/family_providers.dart';
 import '../../items/providers/items_providers.dart';
 import '../models/item_tag.dart';
@@ -21,19 +22,28 @@ class CustomTagsNotifier extends Notifier<List<ItemTag>> {
 
   @override
   List<ItemTag> build() {
-    final family =
-        _isFirebaseInitialized ? ref.watch(currentFamilyProvider).value : null;
+    final familyAsync =
+        _isFirebaseInitialized ? ref.watch(currentFamilyProvider) : null;
+    final family = familyAsync?.value;
+    final isFamilyLoading = _isFirebaseInitialized &&
+        (familyAsync == null ||
+            (familyAsync.isLoading && !familyAsync.hasValue));
+    final canSeedDefaults =
+        !_isFirebaseInitialized || (!isFamilyLoading && family != null);
     final familyTagsRaw = family?.customTags ?? [];
     final parsed = <ItemTag>[];
     for (final raw in familyTagsRaw) {
       final tag = ItemTag.fromRaw(raw);
       if (tag != null) parsed.add(tag);
     }
-    _init(parsed);
+    _init(parsed, canSeedDefaults: canSeedDefaults);
     return parsed;
   }
 
-  Future<void> _init(List<ItemTag> familyTags) async {
+  Future<void> _init(
+    List<ItemTag> familyTags, {
+    required bool canSeedDefaults,
+  }) async {
     final generation = ++_initGeneration;
     final service = ref.read(tagsServiceProvider);
     final localRaw = await service.getLocalCustomTags();
@@ -51,6 +61,24 @@ class CustomTagsNotifier extends Notifier<List<ItemTag>> {
         mapById.putIfAbsent(t.id, () => t);
       }
     }
+
+    if (mapById.isEmpty && canSeedDefaults) {
+      final alreadySeeded = await service.hasSeededDefaultTags();
+      if (generation != _initGeneration) return;
+      if (!alreadySeeded) {
+        final seeded = await service.seedDefaultTags(
+          locale: ref.read(localeProvider),
+          familyId: _resolveFamilyId(),
+        );
+        if (generation != _initGeneration) return;
+        state = seeded;
+        return;
+      }
+    } else if (mapById.isNotEmpty) {
+      await service.markDefaultTagsSeeded();
+      if (generation != _initGeneration) return;
+    }
+
     state = mapById.values.toList();
   }
 

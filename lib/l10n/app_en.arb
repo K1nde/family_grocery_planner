@@ -10,7 +10,7 @@
   "emailHint": "example@mail.com",
   "phoneHint": "+1 (555) 123-4567",
   "passwordLabel": "Password",
-  "passwordHint": "At least 8 characters",
+  "passwordHint": "At least 6 characters",
   "displayNameLabel": "Display Name (optional)",
   "displayNameHint": "How others will see you",
   "showPasswordTooltip": "Show password",
@@ -24,9 +24,8 @@
   "orDivider": "OR WITH",
   "signInWithGoogle": "Sign in with Google",
   "signInWithApple": "Sign in with Apple",
-  "googleAuthLater": "Sign in with Google will be available later",
   "appleAuthLater": "Sign in with Apple will be available later",
-  "termsFooter": "BY SIGNING IN, YOU AGREE TO OUR TERMS OF SERVICE AND PRIVACY POLICY",
+  "termsFooter": "By continuing, you agree to our Terms of Service and Privacy Policy.",
   "invitedBanner": "You've been invited to join a family. Create an account or log in to continue.",
   "enterValidEmail": "Enter a valid email address",
   "enterValidPhone": "Enter a valid phone number",
@@ -80,14 +79,6 @@
   "codeExpiredError": "Code has expired. Please request a new one.",
   "tooManyAttemptsError": "Too many failed attempts. Please request a new code.",
   "codeSentSuccess": "A new code has been sent to your email.",
-  "debugCodeBanner": "Debug code: {code}",
-  "@debugCodeBanner": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
   "pasteAction": "Paste",
   "shoppingList": "Shopping List",
   "tabList": "List",
@@ -236,8 +227,9 @@
   "faqDescription": "Find answers to frequently asked questions about shared grocery lists and family features.",
   "privacyPolicyDescription": "Your personal data is securely protected. We do not share your information with third parties.",
   "premiumFeatureComingSoon": "Premium subscription management will be available in the next update.",
-  "familySetupTitle": "Welcome to FamilyCart!",
-  "familySetupSubtitle": "Shopping is better together. Create a new family or join an existing one.",
+  "familySetupTitle": "Your Family in Sambag",
+  "familySetupSubtitle": "Choose a name for your family workspace—afterwards you can invite loved ones to your family.",
+  "familySetupJoinSubtitle": "Enter the 6-character invite code from a family member or scan their QR code.",
   "createTab": "Create",
   "joinTab": "Join",
   "familyNameLabel": "Family name",
@@ -342,7 +334,7 @@
       }
     }
   },
-  "noCustomStoresYet": "No custom stores added yet",
+  "noCustomStoresYet": "No stores yet",
   "addCustomStorePrompt": "Add stores you frequently visit to select them in item cards.",
   "storeNameEmptyError": "Enter store name",
   "storeIconLabel": "Icon or Logo",
@@ -924,5 +916,170 @@
         "type": "String"
       }
     }
-  }
+  },
+  "forgotPasswordLink": "Forgot password?",
+  "resetPasswordDialogTitle": "Reset password",
+  "resetPasswordDialogMessage": "We will send a password reset link to {email}.",
+  "@resetPasswordDialogMessage": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "resetPasswordSendButton": "Send link",
+  "resetPasswordSent": "Password reset email sent to {email}.",
+  "@resetPasswordSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "familyAuthRequired": "Please sign in to continue.",
+  "familyCreateFailed": "Could not create family. Please try again.",
+  "familyJoinInvalidCode": "Enter the 6-character invite code.",
+  "familyInviteNotFound": "Invite code not found. Check the code and try again.",
+  "familyAlreadyMember": "You're already part of this family.",
+  "familyJoinFailed": "Could not join family. Try again.",
+  "unexpectedError": "Unexpected error occurred. Please try again.",
+  "activityItemPieces": "{count} pcs",
+  "@activityItemPieces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stapleMilk": "Milk",
+  "stapleBread": "Bread",
+  "stapleEggs": "Eggs",
+  "stapleCheese": "Cheese",
+  "stapleApples": "Apples",
+  "stapleBananas": "Bananas",
+  "stapleChicken": "Chicken breast",
+  "stapleTea": "Black tea",
+  "stapleCoffee": "Ground coffee",
+  "staplePasta": "Pasta",
+  "profileUpdateFailed": "Could not update profile. Try again.",
+  "familyUpdateFailed": "Could not update family name. Try again.",
+  "socialProviderGoogle": "Google",
+  "socialProviderApple": "Apple",
+  "welcomeSkipButton": "Skip",
+  "welcomeNextButton": "Next",
+  "welcomeGetStartedButton": "Get Started",
+  "welcomeStepIndicator": "Step {current} of {total}",
+  "@welcomeStepIndicator": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "welcomeSlide1Badge": "FAMILY SYNC",
+  "welcomeSlide1Title": "One shared grocery list for the whole family",
+  "welcomeSlide1Subtitle": "Creating an account sets up your private family workspace. Invite loved ones to your family—your shopping list syncs instantly across all devices.",
+  "welcomeSlide1Feature1": "Instant real-time sync across family members",
+  "welcomeSlide1Feature2": "See who added each item and what is already bought",
+  "welcomeSlide2Badge": "SMART CATALOGS",
+  "welcomeSlide2Title": "Stores, tags, and barcodes in the cloud",
+  "welcomeSlide2Subtitle": "Add items by voice or barcode scanner and sort them by store. Your account keeps your lists, custom stores, and tags backed up on any phone.",
+  "welcomeSlide2Feature1": "Voice input and barcode scanner (Walmart, Kroger & more)",
+  "welcomeSlide2Feature2": "Cloud backup for your custom stores, tags, and archive",
+  "welcomeSlide3Badge": "FAMILY BUDGET",
+  "welcomeSlide3Title": "Clear budget tracking and purchase history",
+  "welcomeSlide3Subtitle": "Know your estimated checkout total before heading to the store, track monthly family spending limits, and view contribution insights.",
+  "welcomeSlide3Feature1": "Checkout estimates by store and monthly budget pacing",
+  "welcomeSlide3Feature2": "Clear spending analytics and family member contributions",
+  "onboardingItemSwipeRightTitle": "Swipe right to mark as purchased",
+  "onboardingItemSwipeRightNote": "The item will move to the Purchased section below",
+  "onboardingItemSwipeRightTag": "Swipe →",
+  "onboardingItemSwipeLeftTitle": "Swipe left to delete a card",
+  "onboardingItemSwipeLeftNote": "You can undo deletion right after swiping",
+  "onboardingItemSwipeLeftTag": "← Swipe",
+  "onboardingItemTapDetailsTitle": "Tap any card to edit details",
+  "onboardingItemTapDetailsNote": "Set price, store, tag, note, or photo",
+  "onboardingItemTapDetailsTag": "Details",
+  "onboardingItemAddBarTitle": "Add items using the bottom bar",
+  "onboardingItemAddBarNote": "Quick text input, barcode scanner, or voice",
+  "onboardingItemAddBarTag": "Start",
+  "defaultTagUrgent": "Urgent",
+  "defaultTagDairy": "Dairy",
+  "defaultTagProduce": "Produce",
+  "defaultTagBakery": "Bakery",
+  "defaultTagHome": "Home",
+  "defaultStoreWalmart": "Walmart",
+  "defaultStoreKroger": "Kroger",
+  "defaultStoreTarget": "Target",
+  "defaultStoreCostco": "Costco",
+  "defaultStoreAldi": "Aldi",
+  "defaultStorePublix": "Publix",
+  "defaultStoreSafeway": "Safeway",
+  "defaultStoreMagnit": "Magnit",
+  "defaultStoreLenta": "Lenta",
+  "defaultStoreVkusVill": "VkusVill",
+  "defaultStoreAuchan": "Auchan",
+  "defaultStoreDixy": "Dixy",
+  "defaultStoreOkey": "O'KEY",
+  "createListTabEmpty": "Blank",
+  "createListTabRecipe": "From recipe",
+  "recipeInputSectionLabel": "RECIPE LINK OR TEXT",
+  "recipeInputHint": "Paste a recipe link or copy-paste ingredient text…",
+  "recipePasteAction": "Paste",
+  "recipeClearAction": "Clear",
+  "recipeExtractButton": "Extract ingredients",
+  "recipeReextractButton": "Re-extract",
+  "recipeParsingStatus": "Analyzing recipe…",
+  "recipeParsedBadgeAi": "Parsed with AI",
+  "recipeParsedBadgeLocal": "Parsed locally",
+  "recipeIngredientsHeader": "INGREDIENTS ({selected} of {total})",
+  "@recipeIngredientsHeader": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeSelectAllAction": "Select all",
+  "recipeDeselectAllAction": "Deselect all",
+  "recipeCreateWithCountButton": "Create list ({count})",
+  "@recipeCreateWithCountButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeAddCustomIngredientHint": "Add an ingredient manually…",
+  "recipeInputEmptyError": "Paste a recipe link or text",
+  "recipeNetworkError": "Could not open this link. Copy the recipe text and paste it here.",
+  "recipeSiteBlockedError": "This site blocks automatic loading — paste the recipe text",
+  "recipeNoIngredientsError": "No ingredients found. Try pasting ingredients line by line.",
+  "recipeSelectAtLeastOneError": "Select at least one ingredient",
+  "recipeDefaultListTitle": "Recipe",
+  "listCreatedWithItems": "{count, plural, one{List created · {count} item added} other{List created · {count} items added}}",
+  "@listCreatedWithItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "currencySettingTitle": "Currency",
+  "currencySettingSubtitle": "Prices and budget display",
+  "currencyPickerNote": "Shared display symbol for the whole family without converting amounts",
+  "currencyUsdName": "US Dollar",
+  "currencyEurName": "Euro",
+  "currencyRubName": "Russian Ruble",
+  "currencyGbpName": "British Pound",
+  "currencyCnyName": "Chinese Yuan",
+  "currencyJpyName": "Japanese Yen",
+  "currencyChfName": "Swiss Franc",
+  "currencyCadName": "Canadian Dollar"
 }

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/localization/locale_provider.dart';
+import '../../../components/popovers/notion_anchored_popover.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 
@@ -32,8 +33,25 @@ void showLanguagePickerSheet(
   WidgetRef ref, {
   GlobalKey? anchorKey,
 }) {
-  final renderBox =
-      anchorKey?.currentContext?.findRenderObject() as RenderBox?;
+  final overlayState = Overlay.maybeOf(context, rootOverlay: true);
+  final anchorContext = anchorKey?.currentContext;
+  if (anchorKey != null && anchorContext != null && overlayState != null) {
+    unawaited(
+      showNotionAnchoredOverlay(
+        context: context,
+        anchorKey: anchorKey,
+        width: 248.0,
+        alignRight: true,
+        builder: (popoverCtx, maxHeight, close) => _buildLanguagePopoverCard(
+          onClose: close,
+          maxHeight: maxHeight,
+        ),
+      ),
+    );
+    return;
+  }
+
+  final renderBox = anchorContext?.findRenderObject() as RenderBox?;
   final buttonOffset = renderBox?.localToGlobal(Offset.zero);
   final buttonSize = renderBox?.size ?? const Size(120, 32);
 
@@ -60,72 +78,8 @@ void showLanguagePickerSheet(
       );
     },
     pageBuilder: (dialogCtx, anim1, anim2) {
-      final popoverCard = Consumer(
-        builder: (context, ref, _) {
-          final currentLocale = ref.watch(localeProvider);
-          final currentCode = currentLocale?.languageCode;
-
-          final options = [
-            _LanguageOption(
-              code: null,
-              title: context.l10n.systemLanguage,
-              description: context.l10n.systemLanguageDescription,
-              badgeText: null,
-              icon: Icons.smartphone_rounded,
-            ),
-            _LanguageOption(
-              code: 'ru',
-              title: context.l10n.russian,
-              description: context.l10n.russianLanguageDescription,
-              badgeText: 'RU',
-              icon: null,
-            ),
-            _LanguageOption(
-              code: 'en',
-              title: context.l10n.english,
-              description: context.l10n.englishLanguageDescription,
-              badgeText: 'EN',
-              icon: null,
-            ),
-          ];
-
-          return Material(
-            color: Colors.transparent,
-            child: Container(
-              width: 248,
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: AppColors.outlineVariant,
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final option in options)
-                    _buildLanguageOptionRow(
-                      context: context,
-                      dialogCtx: dialogCtx,
-                      ref: ref,
-                      option: option,
-                      isSelected: option.code == currentCode,
-                    ),
-                ],
-              ),
-            ),
-          );
-        },
+      final popoverCard = _buildLanguagePopoverCard(
+        onClose: () => Navigator.of(dialogCtx).pop(),
       );
 
       if (buttonOffset == null) {
@@ -166,9 +120,87 @@ void showLanguagePickerSheet(
   );
 }
 
+Widget _buildLanguagePopoverCard({
+  required VoidCallback onClose,
+  double? maxHeight,
+}) {
+  return Consumer(
+    builder: (context, ref, _) {
+      final currentLocale = ref.watch(localeProvider);
+      final currentCode = currentLocale?.languageCode;
+
+      final options = [
+        _LanguageOption(
+          code: null,
+          title: context.l10n.systemLanguage,
+          description: context.l10n.systemLanguageDescription,
+          badgeText: null,
+          icon: Icons.smartphone_rounded,
+        ),
+        _LanguageOption(
+          code: 'ru',
+          title: context.l10n.russian,
+          description: context.l10n.russianLanguageDescription,
+          badgeText: 'RU',
+          icon: null,
+        ),
+        _LanguageOption(
+          code: 'en',
+          title: context.l10n.english,
+          description: context.l10n.englishLanguageDescription,
+          badgeText: 'EN',
+          icon: null,
+        ),
+      ];
+
+      return Material(
+        color: Colors.transparent,
+        child: Container(
+          width: 248,
+          constraints:
+              maxHeight != null ? BoxConstraints(maxHeight: maxHeight) : null,
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: AppColors.outlineVariant,
+              width: 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final option in options)
+                    _buildLanguageOptionRow(
+                      onClose: onClose,
+                      ref: ref,
+                      option: option,
+                      isSelected: option.code == currentCode,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 Widget _buildLanguageOptionRow({
-  required BuildContext context,
-  required BuildContext dialogCtx,
+  required VoidCallback onClose,
   required WidgetRef ref,
   required _LanguageOption option,
   required bool isSelected,
@@ -178,7 +210,7 @@ Widget _buildLanguageOptionRow({
     highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
     onTap: () {
       unawaited(HapticFeedback.selectionClick());
-      Navigator.of(dialogCtx).pop();
+      onClose();
       ref.read(localeProvider.notifier).setLocale(
             option.code != null ? Locale(option.code!) : null,
           );

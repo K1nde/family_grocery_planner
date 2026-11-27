@@ -321,7 +321,7 @@ class ItemFormScannerSection extends StatelessWidget {
                                 controller
                                     .lastScannedProduct!.suggestedStore.label,
                                 style: AppTextStyles.labelSmall.copyWith(
-                                  color: const Color(0xFF787774),
+                                  color: AppColors.textTertiary,
                                   fontWeight: FontWeight.w500,
                                   fontSize: 10,
                                 ),

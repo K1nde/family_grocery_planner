@@ -4,15 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/currency/currency_provider.dart';
 import '../../../core/localization/app_localizations_ext.dart';
-import '../../../core/utils/author_resolver.dart';
+import '../../../core/utils/user_display_name.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../features/items/providers/items_providers.dart';
+import '../../../features/items/utils/onboarding_starter_items.dart';
 import '../../../models/shopping_item.dart';
 import '../../../models/shopping_list.dart';
+import '../../../models/store_key.dart';
 import '../../components/app_top_bar.dart';
-import '../../components/cards/swipeable_shopping_list_card.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/feedback/sync_status_banner.dart';
 import '../../components/states/empty_state.dart';
@@ -24,6 +26,7 @@ import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import 'archived_lists_screen.dart';
 import 'widgets/notion_edit_list_dialog.dart';
+import 'widgets/overview_list_section.dart';
 
 /// Экран обзора всех списков покупок семьи.
 class ShoppingListsOverviewScreen extends ConsumerStatefulWidget {
@@ -69,25 +72,96 @@ class _ShoppingListsOverviewScreenState
     final name = result.name.trim();
     if (name.isEmpty) return;
 
+    final l10n = context.l10n;
     final repo = ref.read(shoppingListsRepositoryProvider);
+    final itemsRepo = ref.read(itemsRepositoryProvider);
     final userProfile = ref.read(authStateProvider).value;
+    final existingLists =
+        ref.read(shoppingListsStreamProvider(familyId)).value ??
+            const <ShoppingList>[];
+    final family = ref.read(currentFamilyProvider).value;
+    final userId = userProfile?.uid ?? '';
+    final isFamilyCreator = family == null ||
+        userId.isEmpty ||
+        family.ownerId.isEmpty ||
+        family.ownerId == userId;
 
     try {
+      final shouldSeedOnboarding =
+          await OnboardingStarterItems.shouldSeedFirstList(
+        userId: userId,
+        familyId: familyId,
+        hasExistingLists: existingLists.isNotEmpty,
+        isFamilyCreator: isFamilyCreator,
+      );
+
       final listId = await repo.createList(
         familyId: familyId,
         name: name,
         icon: result.icon,
-        userId: userProfile?.uid ?? '',
+        userId: userId,
       );
 
+      final addedBy = resolveDisplayName(userProfile);
+      final hasRecipeItems = result.initialItems.isNotEmpty;
+      final activeCurrencyCode = ref.read(currencyProvider).code;
+
+      if (hasRecipeItems) {
+        final baseTime = DateTime.now();
+        final recipeItems = [
+          for (var i = 0; i < result.initialItems.length; i++)
+            ShoppingItem(
+              id: '',
+              listId: listId,
+              familyId: familyId,
+              name: result.initialItems[i].name,
+              quantity: result.initialItems[i].quantity,
+              storeKey: StoreKey.other.value,
+              currency: activeCurrencyCode,
+              note: result.initialItems[i].note,
+              isDone: false,
+              addedBy: addedBy,
+              authorAvatarIndex: userProfile?.avatarIndex,
+              updatedAt: baseTime.subtract(Duration(milliseconds: i)),
+            ),
+        ];
+        await itemsRepo.addItemsBatch(recipeItems);
+        if (shouldSeedOnboarding) {
+          await OnboardingStarterItems.markFirstListSeeded(
+            userId: userId,
+            familyId: familyId,
+          );
+        }
+      } else if (shouldSeedOnboarding) {
+        final starterItems = OnboardingStarterItems.buildStarterItems(
+          l10n: l10n,
+          familyId: familyId,
+          listId: listId,
+          addedBy: addedBy,
+          authorAvatarIndex: userProfile?.avatarIndex,
+        );
+        try {
+          await itemsRepo.addItemsBatch(starterItems);
+          await OnboardingStarterItems.markFirstListSeeded(
+            userId: userId,
+            familyId: familyId,
+          );
+        } catch (_) {}
+      }
+
       if (mounted) {
-        showAppSnackBar(context, context.l10n.listCreated);
+        showAppSnackBar(
+          context,
+          hasRecipeItems
+              ? l10n.listCreatedWithItems(result.initialItems.length)
+              : l10n.listCreated,
+        );
         final newList = ShoppingList(
           id: listId,
           familyId: familyId,
           name: name,
           emoji: result.icon,
-          createdBy: userProfile?.uid ?? '',
+          createdBy: userId,
           isDone: false,
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
@@ -296,70 +370,6 @@ class _ShoppingListsOverviewScreenState
     }
   }
 
-  Widget _buildNewListDocumentRow(BuildContext context, String familyId) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenPadding,
-        6,
-        AppSpacing.screenPadding,
-        8,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          splashColor: Colors.transparent,
-          highlightColor: AppColors.outlineVariant.withValues(alpha: 0.35),
-          onTap: () => _createList(familyId),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 11,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.surface.withValues(alpha: 0.65),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: AppColors.outlineVariant,
-                width: 1.0,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceVariant,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.add_rounded,
-                      size: 18,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    context.l10n.createListTitle,
-                    style: AppTextStyles.bodyPrimary.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final familyId = ref.watch(currentFamilyIdProvider);
@@ -394,32 +404,8 @@ class _ShoppingListsOverviewScreenState
                   ? const NeverScrollableScrollPhysics()
                   : const SnappyBouncingScrollPhysics(),
               slivers: [
-                // Шапка экрана: только заголовок с разделительной линией снизу
-                AppTopBar.wrapSliver(
-                  context,
-                  SliverAppBar(
-                    toolbarHeight: AppTopBar.toolbarHeightFor(context),
-                    title: Text(
-                      context.l10n.shoppingListsTitle,
-                      style: AppTextStyles.headlineSmall,
-                    ),
-                    centerTitle: true,
-                    backgroundColor: AppColors.background,
-                    surfaceTintColor: Colors.transparent,
-                    elevation: 0,
-                    scrolledUnderElevation: 0,
-                    floating: false,
-                    snap: false,
-                    automaticallyImplyLeading: false,
-                    bottom: const PreferredSize(
-                      preferredSize: Size.fromHeight(1.0),
-                      child: Divider(
-                        height: 1.0,
-                        thickness: 1.0,
-                        color: AppColors.divider,
-                      ),
-                    ),
-                  ),
+                NotionSliverHeader(
+                  title: context.l10n.shoppingListsTitle,
                 ),
 
                 const SliverToBoxAdapter(
@@ -461,6 +447,7 @@ class _ShoppingListsOverviewScreenState
                               title: context.l10n.emptyListsTitle,
                               message: context.l10n.emptyListsPrompt,
                               actionLabel: context.l10n.createListButton,
+                              actionIcon: Icons.add_rounded,
                               onAction: familyId != null
                                   ? () => _createList(familyId)
                                   : null,
@@ -497,6 +484,10 @@ class _ShoppingListsOverviewScreenState
                           ref.read(activeShoppingListProvider) == null;
                     }
 
+                    void selectList(ShoppingList list) {
+                      ref.read(activeShoppingListProvider.notifier).selectList(list);
+                    }
+
                     return SliverMainAxisGroup(
                       slivers: [
                         // Секция активных списков
@@ -522,66 +513,18 @@ class _ShoppingListsOverviewScreenState
                           ),
 
                         if (activeLists.isNotEmpty)
-                          SliverPadding(
-                            padding: EdgeInsets.fromLTRB(
-                              AppSpacing.screenPadding,
-                              purchasedLists.isEmpty ? 6 : 4,
-                              AppSpacing.screenPadding,
-                              4,
-                            ),
-                            sliver: SliverList(
-                              delegate: SliverChildBuilderDelegate(
-                                (context, index) {
-                                  final list = activeLists[index];
-                                  final listItems = itemsByListId[list.id] ??
-                                      const <ShoppingItem>[];
-                                  final totalItems = listItems.length;
-                                  final purchasedItems =
-                                      listItems.where((i) => i.isDone).length;
-                                  double totalCost = 0.0;
-                                  for (final item in listItems) {
-                                    totalCost += item.estimatedTotal;
-                                  }
-                                  final authorAvatars = listItems
-                                      .map((item) =>
-                                          resolveItemAuthorAvatarIndex(
-                                            item: item,
-                                            currentUser: currentUser,
-                                            familyMembers: familyMembers,
-                                          ))
-                                      .toSet()
-                                      .toList();
-                                  final isFirst = index == 0;
-                                  final isLast =
-                                      index == activeLists.length - 1;
-
-                                  return RepaintBoundary(
-                                    child: SwipeableShoppingListCard(
-                                      key: ValueKey(list.id),
-                                      list: list,
-                                      totalItems: totalItems,
-                                      purchasedItems: purchasedItems,
-                                      totalCost: totalCost,
-                                      authorAvatarIndices: authorAvatars,
-                                      isDone: false,
-                                      isFirst: isFirst,
-                                      isLast: isLast,
-                                      onToggle: () =>
-                                          _toggleListDone(list, false),
-                                      onDelete: () => _deleteList(list),
-                                      onTap: () {
-                                        ref
-                                            .read(activeShoppingListProvider
-                                                .notifier)
-                                            .selectList(list);
-                                      },
-                                      onEdit: () => _editList(list),
-                                    ),
-                                  );
-                                },
-                                childCount: activeLists.length,
-                              ),
-                            ),
+                          OverviewListsSliver(
+                            lists: activeLists,
+                            itemsByListId: itemsByListId,
+                            currentUser: currentUser,
+                            familyMembers: familyMembers,
+                            isDone: false,
+                            topPadding: purchasedLists.isEmpty ? 6 : 4,
+                            bottomPadding: 4,
+                            onToggle: (list) => _toggleListDone(list, false),
+                            onDelete: _deleteList,
+                            onSelect: selectList,
+                            onEdit: _editList,
                           ),
 
                         if (activeLists.isEmpty && purchasedLists.isNotEmpty)
@@ -600,7 +543,9 @@ class _ShoppingListsOverviewScreenState
                         // Инлайн-строка быстрого добавления нового списка в потоке документа (Notion style)
                         if (familyId != null)
                           SliverToBoxAdapter(
-                            child: _buildNewListDocumentRow(context, familyId),
+                            child: OverviewNewListRow(
+                              onTap: () => _createList(familyId),
+                            ),
                           ),
 
                         // Секция купленных списков
@@ -660,136 +605,40 @@ class _ShoppingListsOverviewScreenState
                               ),
                             ),
                           ),
-                          SliverPadding(
-                            padding: EdgeInsets.fromLTRB(
-                              AppSpacing.screenPadding,
-                              4,
-                              AppSpacing.screenPadding,
-                              archivedLists.isEmpty ? 24 : 8,
-                            ),
-                            sliver: SliverList(
-                              delegate: SliverChildBuilderDelegate(
-                                (context, index) {
-                                  final list = purchasedLists[index];
-                                  final listItems = itemsByListId[list.id] ??
-                                      const <ShoppingItem>[];
-                                  final totalItems = listItems.length;
-                                  final purchasedItems =
-                                      listItems.where((i) => i.isDone).length;
-                                  double totalCost = 0.0;
-                                  for (final item in listItems) {
-                                    totalCost += item.estimatedTotal;
-                                  }
-                                  final authorAvatars = listItems
-                                      .map((item) =>
-                                          resolveItemAuthorAvatarIndex(
-                                            item: item,
-                                            currentUser: currentUser,
-                                            familyMembers: familyMembers,
-                                          ))
-                                      .toSet()
-                                      .toList();
-
-                                  final isFirst = index == 0;
-                                  final isLast =
-                                      index == purchasedLists.length - 1;
-
-                                  return RepaintBoundary(
-                                    child: SwipeableShoppingListCard(
-                                      key: ValueKey(list.id),
-                                      list: list,
-                                      totalItems: totalItems,
-                                      purchasedItems: purchasedItems,
-                                      totalCost: totalCost,
-                                      authorAvatarIndices: authorAvatars,
-                                      isDone: true,
-                                      isFirst: isFirst,
-                                      isLast: isLast,
-                                      onToggle: () =>
-                                          _toggleListDone(list, true),
-                                      onArchive: () => _archiveList(list),
-                                      onDelete: () => _deleteList(list),
-                                      onTap: () {
-                                        ref
-                                            .read(activeShoppingListProvider
-                                                .notifier)
-                                            .selectList(list);
-                                      },
-                                      onEdit: () => _editList(list),
-                                    ),
-                                  );
-                                },
-                                childCount: purchasedLists.length,
-                              ),
-                            ),
+                          OverviewListsSliver(
+                            lists: purchasedLists,
+                            itemsByListId: itemsByListId,
+                            currentUser: currentUser,
+                            familyMembers: familyMembers,
+                            isDone: true,
+                            topPadding: 4,
+                            bottomPadding: archivedLists.isEmpty ? 24 : 8,
+                            onToggle: (list) => _toggleListDone(list, true),
+                            onArchive: _archiveList,
+                            onDelete: _deleteList,
+                            onSelect: selectList,
+                            onEdit: _editList,
                           ),
                         ],
 
                         // Переход в Архив списков
                         if (archivedLists.isNotEmpty)
                           SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.screenPadding,
-                                14,
-                                AppSpacing.screenPadding,
-                                24,
-                              ),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
-                                onTap: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          const ArchivedListsScreen(),
-                                    ),
-                                  );
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 11,
+                            child: OverviewArchiveBanner(
+                              archivedCount: archivedLists.length,
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const ArchivedListsScreen(),
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: AppColors.outlineVariant,
-                                      width: 1.0,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.archive_outlined,
-                                        size: 18,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          context.l10n.archivedListsCount(
-                                            archivedLists.length,
-                                          ),
-                                          style: AppTextStyles.bodyPrimary
-                                              .copyWith(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.textPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                      const Icon(
-                                        Icons.chevron_right_rounded,
-                                        size: 18,
-                                        color: AppColors.textTertiary,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                                );
+                              },
                             ),
                           ),
+                        const SliverToBoxAdapter(
+                          child: SizedBox(height: 96),
+                        ),
                       ],
                     );
                   },

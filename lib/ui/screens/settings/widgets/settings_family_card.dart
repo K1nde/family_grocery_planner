@@ -99,16 +99,26 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
 
     final familyId = currentFamily.id;
     setState(() => _isEditingFamilyName = false);
-    await widget.controller.updateFamilyName(
-      ref: ref,
-      familyId: familyId,
-      newName: newName,
-    );
-    if (mounted) {
-      showAppSnackBar(
-        context,
-        context.l10n.familyRenamedSuccess,
+    try {
+      await widget.controller.updateFamilyName(
+        ref: ref,
+        familyId: familyId,
+        newName: newName,
       );
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          context.l10n.familyRenamedSuccess,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        _familyNameController.text = currentName;
+        showAppSnackBar(
+          context,
+          context.l10n.familyUpdateFailed,
+        );
+      }
     }
   }
 
@@ -342,7 +352,6 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
 
                           final avatarIdx =
                               (member['avatarIndex'] as num?)?.toInt() ?? 0;
-                          final memberIcon = AppAvatars.getAvatarIcon(avatarIdx);
 
                           return _buildFamilyMemberTile(
                             context: context,
@@ -350,7 +359,6 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                                 ? '$memberName (${context.l10n.youLabel})'
                                 : memberName,
                             email: memberEmail,
-                            avatarIcon: memberIcon,
                             avatarIndex: avatarIdx,
                             avatarFile:
                                 isSelf ? controller.customAvatarFile : null,
@@ -501,14 +509,12 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
     required BuildContext context,
     required String name,
     required String email,
-    required IconData avatarIcon,
     required int avatarIndex,
     File? avatarFile,
     required bool isOwner,
     required bool canKick,
     VoidCallback? onTap,
   }) {
-    final avatarColor = AppAvatars.getAvatarColor(avatarIndex);
     final avatarBg = AppAvatars.getAvatarBackgroundColor(avatarIndex);
 
     return Padding(
@@ -533,10 +539,11 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                       fit: BoxFit.cover,
                     ),
                   )
-                : Icon(
-                    avatarIcon,
-                    color: avatarColor,
-                    size: 16,
+                : Center(
+                    child: AppAvatarGlyph(
+                      avatarIndex: avatarIndex,
+                      size: 24,
+                    ),
                   ),
           ),
           const SizedBox(width: 12),
@@ -591,7 +598,7 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                 fontWeight: FontWeight.w600,
                 color: isOwner
                     ? const Color(0xFF448361)
-                    : const Color(0xFF787774),
+                    : AppColors.textTertiary,
               ),
             ),
           ),

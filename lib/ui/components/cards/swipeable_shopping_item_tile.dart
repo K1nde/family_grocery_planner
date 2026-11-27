@@ -8,6 +8,7 @@ import '../../../features/tags/models/item_tag.dart';
 import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../theme/app_avatars.dart';
+import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../fields/store_selector.dart';
@@ -23,6 +24,7 @@ class SwipeableShoppingItemTile extends ConsumerStatefulWidget {
     required this.onDelete,
     required this.onTap,
     this.authorIcon,
+    this.authorAvatarIndex,
   });
 
   final ShoppingItem item;
@@ -32,6 +34,7 @@ class SwipeableShoppingItemTile extends ConsumerStatefulWidget {
   final VoidCallback onDelete;
   final VoidCallback onTap;
   final IconData? authorIcon;
+  final int? authorAvatarIndex;
 
   @override
   ConsumerState<SwipeableShoppingItemTile> createState() =>
@@ -158,6 +161,10 @@ class _SwipeableShoppingItemTileState
       addedBy: item.addedBy,
       authorIcon: widget.authorIcon ??
           AppAvatars.getAvatarIcon(item.authorAvatarIndex),
+      authorAvatarIndex: widget.authorAvatarIndex ??
+          (widget.authorIcon != null
+              ? AppAvatars.indexOfIcon(widget.authorIcon)
+              : item.authorAvatarIndex),
       imageUrl: item.imageUrl,
       isFirst: widget.isFirst,
       isLast: widget.isLast,
@@ -188,16 +195,16 @@ class _SwipeableShoppingItemTileState
                         const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                     decoration: BoxDecoration(
                       color: isDone
-                          ? const Color(0xFFE7F3F8)
-                          : const Color(0xFFEDF3EC),
+                          ? AppColors.notionBlueBg
+                          : AppColors.notionGreenBg,
                       borderRadius: BorderRadius.vertical(
                         top: widget.isFirst ? const Radius.circular(14) : Radius.zero,
                         bottom: widget.isLast ? const Radius.circular(14) : Radius.zero,
                       ),
                       border: Border.all(
                         color: isDone
-                            ? const Color(0xFF337EA9).withValues(alpha: 0.25)
-                            : const Color(0xFF448361).withValues(alpha: 0.25),
+                            ? AppColors.notionBlue.withValues(alpha: 0.25)
+                            : AppColors.notionGreen.withValues(alpha: 0.25),
                         width: 1.0,
                       ),
                     ),
@@ -209,8 +216,8 @@ class _SwipeableShoppingItemTileState
                               ? Icons.replay_rounded
                               : Icons.check_circle_outline_rounded,
                           color: isDone
-                              ? const Color(0xFF337EA9)
-                              : const Color(0xFF448361),
+                              ? AppColors.notionBlue
+                              : AppColors.notionGreen,
                           size: 22,
                         ),
                         const SizedBox(width: 8),
@@ -222,8 +229,8 @@ class _SwipeableShoppingItemTileState
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: isDone
-                                ? const Color(0xFF337EA9)
-                                : const Color(0xFF448361),
+                                ? AppColors.notionBlue
+                                : AppColors.notionGreen,
                           ),
                         ),
                       ],
@@ -235,13 +242,13 @@ class _SwipeableShoppingItemTileState
                         padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.lg),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFDEBEC),
+                          color: AppColors.notionRedBg,
                           borderRadius: BorderRadius.vertical(
                             top: widget.isFirst ? const Radius.circular(14) : Radius.zero,
                             bottom: widget.isLast ? const Radius.circular(14) : Radius.zero,
                           ),
                           border: Border.all(
-                            color: const Color(0xFFD44C47).withValues(alpha: 0.25),
+                            color: AppColors.notionRed.withValues(alpha: 0.25),
                             width: 1.0,
                           ),
                         ),
@@ -254,13 +261,13 @@ class _SwipeableShoppingItemTileState
                               style: AppTextStyles.bodyPrimary.copyWith(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFFD44C47),
+                                color: AppColors.notionRed,
                               ),
                             ),
                             const SizedBox(width: 8),
                             const Icon(
                               Icons.delete_outline_rounded,
-                              color: Color(0xFFD44C47),
+                              color: AppColors.notionRed,
                               size: 22,
                             ),
                           ],

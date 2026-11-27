@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/currency/app_currency.dart';
+import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/utils/string_utils.dart';
 import '../../../../models/shopping_item.dart';
@@ -120,6 +122,8 @@ class NotionFamilyContribution extends StatelessWidget {
 
     if (stats.isEmpty) return const SizedBox.shrink();
 
+    final currency = AppCurrencyScope.of(context);
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -149,7 +153,7 @@ class NotionFamilyContribution extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F1EF),
+                  color: AppColors.notionWarmGreyBg,
                   borderRadius: BorderRadius.circular(5),
                 ),
                 child: Text(
@@ -157,7 +161,7 @@ class NotionFamilyContribution extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF787774),
+                    color: AppColors.textTertiary,
                   ),
                 ),
               ),
@@ -168,100 +172,110 @@ class NotionFamilyContribution extends StatelessWidget {
           // Список авторов покупок
           for (int i = 0; i < stats.length; i++) ...[
             if (i > 0) const SizedBox(height: 10),
-            _buildMemberRow(stats[i], context),
+            _buildMemberRow(stats[i], context, currency),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildMemberRow(_MemberStat stat, BuildContext context) {
+  Widget _buildMemberRow(
+    _MemberStat stat,
+    BuildContext context,
+    AppCurrency currency,
+  ) {
     final avatarColor = AppAvatars.getAvatarColor(stat.avatarIndex);
     final avatarBg = AppAvatars.getAvatarBackgroundColor(stat.avatarIndex);
+    final formattedAmount = formatCurrencySmart(stat.amount, currency: currency);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            // Плоская пастельная аватарка участника в стиле Notion
-            Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(
-                color: avatarBg,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Center(
-                child: Icon(
-                  AppAvatars.getAvatarIcon(stat.avatarIndex),
-                  size: 14,
-                  color: avatarColor,
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label:
+          '${stat.displayName}: $formattedAmount, ${context.l10n.statsFamilyContributionItems(stat.count)}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              // Плоская пастельная аватарка участника в стиле Notion
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: avatarBg,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Center(
+                  child: AppAvatarGlyph(
+                    avatarIndex: stat.avatarIndex,
+                    size: 20,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
+              const SizedBox(width: 8),
 
-            // Имя участника
-            Expanded(
-              child: Text(
-                stat.displayName,
-                style: AppTextStyles.bodyPrimary.copyWith(
+              // Имя участника
+              Expanded(
+                child: Text(
+                  stat.displayName,
+                  style: AppTextStyles.bodyPrimary.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Спокойный нейтральный счётчик позиций
+              Text(
+                context.l10n.statsFamilyContributionItems(stat.count),
+                style: AppTextStyles.labelSmall.copyWith(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textTertiary,
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Сумма
+              Text(
+                formattedAmount,
+                style: AppTextStyles.labelMedium.copyWith(
                   fontSize: 13,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(width: 8),
-
-            // Спокойный нейтральный счётчик позиций
-            Text(
-              context.l10n.statsFamilyContributionItems(stat.count),
-              style: AppTextStyles.labelSmall.copyWith(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textTertiary,
-              ),
-            ),
-            const SizedBox(width: 8),
-
-            // Сумма
-            Text(
-              formatCurrencySmart(stat.amount),
-              style: AppTextStyles.labelMedium.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-
-        // Тонкий горизонтальный progress bar в персональном цвете участника без GPU ClipRRect
-        Container(
-          height: 5,
-          width: double.infinity,
-          alignment: Alignment.centerLeft,
-          decoration: BoxDecoration(
-            color: const Color(0xFFF1F1EF),
-            borderRadius: BorderRadius.circular(3),
+            ],
           ),
-          child: FractionallySizedBox(
-            widthFactor: stat.percentage.clamp(0.0, 1.0),
-            heightFactor: 1.0,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: avatarColor,
-                borderRadius: BorderRadius.circular(3),
+          const SizedBox(height: 6),
+
+          // Тонкий горизонтальный progress bar в персональном цвете участника без GPU ClipRRect
+          Container(
+            height: 5,
+            width: double.infinity,
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(
+              color: AppColors.notionWarmGreyBg,
+              borderRadius: BorderRadius.circular(3),
+            ),
+            child: FractionallySizedBox(
+              widthFactor: stat.percentage.clamp(0.0, 1.0),
+              heightFactor: 1.0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: avatarColor,
+                  borderRadius: BorderRadius.circular(3),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

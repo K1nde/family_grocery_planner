@@ -44,19 +44,6 @@ class AuthService {
   final SocialAuthRunner? _socialAuthRunner;
   final GoogleSignIn _googleSignIn;
 
-  /// Проверяет, что текущий пользователь действительно существует на сервере.
-  /// Если токен невалиден (пользователь удалён из консоли) — делает signOut.
-  Future<void> validateSession() async {
-    final user = _auth.currentUser;
-    if (user == null) return;
-
-    try {
-      await user.getIdToken(true);
-    } catch (e) {
-      await _auth.signOut();
-    }
-  }
-
   Future<void> signUp({
     required String email,
     required String password,
@@ -310,6 +297,22 @@ class AuthService {
       if (nested.isNotEmpty) return nested;
     }
     return null;
+  }
+
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    final cleanEmail = email.trim().toLowerCase();
+    try {
+      await _auth.sendPasswordResetEmail(email: cleanEmail);
+    } on FirebaseAuthException catch (e) {
+      throw AuthException.fromFirebase(e);
+    } catch (e) {
+      if (e is AuthException) rethrow;
+      throw AuthException(
+        AuthErrorCode.unknown,
+        'Could not send password reset email. Please try again.',
+        e,
+      );
+    }
   }
 
   Future<void> signOut() async {

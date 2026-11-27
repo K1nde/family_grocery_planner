@@ -41,7 +41,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passwordLabel => 'Password';
 
   @override
-  String get passwordHint => 'At least 8 characters';
+  String get passwordHint => 'At least 6 characters';
 
   @override
   String get displayNameLabel => 'Display Name (optional)';
@@ -83,14 +83,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInWithApple => 'Sign in with Apple';
 
   @override
-  String get googleAuthLater => 'Sign in with Google will be available later';
-
-  @override
   String get appleAuthLater => 'Sign in with Apple will be available later';
 
   @override
   String get termsFooter =>
-      'BY SIGNING IN, YOU AGREE TO OUR TERMS OF SERVICE AND PRIVACY POLICY';
+      'By continuing, you agree to our Terms of Service and Privacy Policy.';
 
   @override
   String get invitedBanner =>
@@ -197,11 +194,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get codeSentSuccess => 'A new code has been sent to your email.';
-
-  @override
-  String debugCodeBanner(String code) {
-    return 'Debug code: $code';
-  }
 
   @override
   String get pasteAction => 'Paste';
@@ -542,11 +534,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Premium subscription management will be available in the next update.';
 
   @override
-  String get familySetupTitle => 'Welcome to FamilyCart!';
+  String get familySetupTitle => 'Your Family in Sambag';
 
   @override
   String get familySetupSubtitle =>
-      'Shopping is better together. Create a new family or join an existing one.';
+      'Choose a name for your family workspace—afterwards you can invite loved ones to your family.';
+
+  @override
+  String get familySetupJoinSubtitle =>
+      'Enter the 6-character invite code from a family member or scan their QR code.';
 
   @override
   String get createTab => 'Create';
@@ -790,7 +786,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get noCustomStoresYet => 'No custom stores added yet';
+  String get noCustomStoresYet => 'No stores yet';
 
   @override
   String get addCustomStorePrompt =>
@@ -1676,4 +1672,375 @@ class AppLocalizationsEn extends AppLocalizations {
   String leaveFamilyDialogMessageCreatorAlone(String familyName) {
     return 'You are the only member of «$familyName». Leaving will delete this family, and you can create a new one or join another.';
   }
+
+  @override
+  String get forgotPasswordLink => 'Forgot password?';
+
+  @override
+  String get resetPasswordDialogTitle => 'Reset password';
+
+  @override
+  String resetPasswordDialogMessage(String email) {
+    return 'We will send a password reset link to $email.';
+  }
+
+  @override
+  String get resetPasswordSendButton => 'Send link';
+
+  @override
+  String resetPasswordSent(String email) {
+    return 'Password reset email sent to $email.';
+  }
+
+  @override
+  String get familyAuthRequired => 'Please sign in to continue.';
+
+  @override
+  String get familyCreateFailed => 'Could not create family. Please try again.';
+
+  @override
+  String get familyJoinInvalidCode => 'Enter the 6-character invite code.';
+
+  @override
+  String get familyInviteNotFound =>
+      'Invite code not found. Check the code and try again.';
+
+  @override
+  String get familyAlreadyMember => 'You\'re already part of this family.';
+
+  @override
+  String get familyJoinFailed => 'Could not join family. Try again.';
+
+  @override
+  String get unexpectedError => 'Unexpected error occurred. Please try again.';
+
+  @override
+  String activityItemPieces(int count) {
+    return '$count pcs';
+  }
+
+  @override
+  String get stapleMilk => 'Milk';
+
+  @override
+  String get stapleBread => 'Bread';
+
+  @override
+  String get stapleEggs => 'Eggs';
+
+  @override
+  String get stapleCheese => 'Cheese';
+
+  @override
+  String get stapleApples => 'Apples';
+
+  @override
+  String get stapleBananas => 'Bananas';
+
+  @override
+  String get stapleChicken => 'Chicken breast';
+
+  @override
+  String get stapleTea => 'Black tea';
+
+  @override
+  String get stapleCoffee => 'Ground coffee';
+
+  @override
+  String get staplePasta => 'Pasta';
+
+  @override
+  String get profileUpdateFailed => 'Could not update profile. Try again.';
+
+  @override
+  String get familyUpdateFailed => 'Could not update family name. Try again.';
+
+  @override
+  String get socialProviderGoogle => 'Google';
+
+  @override
+  String get socialProviderApple => 'Apple';
+
+  @override
+  String get welcomeSkipButton => 'Skip';
+
+  @override
+  String get welcomeNextButton => 'Next';
+
+  @override
+  String get welcomeGetStartedButton => 'Get Started';
+
+  @override
+  String welcomeStepIndicator(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String get welcomeSlide1Badge => 'FAMILY SYNC';
+
+  @override
+  String get welcomeSlide1Title =>
+      'One shared grocery list for the whole family';
+
+  @override
+  String get welcomeSlide1Subtitle =>
+      'Creating an account sets up your private family workspace. Invite loved ones to your family—your shopping list syncs instantly across all devices.';
+
+  @override
+  String get welcomeSlide1Feature1 =>
+      'Instant real-time sync across family members';
+
+  @override
+  String get welcomeSlide1Feature2 =>
+      'See who added each item and what is already bought';
+
+  @override
+  String get welcomeSlide2Badge => 'SMART CATALOGS';
+
+  @override
+  String get welcomeSlide2Title => 'Stores, tags, and barcodes in the cloud';
+
+  @override
+  String get welcomeSlide2Subtitle =>
+      'Add items by voice or barcode scanner and sort them by store. Your account keeps your lists, custom stores, and tags backed up on any phone.';
+
+  @override
+  String get welcomeSlide2Feature1 =>
+      'Voice input and barcode scanner (Walmart, Kroger & more)';
+
+  @override
+  String get welcomeSlide2Feature2 =>
+      'Cloud backup for your custom stores, tags, and archive';
+
+  @override
+  String get welcomeSlide3Badge => 'FAMILY BUDGET';
+
+  @override
+  String get welcomeSlide3Title => 'Clear budget tracking and purchase history';
+
+  @override
+  String get welcomeSlide3Subtitle =>
+      'Know your estimated checkout total before heading to the store, track monthly family spending limits, and view contribution insights.';
+
+  @override
+  String get welcomeSlide3Feature1 =>
+      'Checkout estimates by store and monthly budget pacing';
+
+  @override
+  String get welcomeSlide3Feature2 =>
+      'Clear spending analytics and family member contributions';
+
+  @override
+  String get onboardingItemSwipeRightTitle =>
+      'Swipe right to mark as purchased';
+
+  @override
+  String get onboardingItemSwipeRightNote =>
+      'The item will move to the Purchased section below';
+
+  @override
+  String get onboardingItemSwipeRightTag => 'Swipe →';
+
+  @override
+  String get onboardingItemSwipeLeftTitle => 'Swipe left to delete a card';
+
+  @override
+  String get onboardingItemSwipeLeftNote =>
+      'You can undo deletion right after swiping';
+
+  @override
+  String get onboardingItemSwipeLeftTag => '← Swipe';
+
+  @override
+  String get onboardingItemTapDetailsTitle => 'Tap any card to edit details';
+
+  @override
+  String get onboardingItemTapDetailsNote =>
+      'Set price, store, tag, note, or photo';
+
+  @override
+  String get onboardingItemTapDetailsTag => 'Details';
+
+  @override
+  String get onboardingItemAddBarTitle => 'Add items using the bottom bar';
+
+  @override
+  String get onboardingItemAddBarNote =>
+      'Quick text input, barcode scanner, or voice';
+
+  @override
+  String get onboardingItemAddBarTag => 'Start';
+
+  @override
+  String get defaultTagUrgent => 'Urgent';
+
+  @override
+  String get defaultTagDairy => 'Dairy';
+
+  @override
+  String get defaultTagProduce => 'Produce';
+
+  @override
+  String get defaultTagBakery => 'Bakery';
+
+  @override
+  String get defaultTagHome => 'Home';
+
+  @override
+  String get defaultStoreWalmart => 'Walmart';
+
+  @override
+  String get defaultStoreKroger => 'Kroger';
+
+  @override
+  String get defaultStoreTarget => 'Target';
+
+  @override
+  String get defaultStoreCostco => 'Costco';
+
+  @override
+  String get defaultStoreAldi => 'Aldi';
+
+  @override
+  String get defaultStorePublix => 'Publix';
+
+  @override
+  String get defaultStoreSafeway => 'Safeway';
+
+  @override
+  String get defaultStoreMagnit => 'Magnit';
+
+  @override
+  String get defaultStoreLenta => 'Lenta';
+
+  @override
+  String get defaultStoreVkusVill => 'VkusVill';
+
+  @override
+  String get defaultStoreAuchan => 'Auchan';
+
+  @override
+  String get defaultStoreDixy => 'Dixy';
+
+  @override
+  String get defaultStoreOkey => 'O\'KEY';
+
+  @override
+  String get createListTabEmpty => 'Blank';
+
+  @override
+  String get createListTabRecipe => 'From recipe';
+
+  @override
+  String get recipeInputSectionLabel => 'RECIPE LINK OR TEXT';
+
+  @override
+  String get recipeInputHint =>
+      'Paste a recipe link or copy-paste ingredient text…';
+
+  @override
+  String get recipePasteAction => 'Paste';
+
+  @override
+  String get recipeClearAction => 'Clear';
+
+  @override
+  String get recipeExtractButton => 'Extract ingredients';
+
+  @override
+  String get recipeReextractButton => 'Re-extract';
+
+  @override
+  String get recipeParsingStatus => 'Analyzing recipe…';
+
+  @override
+  String get recipeParsedBadgeAi => 'Parsed with AI';
+
+  @override
+  String get recipeParsedBadgeLocal => 'Parsed locally';
+
+  @override
+  String recipeIngredientsHeader(int selected, int total) {
+    return 'INGREDIENTS ($selected of $total)';
+  }
+
+  @override
+  String get recipeSelectAllAction => 'Select all';
+
+  @override
+  String get recipeDeselectAllAction => 'Deselect all';
+
+  @override
+  String recipeCreateWithCountButton(int count) {
+    return 'Create list ($count)';
+  }
+
+  @override
+  String get recipeAddCustomIngredientHint => 'Add an ingredient manually…';
+
+  @override
+  String get recipeInputEmptyError => 'Paste a recipe link or text';
+
+  @override
+  String get recipeNetworkError =>
+      'Could not open this link. Copy the recipe text and paste it here.';
+
+  @override
+  String get recipeSiteBlockedError =>
+      'This site blocks automatic loading — paste the recipe text';
+
+  @override
+  String get recipeNoIngredientsError =>
+      'No ingredients found. Try pasting ingredients line by line.';
+
+  @override
+  String get recipeSelectAtLeastOneError => 'Select at least one ingredient';
+
+  @override
+  String get recipeDefaultListTitle => 'Recipe';
+
+  @override
+  String listCreatedWithItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'List created · $count items added',
+      one: 'List created · $count item added',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get currencySettingTitle => 'Currency';
+
+  @override
+  String get currencySettingSubtitle => 'Prices and budget display';
+
+  @override
+  String get currencyPickerNote =>
+      'Shared display symbol for the whole family without converting amounts';
+
+  @override
+  String get currencyUsdName => 'US Dollar';
+
+  @override
+  String get currencyEurName => 'Euro';
+
+  @override
+  String get currencyRubName => 'Russian Ruble';
+
+  @override
+  String get currencyGbpName => 'British Pound';
+
+  @override
+  String get currencyCnyName => 'Chinese Yuan';
+
+  @override
+  String get currencyJpyName => 'Japanese Yen';
+
+  @override
+  String get currencyChfName => 'Swiss Franc';
+
+  @override
+  String get currencyCadName => 'Canadian Dollar';
 }

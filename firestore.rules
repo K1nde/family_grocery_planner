@@ -1,26 +1,551 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: email_verifications
+    // Document ID: sha256(email)
+    // Access: Server-only (Cloud Functions Admin SDK). Client access denied.
+    //
+    // Collection: email_verification_limits
+    // Document ID: sha256("ip:" + ip)
+    // Access: Server-only (Cloud Functions Admin SDK). Client access denied.
+    //
+    // Collection: registered_emails
+    // Document ID: email
+    // Access: Server-only / legacy. Client access denied.
+    //
+    // Collection: mail
+    // Document ID: auto-id
+    // Access: Server-only / unused. Client access denied.
+    //
+    // Collection: users
+    // Document ID: userId (Firebase Auth UID)
+    // Fields:
+    //   - uid: string (optional, immutable on update, == userId)
+    //   - email: string (required, <= 254 chars)
+    //   - displayName: string | null (optional, <= 100 chars)
+    //   - familyId: string | null (optional, <= 128 chars; null/absent on create)
+    //   - avatarIndex: int | null (optional, 0..100)
+    //   - photoUrl: string | null (optional, <= 2048 chars, http/https URL)
+    //   - createdAt: timestamp | null (required timestamp on create, immutable)
+    //   - updatedAt: timestamp (required)
+    //
+    // Collection: family_invites
+    // Document ID: inviteCode (string, <= 32 chars; 6 chars in app)
+    // Fields:
+    //   - familyId: string (required, 1..128 chars)
+    //   - ownerId: string (required, == request.auth.uid on create)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: families
+    // Document ID: familyId
+    // Fields:
+    //   - name: string (required, 1..30 chars)
+    //   - ownerId: string (required, 1..128 chars; mutable only by current owner)
+    //   - memberIds: list (required, 1..50 items; == [uid] on create)
+    //   - inviteCode: string (required, 6 chars, immutable)
+    //   - shoppingListId: string (optional, 1..128 chars, immutable)
+    //   - customStores: list (optional, <= 100 items)
+    //   - customTags: list (optional, <= 100 items)
+    //   - monthlyBudget: number | null (optional, 0..1000000000)
+    //   - currency: string | null (optional, in ['USD', 'EUR', 'RUB', 'GBP', 'CNY', 'JPY', 'CHF', 'CAD'])
+    //   - createdAt: timestamp (required, immutable)
+    //   - updatedAt: timestamp (required)
+    //
+    // Subcollection: families/{familyId}/lists/{listId}
+    // Fields:
+    //   - id: string (required on create, == listId, immutable)
+    //   - familyId: string (required, == familyId, immutable)
+    //   - name: string (required, 1..60 chars)
+    //   - emoji: string (optional, <= 32 chars)
+    //   - createdBy: string (required on create, <= 128 chars, immutable)
+    //   - isDone: bool (optional)
+    //   - isArchived: bool (optional)
+    //   - createdAt: timestamp (required on create, immutable)
+    //   - updatedAt: timestamp (required)
+    //
+    // Subcollection: families/{familyId}/items/{itemId}
+    // Fields:
+    //   - id: string (required on create, == itemId, immutable)
+    //   - listId: string (required, 1..128 chars)
+    //   - familyId: string (required on create, == familyId, immutable)
+    //   - name: string (required, 1..200 chars)
+    //   - brand: string | null (optional, <= 150 chars)
+    //   - size: string | null (optional, <= 100 chars)
+    //   - quantity: int (required on create, 0..100000)
+    //   - storeKey: string (required on create, <= 100 chars)
+    //   - tagId: string | null (optional, <= 128 chars)
+    //   - tagName: string | null (optional, <= 32 chars)
+    //   - tagColor: int | null (optional)
+    //   - estimatedPrice: number | null (optional, 0..10000000)
+    //   - currency: string (required on create, 1..10 chars)
+    //   - note: string | null (optional, <= 500 chars)
+    //   - isDone: bool (required)
+    //   - addedBy: string (required on create, <= 100 chars)
+    //   - authorAvatarIndex: int | null (optional, 0..100)
+    //   - imageUrl: string | null (optional, <= 2048 chars)
+    //   - createdAt: timestamp (required on create, immutable)
+    //   - updatedAt: timestamp (required on create)
+    //
+    // Subcollection: families/{familyId}/transactions/{transactionId}
+    // Fields:
+    //   - id: string (required, == transactionId, immutable)
+    //   - familyId: string (optional, == familyId, immutable)
+    //   - createdAt: timestamp (required, immutable)
+    //   - (max 30 keys total to prevent payload abuse)
+    //
+    // Subcollection: families/{familyId}/activities/{activityId}
+    // Fields:
+    //   - id: string (required, == activityId, immutable)
+    //   - familyId: string (required, == familyId, immutable)
+    //   - authorId: string (required, == request.auth.uid on create, immutable)
+    //   - authorName: string (required, <= 100 chars)
+    //   - authorAvatarIndex: int (required, 0..100)
+    //   - type: string (required, enum)
+    //   - itemId: string | null (optional, <= 128 chars)
+    //   - itemTitle: string | null (optional, <= 200 chars)
+    //   - details: string | null (optional, <= 200 chars)
+    //   - createdAt: timestamp (required, immutable)
+    //
+    // Subcollection: families/{familyId}/barcode_cache/{barcode}
+    // Fields:
+    //   - barcode: string (required, == barcode, immutable)
+    //   - name: string (required, 1..300 chars)
+    //   - brand: string | null (optional, <= 200 chars)
+    //   - quantity: string | null (optional, <= 100 chars)
+    //   - suggestedStore: string (required, in ['walmart', 'kroger', 'other'])
+    //   - estimatedPrice: number | null (optional, 0..10000000)
+    //   - imageUrl: string | null (optional, <= 2048 chars)
+    //   - category: string | null (optional, <= 500 chars)
+    //   - source: string (required, 1..60 chars)
+    //   - updatedAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Пользователь аутентифицирован и подтвердил email
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true;
     }
-    
+
+    function isAuthenticated() {
+      return isSignedIn();
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+             (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidOptionalNullableString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is string &&
+              data[field].size() >= minLen &&
+              data[field].size() <= maxLen);
+    }
+
+    function familyExists(familyId) {
+      return familyId is string &&
+             familyId.size() > 0 &&
+             exists(/databases/$(database)/documents/families/$(familyId));
+    }
+
+    function getFamilyData(familyId) {
+      return get(/databases/$(database)/documents/families/$(familyId)).data;
+    }
+
+    // Членство определяется СТРОГО по документу семьи /families/{familyId},
+    // никогда не доверяя users/{uid}.familyId.
     function isFamilyMember(familyId) {
-      return isSignedIn() && (
-        (request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberIds) ||
-        (get(/databases/$(database)/documents/families/$(familyId)).data.ownerId == request.auth.uid) ||
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.familyId == familyId)
-      );
+      return isSignedIn() &&
+             familyExists(familyId) &&
+             (
+               ('memberIds' in getFamilyData(familyId) &&
+                getFamilyData(familyId).memberIds is list &&
+                request.auth.uid in getFamilyData(familyId).memberIds) ||
+               ('ownerId' in getFamilyData(familyId) &&
+                getFamilyData(familyId).ownerId == request.auth.uid)
+             );
+    }
+
+    function isFamilyOwner(familyId) {
+      return isSignedIn() &&
+             familyExists(familyId) &&
+             'ownerId' in getFamilyData(familyId) &&
+             getFamilyData(familyId).ownerId == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['email', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'uid',
+               'email',
+               'displayName',
+               'familyId',
+               'avatarIndex',
+               'photoUrl',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             (!('uid' in data) || (data.uid is string && data.uid == userId)) &&
+             data.email is string &&
+             data.email.size() <= 254 &&
+             (data.email.size() == 0 || isValidEmail(data.email)) &&
+             isValidOptionalNullableString(data, 'displayName', 0, 100) &&
+             (!('familyId' in data) ||
+              data.familyId == null ||
+              (data.familyId is string &&
+               data.familyId.size() > 0 &&
+               data.familyId.size() <= 128)) &&
+             (!('avatarIndex' in data) ||
+              data.avatarIndex == null ||
+              (data.avatarIndex is int &&
+               data.avatarIndex >= 0 &&
+               data.avatarIndex <= 100)) &&
+             (!('photoUrl' in data) ||
+              data.photoUrl == null ||
+              (data.photoUrl is string &&
+               data.photoUrl.size() <= 2048 &&
+               (data.photoUrl.size() == 0 || isValidUrl(data.photoUrl)))) &&
+             (!('createdAt' in data) ||
+              data.createdAt == null ||
+              data.createdAt is timestamp) &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyInvite(data, inviteCode) {
+      return inviteCode is string &&
+             inviteCode.size() > 0 &&
+             inviteCode.size() <= 32 &&
+             data.keys().hasAll(['familyId', 'ownerId', 'createdAt']) &&
+             data.keys().hasOnly(['familyId', 'ownerId', 'createdAt']) &&
+             data.familyId is string &&
+             data.familyId.size() > 0 &&
+             data.familyId.size() <= 128 &&
+             data.ownerId is string &&
+             data.ownerId == request.auth.uid &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidFamily(data) {
+      return data.keys().hasAll([
+               'name',
+               'ownerId',
+               'memberIds',
+               'inviteCode',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'name',
+               'ownerId',
+               'memberIds',
+               'customStores',
+               'customTags',
+               'monthlyBudget',
+               'currency',
+               'inviteCode',
+               'shoppingListId',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.name is string &&
+             data.name.size() > 0 &&
+             data.name.size() <= 30 &&
+             data.ownerId is string &&
+             data.ownerId.size() > 0 &&
+             data.ownerId.size() <= 128 &&
+             data.memberIds is list &&
+             data.memberIds.size() >= 1 &&
+             data.memberIds.size() <= 50 &&
+             data.inviteCode is string &&
+             data.inviteCode.size() == 6 &&
+             (!('shoppingListId' in data) ||
+              (data.shoppingListId is string &&
+               data.shoppingListId.size() > 0 &&
+               data.shoppingListId.size() <= 128)) &&
+             (!('customStores' in data) ||
+              data.customStores == null ||
+              (data.customStores is list && data.customStores.size() <= 100)) &&
+             (!('customTags' in data) ||
+              data.customTags == null ||
+              (data.customTags is list && data.customTags.size() <= 100)) &&
+             (!('monthlyBudget' in data) ||
+              data.monthlyBudget == null ||
+              (data.monthlyBudget is number &&
+               data.monthlyBudget >= 0 &&
+               data.monthlyBudget <= 1000000000)) &&
+             (!('currency' in data) ||
+              data.currency == null ||
+              (data.currency is string &&
+               data.currency in ['USD', 'EUR', 'RUB', 'GBP', 'CNY', 'JPY', 'CHF', 'CAD'])) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidShoppingList(data, familyId, listId) {
+      return data.keys().hasAll(['familyId', 'name', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'id',
+               'familyId',
+               'name',
+               'emoji',
+               'createdBy',
+               'isDone',
+               'isArchived',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             (!('id' in data) ||
+              (data.id is string &&
+               data.id == listId &&
+               data.id.size() > 0 &&
+               data.id.size() <= 128)) &&
+             data.familyId is string &&
+             data.familyId == familyId &&
+             data.name is string &&
+             data.name.size() > 0 &&
+             data.name.size() <= 60 &&
+             (!('emoji' in data) ||
+              (data.emoji is string && data.emoji.size() <= 32)) &&
+             (!('createdBy' in data) ||
+              (data.createdBy is string && data.createdBy.size() <= 128)) &&
+             (!('isDone' in data) || data.isDone is bool) &&
+             (!('isArchived' in data) || data.isArchived is bool) &&
+             (!('createdAt' in data) || data.createdAt is timestamp) &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidShoppingItem(data, familyId, itemId) {
+      return data.keys().hasAll(['listId', 'name', 'isDone']) &&
+             data.keys().hasOnly([
+               'id',
+               'listId',
+               'familyId',
+               'name',
+               'brand',
+               'size',
+               'quantity',
+               'storeKey',
+               'tagId',
+               'tagName',
+               'tagColor',
+               'estimatedPrice',
+               'currency',
+               'note',
+               'isDone',
+               'addedBy',
+               'authorAvatarIndex',
+               'imageUrl',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             (!('id' in data) ||
+              (data.id is string &&
+               data.id == itemId &&
+               data.id.size() > 0 &&
+               data.id.size() <= 128)) &&
+             data.listId is string &&
+             data.listId.size() > 0 &&
+             data.listId.size() <= 128 &&
+             (!('familyId' in data) ||
+              (data.familyId is string &&
+               (data.familyId == familyId || data.familyId == ''))) &&
+             data.name is string &&
+             data.name.size() > 0 &&
+             data.name.size() <= 200 &&
+             isValidOptionalNullableString(data, 'brand', 0, 150) &&
+             isValidOptionalNullableString(data, 'size', 0, 100) &&
+             (!('quantity' in data) ||
+              (data.quantity is int &&
+               data.quantity >= 0 &&
+               data.quantity <= 100000)) &&
+             (!('storeKey' in data) ||
+              (data.storeKey is string && data.storeKey.size() <= 100)) &&
+             isValidOptionalNullableString(data, 'tagId', 0, 128) &&
+             isValidOptionalNullableString(data, 'tagName', 0, 32) &&
+             (!('tagColor' in data) ||
+              data.tagColor == null ||
+              data.tagColor is int) &&
+             (!('estimatedPrice' in data) ||
+              data.estimatedPrice == null ||
+              (data.estimatedPrice is number &&
+               data.estimatedPrice >= 0 &&
+               data.estimatedPrice <= 10000000)) &&
+             (!('currency' in data) ||
+              (data.currency is string &&
+               data.currency.size() > 0 &&
+               data.currency.size() <= 10)) &&
+             isValidOptionalNullableString(data, 'note', 0, 500) &&
+             data.isDone is bool &&
+             (!('addedBy' in data) ||
+              (data.addedBy is string && data.addedBy.size() <= 100)) &&
+             (!('authorAvatarIndex' in data) ||
+              data.authorAvatarIndex == null ||
+              (data.authorAvatarIndex is int &&
+               data.authorAvatarIndex >= 0 &&
+               data.authorAvatarIndex <= 100)) &&
+             isValidOptionalNullableString(data, 'imageUrl', 0, 2048) &&
+             (!('createdAt' in data) || data.createdAt is timestamp) &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidTransaction(data, familyId, transactionId) {
+      return data.keys().hasAll(['id', 'createdAt']) &&
+             data.keys().size() <= 30 &&
+             data.id is string &&
+             data.id == transactionId &&
+             data.id.size() > 0 &&
+             data.id.size() <= 128 &&
+             (!('familyId' in data) ||
+              (data.familyId is string && data.familyId == familyId)) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidActivity(data, familyId, activityId) {
+      let validTypes = [
+        'itemAdded',
+        'itemDeleted',
+        'itemEdited',
+        'itemStatusChanged',
+        'userJoined'
+      ];
+      return data.keys().hasAll([
+               'id',
+               'familyId',
+               'authorId',
+               'authorName',
+               'authorAvatarIndex',
+               'type',
+               'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'id',
+               'familyId',
+               'authorId',
+               'authorName',
+               'authorAvatarIndex',
+               'type',
+               'itemId',
+               'itemTitle',
+               'details',
+               'createdAt'
+             ]) &&
+             data.id is string &&
+             data.id == activityId &&
+             data.id.size() > 0 &&
+             data.id.size() <= 128 &&
+             data.familyId is string &&
+             data.familyId == familyId &&
+             data.authorId is string &&
+             data.authorId.size() > 0 &&
+             data.authorId.size() <= 128 &&
+             data.authorName is string &&
+             data.authorName.size() <= 100 &&
+             data.authorAvatarIndex is int &&
+             data.authorAvatarIndex >= 0 &&
+             data.authorAvatarIndex <= 100 &&
+             data.type in validTypes &&
+             isValidOptionalNullableString(data, 'itemId', 0, 128) &&
+             isValidOptionalNullableString(data, 'itemTitle', 0, 200) &&
+             isValidOptionalNullableString(data, 'details', 0, 200) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidBarcodeCache(data, barcode) {
+      let validStores = ['walmart', 'kroger', 'other'];
+      return barcode is string &&
+             barcode.size() > 0 &&
+             barcode.size() <= 64 &&
+             data.keys().hasAll([
+               'barcode',
+               'name',
+               'suggestedStore',
+               'source',
+               'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'barcode',
+               'name',
+               'brand',
+               'quantity',
+               'suggestedStore',
+               'estimatedPrice',
+               'imageUrl',
+               'category',
+               'source',
+               'updatedAt'
+             ]) &&
+             data.barcode is string &&
+             data.barcode == barcode &&
+             data.name is string &&
+             data.name.size() > 0 &&
+             data.name.size() <= 300 &&
+             isValidOptionalNullableString(data, 'brand', 0, 200) &&
+             isValidOptionalNullableString(data, 'quantity', 0, 100) &&
+             data.suggestedStore in validStores &&
+             (!('estimatedPrice' in data) ||
+              data.estimatedPrice == null ||
+              (data.estimatedPrice is number &&
+               data.estimatedPrice >= 0 &&
+               data.estimatedPrice <= 10000000)) &&
+             isValidOptionalNullableString(data, 'imageUrl', 0, 2048) &&
+             isValidOptionalNullableString(data, 'category', 0, 500) &&
+             data.source is string &&
+             data.source.size() > 0 &&
+             data.source.size() <= 60 &&
+             data.updatedAt is timestamp;
     }
 
     // =========================================================
     // КОЛЛЕКЦИЯ: email_verifications (Коды подтверждения почты)
     // =========================================================
     match /email_verifications/{email} {
-      // Только сервер: коды генерируются, хешируются, сохраняются и проверяются
-      // в Cloud Functions (Admin SDK обходит правила).
-      // Клиентам запрещены любые операции с этой коллекцией.
       allow read, write: if false;
     }
 
@@ -28,8 +553,6 @@ service cloud.firestore {
     // КОЛЛЕКЦИЯ: email_verification_limits (Счетчики лимитов запросов кодов)
     // =========================================================
     match /email_verification_limits/{docId} {
-      // Только сервер: счетчики rate-limit ведутся в Cloud Functions.
-      // Клиентам запрещен любой доступ.
       allow read, write: if false;
     }
 
@@ -37,8 +560,6 @@ service cloud.firestore {
     // КОЛЛЕКЦИЯ: registered_emails (Индекс зарегистрированных email)
     // =========================================================
     match /registered_emails/{email} {
-      // Только сервер: проверка существования email выполняется в Cloud Function.
-      // Публичное чтение (get) убрано — оно позволяло перебор адресов (email enumeration).
       allow read, write: if false;
     }
 
@@ -46,95 +567,243 @@ service cloud.firestore {
     // КОЛЛЕКЦИЯ: mail (Очередь отправки писем)
     // =========================================================
     match /mail/{mailId} {
-      // Клиентский доступ полностью запрещен (открытая очередь = спам/злоупотребление).
-      // Приложение эту коллекцию не использует.
       allow read, write: if false;
     }
-    
+
     // =========================================================
     // КОЛЛЕКЦИЯ: users (Профили пользователей)
     // =========================================================
     match /users/{userId} {
-      // Чтение профилей разрешено всем авторизованным пользователям
-      // (необходимо для отображения членов семьи в блоке «Моя семья»)
-      allow read: if isSignedIn();
-      
-      // Создание своего профиля
-      allow create: if isSignedIn() && request.auth.uid == userId;
-
-      // Обновление профиля:
-      // - Пользователь может обновлять свой профиль
-      // - Или создатель семьи (ownerId) может отвязать участника (familyId: null)
-      allow update: if isSignedIn() && (
+      // Чтение своего профиля или профилей подтверждённых участников своей семьи.
+      // При list-запросе требуется явная фильтрация по familyId (where('familyId', '==', ...)).
+      allow get: if isSignedIn() && (
         request.auth.uid == userId ||
         (
-          resource.data.familyId != null &&
-          get(/databases/$(database)/documents/families/$(resource.data.familyId)).data.ownerId == request.auth.uid
+          resource != null &&
+          'familyId' in resource.data &&
+          resource.data.familyId is string &&
+          isFamilyMember(resource.data.familyId)
         )
       );
 
-      // Удаление только своего профиля
-      allow delete: if isSignedIn() && request.auth.uid == userId;
+      allow list: if isSignedIn() &&
+                    'familyId' in resource.data &&
+                    resource.data.familyId is string &&
+                    isFamilyMember(resource.data.familyId);
+
+      // Создание только своего профиля, без привязки к чужой семье.
+      allow create: if isOwner(userId) &&
+                       uidUnchanged() &&
+                       isValidUser(request.resource.data, userId) &&
+                       hasRequiredFields(['uid', 'email', 'createdAt', 'updatedAt']) &&
+                       request.resource.data.createdAt is timestamp &&
+                       (!('familyId' in request.resource.data) ||
+                        request.resource.data.familyId == null);
+
+      // Обновление профиля:
+      // a) Сам пользователь (uid и createdAt неизменны; familyId не меняется, либо null,
+      //    либо пользователь реально состоит в целевой семье).
+      // b) Владелец текущей семьи участника при removeMember (только familyId: null и updatedAt).
+      allow update: if isSignedIn() &&
+                       isValidUser(request.resource.data, userId) && (
+        (
+          request.auth.uid == userId &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+          (
+            !('familyId' in request.resource.data) ||
+            request.resource.data.familyId == null ||
+            ('familyId' in resource.data &&
+             request.resource.data.familyId == resource.data.familyId) ||
+            (
+              request.resource.data.familyId is string &&
+              isFamilyMember(request.resource.data.familyId)
+            )
+          )
+        ) ||
+        (
+          'familyId' in resource.data &&
+          resource.data.familyId is string &&
+          resource.data.familyId.size() > 0 &&
+          isFamilyOwner(resource.data.familyId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['familyId', 'updatedAt']) &&
+          request.resource.data.familyId == null &&
+          request.resource.data.updatedAt is timestamp
+        )
+      );
+
+      allow delete: if isOwner(userId);
     }
-    
+
+    // =========================================================
+    // КОЛЛЕКЦИЯ: family_invites (Индекс приглашений в семью)
+    // =========================================================
+    match /family_invites/{inviteCode} {
+      // Точечное чтение по коду приглашения без возможности выгрузки списка всех кодов.
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidFamilyInvite(request.resource.data, inviteCode);
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && (
+        ('ownerId' in resource.data && resource.data.ownerId == request.auth.uid) ||
+        ('familyId' in resource.data && isFamilyOwner(resource.data.familyId))
+      );
+    }
+
     // =========================================================
     // КОЛЛЕКЦИЯ: families (Семьи и подколлекции)
     // =========================================================
     match /families/{familyId} {
-      // Читать может любой авторизованный пользователь
-      // (нужно для invite flow — пользователь ещё не в семье,
-      // но должен иметь возможность прочитать её по invite code)
-      allow read: if isSignedIn();
-      
-      // Создавать может любой авторизованный пользователь
-      allow create: if isSignedIn();
-      
-      // Обновлять можно, если:
-      // - пользователь уже состоит в семье (owner/member), ИЛИ
-      // - пользователь добавляет себя в memberIds (join by invite code)
-      allow update: if isSignedIn() && (
-        request.auth.uid in resource.data.memberIds ||
-        request.auth.uid in request.resource.data.memberIds ||
-        resource.data.ownerId == request.auth.uid
+      function isValidFamilyMemberUpdate() {
+        let isCurrentOwner = resource.data.ownerId == request.auth.uid;
+        let ownerUnchanged = request.resource.data.ownerId == resource.data.ownerId;
+        let memberIdsUnchanged = request.resource.data.memberIds == resource.data.memberIds;
+        let ownerRemovingMembersOnly =
+          isCurrentOwner &&
+          resource.data.memberIds.hasAll(request.resource.data.memberIds) &&
+          request.resource.data.memberIds.size() <= resource.data.memberIds.size();
+        let memberSelfLeavingOnly =
+          !isCurrentOwner &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'updatedAt']) &&
+          request.auth.uid in resource.data.memberIds &&
+          !(request.auth.uid in request.resource.data.memberIds) &&
+          resource.data.memberIds.hasAll(request.resource.data.memberIds) &&
+          request.resource.data.memberIds.hasAll(resource.data.memberIds.removeAll([request.auth.uid])) &&
+          request.resource.data.memberIds.size() == resource.data.memberIds.removeAll([request.auth.uid]).size();
+
+        return isFamilyMember(familyId) &&
+               areImmutableFieldsUnchanged(['inviteCode', 'createdAt', 'shoppingListId']) &&
+               (
+                 ownerUnchanged ||
+                 (isCurrentOwner && request.resource.data.ownerId in request.resource.data.memberIds)
+               ) &&
+               (
+                 memberIdsUnchanged ||
+                 ownerRemovingMembersOnly ||
+                 memberSelfLeavingOnly
+               );
+      }
+
+      function isValidJoinByInvite() {
+        return isSignedIn() &&
+               !(request.auth.uid in resource.data.memberIds) &&
+               resource.data.ownerId != request.auth.uid &&
+               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'updatedAt']) &&
+               request.resource.data.memberIds is list &&
+               request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
+               request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1 &&
+               request.auth.uid in request.resource.data.memberIds;
+      }
+
+      // Точечное чтение доступно только участникам семьи; перебор семей запрещён.
+      allow get: if isFamilyMember(familyId);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidFamily(request.resource.data) &&
+                       request.resource.data.ownerId == request.auth.uid &&
+                       request.resource.data.memberIds == [request.auth.uid];
+
+      allow update: if isValidFamily(request.resource.data) &&
+                       'ownerId' in resource.data &&
+                       resource.data.ownerId is string &&
+                       'memberIds' in resource.data &&
+                       resource.data.memberIds is list && (
+        isValidFamilyMemberUpdate() ||
+        isValidJoinByInvite()
       );
-      
-      // Удалять может только создатель семьи
+
       allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
 
       // ─────────────────────────────────────────────────────────
       // ПОДКОЛЛЕКЦИЯ: lists (Списки покупок конкретной семьи)
       // ─────────────────────────────────────────────────────────
       match /lists/{listId} {
-        allow read, write: if isFamilyMember(familyId);
+        allow read: if isFamilyMember(familyId);
+        allow create: if isFamilyMember(familyId) &&
+                         isValidShoppingList(request.resource.data, familyId, listId) &&
+                         hasRequiredFields(['id', 'familyId', 'name', 'createdBy', 'createdAt', 'updatedAt']);
+        allow update: if isFamilyMember(familyId) &&
+                         isValidShoppingList(request.resource.data, familyId, listId) &&
+                         areImmutableFieldsUnchanged(['id', 'familyId', 'createdBy', 'createdAt']);
+        allow delete: if isFamilyMember(familyId);
       }
 
       // ─────────────────────────────────────────────────────────
       // ПОДКОЛЛЕКЦИЯ: items (Товары конкретной семьи)
       // ─────────────────────────────────────────────────────────
       match /items/{itemId} {
-        allow read, write: if isFamilyMember(familyId);
+        allow read: if isFamilyMember(familyId);
+        allow create: if isFamilyMember(familyId) &&
+                         isValidShoppingItem(request.resource.data, familyId, itemId) &&
+                         hasRequiredFields([
+                           'id',
+                           'listId',
+                           'familyId',
+                           'name',
+                           'quantity',
+                           'storeKey',
+                           'currency',
+                           'isDone',
+                           'addedBy',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         request.resource.data.familyId == familyId;
+        allow update: if isFamilyMember(familyId) &&
+                         isValidShoppingItem(request.resource.data, familyId, itemId) &&
+                         areImmutableFieldsUnchanged(['id', 'familyId', 'createdAt']);
+        allow delete: if isFamilyMember(familyId);
       }
 
       // ─────────────────────────────────────────────────────────
       // ПОДКОЛЛЕКЦИЯ: transactions (Финансовые транзакции семьи)
       // ─────────────────────────────────────────────────────────
       match /transactions/{transactionId} {
-        allow read, write: if isFamilyMember(familyId);
+        allow read: if isFamilyMember(familyId);
+        allow create: if isFamilyMember(familyId) &&
+                         isValidTransaction(request.resource.data, familyId, transactionId);
+        allow update: if isFamilyMember(familyId) &&
+                         isValidTransaction(request.resource.data, familyId, transactionId) &&
+                         areImmutableFieldsUnchanged(['id', 'familyId', 'createdAt']);
+        allow delete: if isFamilyMember(familyId);
       }
 
       // ─────────────────────────────────────────────────────────
       // ПОДКОЛЛЕКЦИЯ: activities (Лента событий семьи)
       // ─────────────────────────────────────────────────────────
       match /activities/{activityId} {
-        allow read, write: if isFamilyMember(familyId);
+        allow read: if isFamilyMember(familyId);
+        allow create: if isFamilyMember(familyId) &&
+                         isValidActivity(request.resource.data, familyId, activityId) &&
+                         request.resource.data.authorId == request.auth.uid;
+        allow update: if isFamilyMember(familyId) &&
+                         isValidActivity(request.resource.data, familyId, activityId) &&
+                         areImmutableFieldsUnchanged(['id', 'familyId', 'authorId', 'createdAt']);
+        allow delete: if isFamilyMember(familyId);
       }
 
       // ─────────────────────────────────────────────────────────
       // ПОДКОЛЛЕКЦИЯ: barcode_cache (Семейная база штрихкодов)
       // ─────────────────────────────────────────────────────────
       match /barcode_cache/{barcode} {
-        allow read, write: if isFamilyMember(familyId);
+        allow read: if isFamilyMember(familyId);
+        allow create: if isFamilyMember(familyId) &&
+                         isValidBarcodeCache(request.resource.data, barcode);
+        allow update: if isFamilyMember(familyId) &&
+                         isValidBarcodeCache(request.resource.data, barcode) &&
+                         areImmutableFieldsUnchanged(['barcode']);
+        allow delete: if isFamilyMember(familyId);
       }
+    }
+
+    // Явный запрет доступа ко всем остальным путям по умолчанию.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

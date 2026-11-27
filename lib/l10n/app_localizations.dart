@@ -161,7 +161,7 @@ abstract class AppLocalizations {
   /// No description provided for @passwordHint.
   ///
   /// In en, this message translates to:
-  /// **'At least 8 characters'**
+  /// **'At least 6 characters'**
   String get passwordHint;
 
   /// No description provided for @displayNameLabel.
@@ -242,12 +242,6 @@ abstract class AppLocalizations {
   /// **'Sign in with Apple'**
   String get signInWithApple;
 
-  /// No description provided for @googleAuthLater.
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in with Google will be available later'**
-  String get googleAuthLater;
-
   /// No description provided for @appleAuthLater.
   ///
   /// In en, this message translates to:
@@ -257,7 +251,7 @@ abstract class AppLocalizations {
   /// No description provided for @termsFooter.
   ///
   /// In en, this message translates to:
-  /// **'BY SIGNING IN, YOU AGREE TO OUR TERMS OF SERVICE AND PRIVACY POLICY'**
+  /// **'By continuing, you agree to our Terms of Service and Privacy Policy.'**
   String get termsFooter;
 
   /// No description provided for @invitedBanner.
@@ -451,12 +445,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A new code has been sent to your email.'**
   String get codeSentSuccess;
-
-  /// No description provided for @debugCodeBanner.
-  ///
-  /// In en, this message translates to:
-  /// **'Debug code: {code}'**
-  String debugCodeBanner(String code);
 
   /// No description provided for @pasteAction.
   ///
@@ -1055,14 +1043,20 @@ abstract class AppLocalizations {
   /// No description provided for @familySetupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to FamilyCart!'**
+  /// **'Your Family in Sambag'**
   String get familySetupTitle;
 
   /// No description provided for @familySetupSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Shopping is better together. Create a new family or join an existing one.'**
+  /// **'Choose a name for your family workspace—afterwards you can invite loved ones to your family.'**
   String get familySetupSubtitle;
+
+  /// No description provided for @familySetupJoinSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-character invite code from a family member or scan their QR code.'**
+  String get familySetupJoinSubtitle;
 
   /// No description provided for @createTab.
   ///
@@ -1505,7 +1499,7 @@ abstract class AppLocalizations {
   /// No description provided for @noCustomStoresYet.
   ///
   /// In en, this message translates to:
-  /// **'No custom stores added yet'**
+  /// **'No stores yet'**
   String get noCustomStoresYet;
 
   /// No description provided for @addCustomStorePrompt.
@@ -2899,6 +2893,666 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You are the only member of «{familyName}». Leaving will delete this family, and you can create a new one or join another.'**
   String leaveFamilyDialogMessageCreatorAlone(String familyName);
+
+  /// No description provided for @forgotPasswordLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get forgotPasswordLink;
+
+  /// No description provided for @resetPasswordDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset password'**
+  String get resetPasswordDialogTitle;
+
+  /// No description provided for @resetPasswordDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'We will send a password reset link to {email}.'**
+  String resetPasswordDialogMessage(String email);
+
+  /// No description provided for @resetPasswordSendButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Send link'**
+  String get resetPasswordSendButton;
+
+  /// No description provided for @resetPasswordSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Password reset email sent to {email}.'**
+  String resetPasswordSent(String email);
+
+  /// No description provided for @familyAuthRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in to continue.'**
+  String get familyAuthRequired;
+
+  /// No description provided for @familyCreateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create family. Please try again.'**
+  String get familyCreateFailed;
+
+  /// No description provided for @familyJoinInvalidCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-character invite code.'**
+  String get familyJoinInvalidCode;
+
+  /// No description provided for @familyInviteNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite code not found. Check the code and try again.'**
+  String get familyInviteNotFound;
+
+  /// No description provided for @familyAlreadyMember.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re already part of this family.'**
+  String get familyAlreadyMember;
+
+  /// No description provided for @familyJoinFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not join family. Try again.'**
+  String get familyJoinFailed;
+
+  /// No description provided for @unexpectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unexpected error occurred. Please try again.'**
+  String get unexpectedError;
+
+  /// No description provided for @activityItemPieces.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} pcs'**
+  String activityItemPieces(int count);
+
+  /// No description provided for @stapleMilk.
+  ///
+  /// In en, this message translates to:
+  /// **'Milk'**
+  String get stapleMilk;
+
+  /// No description provided for @stapleBread.
+  ///
+  /// In en, this message translates to:
+  /// **'Bread'**
+  String get stapleBread;
+
+  /// No description provided for @stapleEggs.
+  ///
+  /// In en, this message translates to:
+  /// **'Eggs'**
+  String get stapleEggs;
+
+  /// No description provided for @stapleCheese.
+  ///
+  /// In en, this message translates to:
+  /// **'Cheese'**
+  String get stapleCheese;
+
+  /// No description provided for @stapleApples.
+  ///
+  /// In en, this message translates to:
+  /// **'Apples'**
+  String get stapleApples;
+
+  /// No description provided for @stapleBananas.
+  ///
+  /// In en, this message translates to:
+  /// **'Bananas'**
+  String get stapleBananas;
+
+  /// No description provided for @stapleChicken.
+  ///
+  /// In en, this message translates to:
+  /// **'Chicken breast'**
+  String get stapleChicken;
+
+  /// No description provided for @stapleTea.
+  ///
+  /// In en, this message translates to:
+  /// **'Black tea'**
+  String get stapleTea;
+
+  /// No description provided for @stapleCoffee.
+  ///
+  /// In en, this message translates to:
+  /// **'Ground coffee'**
+  String get stapleCoffee;
+
+  /// No description provided for @staplePasta.
+  ///
+  /// In en, this message translates to:
+  /// **'Pasta'**
+  String get staplePasta;
+
+  /// No description provided for @profileUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update profile. Try again.'**
+  String get profileUpdateFailed;
+
+  /// No description provided for @familyUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update family name. Try again.'**
+  String get familyUpdateFailed;
+
+  /// No description provided for @socialProviderGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Google'**
+  String get socialProviderGoogle;
+
+  /// No description provided for @socialProviderApple.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple'**
+  String get socialProviderApple;
+
+  /// No description provided for @welcomeSkipButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get welcomeSkipButton;
+
+  /// No description provided for @welcomeNextButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get welcomeNextButton;
+
+  /// No description provided for @welcomeGetStartedButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Started'**
+  String get welcomeGetStartedButton;
+
+  /// No description provided for @welcomeStepIndicator.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {current} of {total}'**
+  String welcomeStepIndicator(int current, int total);
+
+  /// No description provided for @welcomeSlide1Badge.
+  ///
+  /// In en, this message translates to:
+  /// **'FAMILY SYNC'**
+  String get welcomeSlide1Badge;
+
+  /// No description provided for @welcomeSlide1Title.
+  ///
+  /// In en, this message translates to:
+  /// **'One shared grocery list for the whole family'**
+  String get welcomeSlide1Title;
+
+  /// No description provided for @welcomeSlide1Subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating an account sets up your private family workspace. Invite loved ones to your family—your shopping list syncs instantly across all devices.'**
+  String get welcomeSlide1Subtitle;
+
+  /// No description provided for @welcomeSlide1Feature1.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant real-time sync across family members'**
+  String get welcomeSlide1Feature1;
+
+  /// No description provided for @welcomeSlide1Feature2.
+  ///
+  /// In en, this message translates to:
+  /// **'See who added each item and what is already bought'**
+  String get welcomeSlide1Feature2;
+
+  /// No description provided for @welcomeSlide2Badge.
+  ///
+  /// In en, this message translates to:
+  /// **'SMART CATALOGS'**
+  String get welcomeSlide2Badge;
+
+  /// No description provided for @welcomeSlide2Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Stores, tags, and barcodes in the cloud'**
+  String get welcomeSlide2Title;
+
+  /// No description provided for @welcomeSlide2Subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add items by voice or barcode scanner and sort them by store. Your account keeps your lists, custom stores, and tags backed up on any phone.'**
+  String get welcomeSlide2Subtitle;
+
+  /// No description provided for @welcomeSlide2Feature1.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice input and barcode scanner (Walmart, Kroger & more)'**
+  String get welcomeSlide2Feature1;
+
+  /// No description provided for @welcomeSlide2Feature2.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud backup for your custom stores, tags, and archive'**
+  String get welcomeSlide2Feature2;
+
+  /// No description provided for @welcomeSlide3Badge.
+  ///
+  /// In en, this message translates to:
+  /// **'FAMILY BUDGET'**
+  String get welcomeSlide3Badge;
+
+  /// No description provided for @welcomeSlide3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear budget tracking and purchase history'**
+  String get welcomeSlide3Title;
+
+  /// No description provided for @welcomeSlide3Subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Know your estimated checkout total before heading to the store, track monthly family spending limits, and view contribution insights.'**
+  String get welcomeSlide3Subtitle;
+
+  /// No description provided for @welcomeSlide3Feature1.
+  ///
+  /// In en, this message translates to:
+  /// **'Checkout estimates by store and monthly budget pacing'**
+  String get welcomeSlide3Feature1;
+
+  /// No description provided for @welcomeSlide3Feature2.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear spending analytics and family member contributions'**
+  String get welcomeSlide3Feature2;
+
+  /// No description provided for @onboardingItemSwipeRightTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right to mark as purchased'**
+  String get onboardingItemSwipeRightTitle;
+
+  /// No description provided for @onboardingItemSwipeRightNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The item will move to the Purchased section below'**
+  String get onboardingItemSwipeRightNote;
+
+  /// No description provided for @onboardingItemSwipeRightTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe →'**
+  String get onboardingItemSwipeRightTag;
+
+  /// No description provided for @onboardingItemSwipeLeftTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left to delete a card'**
+  String get onboardingItemSwipeLeftTitle;
+
+  /// No description provided for @onboardingItemSwipeLeftNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You can undo deletion right after swiping'**
+  String get onboardingItemSwipeLeftNote;
+
+  /// No description provided for @onboardingItemSwipeLeftTag.
+  ///
+  /// In en, this message translates to:
+  /// **'← Swipe'**
+  String get onboardingItemSwipeLeftTag;
+
+  /// No description provided for @onboardingItemTapDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap any card to edit details'**
+  String get onboardingItemTapDetailsTitle;
+
+  /// No description provided for @onboardingItemTapDetailsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Set price, store, tag, note, or photo'**
+  String get onboardingItemTapDetailsNote;
+
+  /// No description provided for @onboardingItemTapDetailsTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get onboardingItemTapDetailsTag;
+
+  /// No description provided for @onboardingItemAddBarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add items using the bottom bar'**
+  String get onboardingItemAddBarTitle;
+
+  /// No description provided for @onboardingItemAddBarNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick text input, barcode scanner, or voice'**
+  String get onboardingItemAddBarNote;
+
+  /// No description provided for @onboardingItemAddBarTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get onboardingItemAddBarTag;
+
+  /// No description provided for @defaultTagUrgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Urgent'**
+  String get defaultTagUrgent;
+
+  /// No description provided for @defaultTagDairy.
+  ///
+  /// In en, this message translates to:
+  /// **'Dairy'**
+  String get defaultTagDairy;
+
+  /// No description provided for @defaultTagProduce.
+  ///
+  /// In en, this message translates to:
+  /// **'Produce'**
+  String get defaultTagProduce;
+
+  /// No description provided for @defaultTagBakery.
+  ///
+  /// In en, this message translates to:
+  /// **'Bakery'**
+  String get defaultTagBakery;
+
+  /// No description provided for @defaultTagHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get defaultTagHome;
+
+  /// No description provided for @defaultStoreWalmart.
+  ///
+  /// In en, this message translates to:
+  /// **'Walmart'**
+  String get defaultStoreWalmart;
+
+  /// No description provided for @defaultStoreKroger.
+  ///
+  /// In en, this message translates to:
+  /// **'Kroger'**
+  String get defaultStoreKroger;
+
+  /// No description provided for @defaultStoreTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target'**
+  String get defaultStoreTarget;
+
+  /// No description provided for @defaultStoreCostco.
+  ///
+  /// In en, this message translates to:
+  /// **'Costco'**
+  String get defaultStoreCostco;
+
+  /// No description provided for @defaultStoreAldi.
+  ///
+  /// In en, this message translates to:
+  /// **'Aldi'**
+  String get defaultStoreAldi;
+
+  /// No description provided for @defaultStorePublix.
+  ///
+  /// In en, this message translates to:
+  /// **'Publix'**
+  String get defaultStorePublix;
+
+  /// No description provided for @defaultStoreSafeway.
+  ///
+  /// In en, this message translates to:
+  /// **'Safeway'**
+  String get defaultStoreSafeway;
+
+  /// No description provided for @defaultStoreMagnit.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnit'**
+  String get defaultStoreMagnit;
+
+  /// No description provided for @defaultStoreLenta.
+  ///
+  /// In en, this message translates to:
+  /// **'Lenta'**
+  String get defaultStoreLenta;
+
+  /// No description provided for @defaultStoreVkusVill.
+  ///
+  /// In en, this message translates to:
+  /// **'VkusVill'**
+  String get defaultStoreVkusVill;
+
+  /// No description provided for @defaultStoreAuchan.
+  ///
+  /// In en, this message translates to:
+  /// **'Auchan'**
+  String get defaultStoreAuchan;
+
+  /// No description provided for @defaultStoreDixy.
+  ///
+  /// In en, this message translates to:
+  /// **'Dixy'**
+  String get defaultStoreDixy;
+
+  /// No description provided for @defaultStoreOkey.
+  ///
+  /// In en, this message translates to:
+  /// **'O\'KEY'**
+  String get defaultStoreOkey;
+
+  /// No description provided for @createListTabEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank'**
+  String get createListTabEmpty;
+
+  /// No description provided for @createListTabRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'From recipe'**
+  String get createListTabRecipe;
+
+  /// No description provided for @recipeInputSectionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'RECIPE LINK OR TEXT'**
+  String get recipeInputSectionLabel;
+
+  /// No description provided for @recipeInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a recipe link or copy-paste ingredient text…'**
+  String get recipeInputHint;
+
+  /// No description provided for @recipePasteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get recipePasteAction;
+
+  /// No description provided for @recipeClearAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get recipeClearAction;
+
+  /// No description provided for @recipeExtractButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract ingredients'**
+  String get recipeExtractButton;
+
+  /// No description provided for @recipeReextractButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-extract'**
+  String get recipeReextractButton;
+
+  /// No description provided for @recipeParsingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing recipe…'**
+  String get recipeParsingStatus;
+
+  /// No description provided for @recipeParsedBadgeAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Parsed with AI'**
+  String get recipeParsedBadgeAi;
+
+  /// No description provided for @recipeParsedBadgeLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Parsed locally'**
+  String get recipeParsedBadgeLocal;
+
+  /// No description provided for @recipeIngredientsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'INGREDIENTS ({selected} of {total})'**
+  String recipeIngredientsHeader(int selected, int total);
+
+  /// No description provided for @recipeSelectAllAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get recipeSelectAllAction;
+
+  /// No description provided for @recipeDeselectAllAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect all'**
+  String get recipeDeselectAllAction;
+
+  /// No description provided for @recipeCreateWithCountButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Create list ({count})'**
+  String recipeCreateWithCountButton(int count);
+
+  /// No description provided for @recipeAddCustomIngredientHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an ingredient manually…'**
+  String get recipeAddCustomIngredientHint;
+
+  /// No description provided for @recipeInputEmptyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a recipe link or text'**
+  String get recipeInputEmptyError;
+
+  /// No description provided for @recipeNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open this link. Copy the recipe text and paste it here.'**
+  String get recipeNetworkError;
+
+  /// No description provided for @recipeSiteBlockedError.
+  ///
+  /// In en, this message translates to:
+  /// **'This site blocks automatic loading — paste the recipe text'**
+  String get recipeSiteBlockedError;
+
+  /// No description provided for @recipeNoIngredientsError.
+  ///
+  /// In en, this message translates to:
+  /// **'No ingredients found. Try pasting ingredients line by line.'**
+  String get recipeNoIngredientsError;
+
+  /// No description provided for @recipeSelectAtLeastOneError.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one ingredient'**
+  String get recipeSelectAtLeastOneError;
+
+  /// No description provided for @recipeDefaultListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe'**
+  String get recipeDefaultListTitle;
+
+  /// No description provided for @listCreatedWithItems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{List created · {count} item added} other{List created · {count} items added}}'**
+  String listCreatedWithItems(int count);
+
+  /// No description provided for @currencySettingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency'**
+  String get currencySettingTitle;
+
+  /// No description provided for @currencySettingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prices and budget display'**
+  String get currencySettingSubtitle;
+
+  /// No description provided for @currencyPickerNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared display symbol for the whole family without converting amounts'**
+  String get currencyPickerNote;
+
+  /// No description provided for @currencyUsdName.
+  ///
+  /// In en, this message translates to:
+  /// **'US Dollar'**
+  String get currencyUsdName;
+
+  /// No description provided for @currencyEurName.
+  ///
+  /// In en, this message translates to:
+  /// **'Euro'**
+  String get currencyEurName;
+
+  /// No description provided for @currencyRubName.
+  ///
+  /// In en, this message translates to:
+  /// **'Russian Ruble'**
+  String get currencyRubName;
+
+  /// No description provided for @currencyGbpName.
+  ///
+  /// In en, this message translates to:
+  /// **'British Pound'**
+  String get currencyGbpName;
+
+  /// No description provided for @currencyCnyName.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese Yuan'**
+  String get currencyCnyName;
+
+  /// No description provided for @currencyJpyName.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese Yen'**
+  String get currencyJpyName;
+
+  /// No description provided for @currencyChfName.
+  ///
+  /// In en, this message translates to:
+  /// **'Swiss Franc'**
+  String get currencyChfName;
+
+  /// No description provided for @currencyCadName.
+  ///
+  /// In en, this message translates to:
+  /// **'Canadian Dollar'**
+  String get currencyCadName;
 }
 
 class _AppLocalizationsDelegate

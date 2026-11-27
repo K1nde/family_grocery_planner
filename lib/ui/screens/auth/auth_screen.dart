@@ -8,11 +8,12 @@ import '../../../features/auth/data/auth_service.dart';
 import '../../../features/auth/providers/pending_invite_provider.dart';
 import '../../components/buttons/social_auth_button.dart';
 import '../../components/buttons/springy_button.dart';
+import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
+import '../../components/fields/app_text_field.dart';
 import '../../components/illustrations/mascot_illustration.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_scroll_physics.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import 'verify_email_code_screen.dart';
 
@@ -130,74 +131,58 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     });
   }
 
-  InputDecoration _buildInputDecoration({
-    required String hint,
-    required IconData prefixIcon,
-    Widget? suffixIcon,
-  }) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: AppTextStyles.authFieldHint.copyWith(
-        color: AppColors.textTertiary,
-        fontSize: 14,
-      ),
-      prefixIcon: Icon(prefixIcon, color: AppColors.textTertiary, size: 18),
-      suffixIcon: suffixIcon,
-      filled: true,
-      fillColor: AppColors.surface,
-      isDense: true,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(
-          color: AppColors.outlineVariant,
-          width: 1.0,
-        ),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(
-          color: AppColors.outlineVariant,
-          width: 1.0,
-        ),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(
-          color: AppColors.textPrimary,
-          width: 1.2,
-        ),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(
-          color: AppColors.error,
-          width: 1.0,
-        ),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(
-          color: AppColors.error,
-          width: 1.2,
-        ),
-      ),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 12,
-      ),
+  Future<void> _handleForgotPassword() async {
+    if (ref.read(authControllerProvider).isLoading) return;
+
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !_emailRegExp.hasMatch(email)) {
+      final msg = context.l10n.enterValidEmail;
+      showAppSnackBar(context, msg);
+      setState(() => _serverError = msg);
+      return;
+    }
+
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: context.l10n.resetPasswordDialogTitle,
+      message: context.l10n.resetPasswordDialogMessage(email),
+      confirmLabel: context.l10n.resetPasswordSendButton,
+      cancelLabel: context.l10n.cancel,
     );
+    if (confirmed != true || !mounted) return;
+
+    final controller = ref.read(authControllerProvider.notifier);
+    final ok = await controller.sendPasswordResetEmail(email: email);
+    if (!mounted) return;
+
+    if (ok) {
+      setState(() => _serverError = null);
+      showAppSnackBar(context, context.l10n.resetPasswordSent(email));
+      return;
+    }
+
+    final message = controller.getLocalizedErrorMessage(context.l10n);
+    if (message == null) return;
+    showAppSnackBar(context, message);
+    setState(() => _serverError = message);
   }
 
   @override
   Widget build(BuildContext context) {
     final isLoading = ref.watch(authControllerProvider).isLoading;
     final pendingInvite = ref.watch(pendingInviteCodeProvider);
-    final horizontalPadding = AppSpacing.getScreenPadding(context);
+    final screenSize = MediaQuery.sizeOf(context);
+    final screenWidth = screenSize.width;
+    final screenHeight = screenSize.height;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final screenHeight = MediaQuery.sizeOf(context).height;
     final hasKeyboard = bottomInset > 0;
-    final allowScroll = hasKeyboard || screenHeight < 680;
-    final illustrationSize = screenHeight < 700 ? 160.0 : 190.0;
+    final horizontalPadding = screenWidth <= 360 ? 16.0 : 24.0;
+    final illustrationSize = hasKeyboard
+        ? 136.0
+        : (screenHeight < 700 ? 196.0 : 224.0);
+    const topPadding = 12.0;
+    final bottomPadding = bottomInset > 0 ? bottomInset + 16.0 : 20.0;
+    final verticalPad = topPadding + bottomPadding;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -205,378 +190,518 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       child: Scaffold(
         backgroundColor: AppColors.background,
         body: SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-              child: SingleChildScrollView(
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                physics: allowScroll
-                    ? const SnappyBouncingScrollPhysics()
-                    : const NeverScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  horizontalPadding,
-                  12,
-                  horizontalPadding,
-                  bottomInset > 0 ? bottomInset + 16 : 20,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 380),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 8),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final minHeight =
+                  (constraints.maxHeight - verticalPad).clamp(0.0, double.infinity);
 
-                        // Notion Mascot Illustration: Sam welcoming the user
-                        Center(
-                          child: MascotIllustration(
-                            assetPath: MascotAssets.welcome,
-                            height: illustrationSize,
-                            width: illustrationSize,
-                            fallbackIcon: Icons.local_grocery_store_outlined,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Clean Notion Typography
-                        Text(
-                          context.l10n.welcomeTitle,
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.authTitle.copyWith(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.4,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          context.l10n.welcomeSubtitle,
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.authSubtitle.copyWith(
-                            fontSize: 13.5,
-                            color: AppColors.textSecondary,
-                            height: 1.4,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Invite banner (если приглашён)
-                        if (pendingInvite != null) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 9,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE7F3F8),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: const Color(0xFF337EA9).withValues(alpha: 0.25),
-                                width: 1.0,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.card_giftcard_outlined,
-                                  size: 16,
-                                  color: Color(0xFF337EA9),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    context.l10n.invitedBanner,
-                                    style: AppTextStyles.bodySecondary.copyWith(
-                                      fontSize: 12.5,
-                                      color: const Color(0xFF205D80),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                        ],
-
-                        // Поле Email
-                        TextFormField(
-                          key: const ValueKey('auth_email_field'),
-                          controller: _emailController,
-                          onTapOutside: (_) =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          style: AppTextStyles.authFieldText,
-                          decoration: _buildInputDecoration(
-                            hint: context.l10n.emailHint,
-                            prefixIcon: Icons.mail_outline_rounded,
-                          ),
-                          validator: (value) {
-                            final input = value?.trim() ?? '';
-                            if (input.isEmpty || !_emailRegExp.hasMatch(input)) {
-                              return context.l10n.enterValidEmail;
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 10),
-
-                        // Поле Password
-                        TextFormField(
-                          controller: _passwordController,
-                          onTapOutside: (_) =>
-                              FocusManager.instance.primaryFocus?.unfocus(),
-                          obscureText: _obscurePassword,
-                          textInputAction: _isLogin
-                              ? TextInputAction.done
-                              : TextInputAction.next,
-                          onFieldSubmitted: _isLogin ? (_) => _submit() : null,
-                          style: AppTextStyles.authFieldText,
-                          decoration: _buildInputDecoration(
-                            hint: context.l10n.passwordHint,
-                            prefixIcon: Icons.lock_outline_rounded,
-                            suffixIcon: IconButton(
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                              tooltip: _obscurePassword
-                                  ? context.l10n.showPasswordTooltip
-                                  : context.l10n.hidePasswordTooltip,
-                              onPressed: () {
-                                setState(
-                                  () => _obscurePassword = !_obscurePassword,
-                                );
-                              },
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                color: AppColors.textTertiary,
-                                size: 18,
-                              ),
-                            ),
-                          ),
-                          validator: (value) {
-                            if (value == null ||
-                                value.length < AuthService.minPasswordLength) {
-                              return context.l10n.passwordMinLength(
-                                AuthService.minPasswordLength,
-                              );
-                            }
-                            return null;
-                          },
-                        ),
-
-                        // Поле Display Name (при регистрации)
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeInOut,
-                          child: _isLogin
-                              ? const SizedBox.shrink()
-                              : Padding(
-                                  padding: const EdgeInsets.only(top: 10),
-                                  child: TextFormField(
-                                    controller: _nameController,
-                                    onTapOutside: (_) =>
-                                        FocusManager.instance.primaryFocus?.unfocus(),
-                                    textInputAction: TextInputAction.done,
-                                    onFieldSubmitted: (_) => _submit(),
-                                    style: AppTextStyles.authFieldText,
-                                    decoration: _buildInputDecoration(
-                                      hint: context.l10n.displayNameHint,
-                                      prefixIcon: Icons.person_outline_rounded,
-                                    ),
-                                  ),
-                                ),
-                        ),
-
-                        // Ошибка сервера
-                        if (_serverError != null) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            _serverError!,
-                            textAlign: TextAlign.center,
-                            style: AppTextStyles.authError,
-                          ),
-                          if (!_isLogin &&
-                              ref.read(authControllerProvider.notifier).errorCode ==
-                                  AuthErrorCode.emailAlreadyInUse) ...[
-                            const SizedBox(height: 6),
-                            GestureDetector(
-                              onTap: _toggleMode,
-                              child: Text(
-                                context.l10n.signInLink,
-                                textAlign: TextAlign.center,
-                                style: AppTextStyles.bodySecondary.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor:
-                                      AppColors.textPrimary.withValues(alpha: 0.35),
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  physics: const SnappyBouncingScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                    horizontalPadding,
+                    topPadding,
+                    horizontalPadding,
+                    bottomPadding,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: minHeight),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 380),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Notion Mascot Illustration: Sam welcoming the user
+                              Center(
+                                child: MascotIllustration(
+                                  assetPath: MascotAssets.welcome,
+                                  height: illustrationSize,
+                                  width: illustrationSize,
+                                  fallbackIcon:
+                                      Icons.local_grocery_store_outlined,
                                 ),
                               ),
-                            ),
-                          ],
-                        ],
+                              const SizedBox(height: 6),
 
-                        const SizedBox(height: 16),
-
-                        // Фирменная Notion-кнопка CTA (Obsidian)
-                        SpringyButton(
-                          scaleDown: 0.97,
-                          onTap: isLoading ? null : _submit,
-                          child: Container(
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: AppColors.textPrimary,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Center(
-                              child: isLoading
-                                  ? const SizedBox(
-                                      height: 18,
-                                      width: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor: AlwaysStoppedAnimation<Color>(
-                                          Colors.white,
+                              // Clean Notion Typography
+                              Center(
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 340),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        context.l10n.welcomeTitle,
+                                        textAlign: TextAlign.center,
+                                        style: AppTextStyles.authTitle.copyWith(
+                                          fontSize: 21,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.4,
+                                          color: AppColors.textPrimary,
                                         ),
                                       ),
-                                    )
-                                  : Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          _isLogin
-                                              ? context.l10n.signInButton
-                                              : context.l10n.signUpButton,
-                                          style: AppTextStyles.authButtonLabel.copyWith(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 14.5,
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        context.l10n.welcomeSubtitle,
+                                        textAlign: TextAlign.center,
+                                        style:
+                                            AppTextStyles.authSubtitle.copyWith(
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+
+                              // Invite banner (если приглашён)
+                              if (pendingInvite != null) ...[
+                                Container(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 7, 4, 7),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE7F3F8),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: const Color(0xFF337EA9)
+                                          .withValues(alpha: 0.25),
+                                      width: 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.card_giftcard_outlined,
+                                        size: 16,
+                                        color: Color(0xFF337EA9),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 2,
+                                          ),
+                                          child: Text(
+                                            context.l10n.invitedBanner,
+                                            style: AppTextStyles.bodySecondary
+                                                .copyWith(
+                                              fontSize: 12.5,
+                                              color: const Color(0xFF205D80),
+                                              fontWeight: FontWeight.w500,
+                                            ),
                                           ),
                                         ),
-                                        const SizedBox(width: 6),
-                                        const Icon(
-                                          Icons.arrow_forward_rounded,
-                                          color: Colors.white,
-                                          size: 16,
+                                      ),
+                                      IconButton(
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 44,
+                                          minHeight: 44,
                                         ),
+                                        visualDensity: VisualDensity.compact,
+                                        tooltip: context.l10n.closeButton,
+                                        splashColor: Colors.transparent,
+                                        highlightColor: Colors.transparent,
+                                        onPressed: () {
+                                          ref
+                                              .read(
+                                                pendingInviteCodeProvider
+                                                    .notifier,
+                                              )
+                                              .clear();
+                                        },
+                                        icon: const Icon(
+                                          Icons.close_rounded,
+                                          size: 16,
+                                          color: Color(0xFF205D80),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                              ],
+
+                              // Поля ввода с поддержкой менеджера паролей
+                              AutofillGroup(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    // Поле Email
+                                    AppTextField(
+                                      key: const ValueKey('auth_email_field'),
+                                      controller: _emailController,
+                                      enabled: !isLoading,
+                                      keyboardType: TextInputType.emailAddress,
+                                      autofillHints: const [
+                                        AutofillHints.email,
                                       ],
+                                      textInputAction: TextInputAction.next,
+                                      hintText: context.l10n.emailHint,
+                                      prefixIcon: Icons.mail_outline_rounded,
+                                      validator: (value) {
+                                        final input = value?.trim() ?? '';
+                                        if (input.isEmpty ||
+                                            !_emailRegExp.hasMatch(input)) {
+                                          return context.l10n.enterValidEmail;
+                                        }
+                                        return null;
+                                      },
                                     ),
-                            ),
-                          ),
-                        ),
+                                    const SizedBox(height: 10),
 
-                        const SizedBox(height: 14),
+                                    // Поле Password
+                                    AppTextField(
+                                      controller: _passwordController,
+                                      enabled: !isLoading,
+                                      obscureText: _obscurePassword,
+                                      autofillHints: _isLogin
+                                          ? const [AutofillHints.password]
+                                          : const [AutofillHints.newPassword],
+                                      textInputAction: _isLogin
+                                          ? TextInputAction.done
+                                          : TextInputAction.next,
+                                      onFieldSubmitted:
+                                          _isLogin ? (_) => _submit() : null,
+                                      hintText: context.l10n.passwordHint,
+                                      prefixIcon: Icons.lock_outline_rounded,
+                                      suffixIcon: IconButton(
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 44,
+                                          minHeight: 44,
+                                        ),
+                                        splashColor: Colors.transparent,
+                                        highlightColor: Colors.transparent,
+                                        tooltip: _obscurePassword
+                                            ? context.l10n.showPasswordTooltip
+                                            : context
+                                                .l10n.hidePasswordTooltip,
+                                        onPressed: () {
+                                          setState(
+                                            () => _obscurePassword =
+                                                !_obscurePassword,
+                                          );
+                                        },
+                                        icon: Icon(
+                                          _obscurePassword
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                          color: AppColors.textTertiary,
+                                          size: 18,
+                                        ),
+                                      ),
+                                      validator: (value) {
+                                        if (value == null ||
+                                            value.length <
+                                                AuthService.minPasswordLength) {
+                                          return context.l10n.passwordMinLength(
+                                            AuthService.minPasswordLength,
+                                          );
+                                        }
+                                        return null;
+                                      },
+                                    ),
 
-                        // Переключатель режима (Логин / Регистрация)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              _isLogin
-                                  ? context.l10n.noAccountPrompt
-                                  : context.l10n.alreadyHaveAccountPrompt,
-                              style: AppTextStyles.bodySecondary.copyWith(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: _toggleMode,
-                              child: Text(
-                                _isLogin
-                                    ? context.l10n.signUpLink
-                                    : context.l10n.signInLink,
-                                style: AppTextStyles.bodySecondary.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor: AppColors.textPrimary.withValues(alpha: 0.35),
+                                    // Ссылка «Забыли пароль?» в режиме входа
+                                    if (_isLogin)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Align(
+                                          alignment: Alignment.centerRight,
+                                          child: Semantics(
+                                            button: true,
+                                            label:
+                                                context.l10n.forgotPasswordLink,
+                                            child: ConstrainedBox(
+                                              constraints: const BoxConstraints(
+                                                minWidth: 44,
+                                                minHeight: 44,
+                                              ),
+                                              child: TextButton(
+                                                style: TextButton.styleFrom(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 8,
+                                                  ),
+                                                  minimumSize:
+                                                      const Size(44, 44),
+                                                  tapTargetSize:
+                                                      MaterialTapTargetSize
+                                                          .padded,
+                                                ),
+                                                onPressed: isLoading
+                                                    ? null
+                                                    : _handleForgotPassword,
+                                                child: Text(
+                                                  context
+                                                      .l10n.forgotPasswordLink,
+                                                  style: AppTextStyles
+                                                      .bodySecondary
+                                                      .copyWith(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w500,
+                                                    color:
+                                                        AppColors.textSecondary,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+
+                                    // Поле Display Name (при регистрации)
+                                    AnimatedSize(
+                                      duration:
+                                          const Duration(milliseconds: 200),
+                                      curve: Curves.easeInOut,
+                                      child: _isLogin
+                                          ? const SizedBox.shrink()
+                                          : Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 10,
+                                              ),
+                                              child: AppTextField(
+                                                controller: _nameController,
+                                                enabled: !isLoading,
+                                                autofillHints: const [
+                                                  AutofillHints.name,
+                                                ],
+                                                textInputAction:
+                                                    TextInputAction.done,
+                                                onFieldSubmitted: (_) =>
+                                                    _submit(),
+                                                hintText: context
+                                                    .l10n.displayNameHint,
+                                                prefixIcon: Icons
+                                                    .person_outline_rounded,
+                                              ),
+                                            ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
 
-                        const SizedBox(height: 18),
+                              // Ошибка сервера
+                              if (_serverError != null) ...[
+                                const SizedBox(height: 10),
+                                Text(
+                                  _serverError!,
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.authError,
+                                ),
+                                if (!_isLogin &&
+                                    ref
+                                            .read(authControllerProvider
+                                                .notifier)
+                                            .errorCode ==
+                                        AuthErrorCode.emailAlreadyInUse) ...[
+                                  const SizedBox(height: 6),
+                                  GestureDetector(
+                                    onTap: _toggleMode,
+                                    child: Text(
+                                      context.l10n.signInLink,
+                                      textAlign: TextAlign.center,
+                                      style:
+                                          AppTextStyles.bodySecondary.copyWith(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textPrimary,
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: AppColors.textPrimary
+                                            .withValues(alpha: 0.35),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
 
-                        // Разделитель «ИЛИ ЧЕРЕЗ»
-                        Row(
-                          children: [
-                            const Expanded(
-                              child: Divider(
-                                color: AppColors.outlineVariant,
-                                height: 1,
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              child: Text(
-                                context.l10n.orDivider,
-                                style: AppTextStyles.authDivider.copyWith(
-                                  fontSize: 10.5,
-                                  letterSpacing: 0.6,
+                              const SizedBox(height: 14),
+
+                              // Фирменная Notion-кнопка CTA (Obsidian)
+                              SpringyButton(
+                                scaleDown: 0.97,
+                                onTap: isLoading ? null : _submit,
+                                child: Container(
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.textPrimary,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Center(
+                                    child: isLoading
+                                        ? const SizedBox(
+                                            height: 18,
+                                            width: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              valueColor:
+                                                  AlwaysStoppedAnimation<Color>(
+                                                Colors.white,
+                                              ),
+                                            ),
+                                          )
+                                        : Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                _isLogin
+                                                    ? context.l10n.signInButton
+                                                    : context.l10n.signUpButton,
+                                                style: AppTextStyles
+                                                    .authButtonLabel
+                                                    .copyWith(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              const Icon(
+                                                Icons.arrow_forward_rounded,
+                                                color: Colors.white,
+                                                size: 16,
+                                              ),
+                                            ],
+                                          ),
+                                  ),
                                 ),
                               ),
-                            ),
-                            const Expanded(
-                              child: Divider(
-                                color: AppColors.outlineVariant,
-                                height: 1,
+
+                              const SizedBox(height: 12),
+
+                              // Переключатель режима (Логин / Регистрация)
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    _isLogin
+                                        ? context.l10n.noAccountPrompt
+                                        : context.l10n.alreadyHaveAccountPrompt,
+                                    style: AppTextStyles.bodySecondary.copyWith(
+                                      fontSize: 13,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: _toggleMode,
+                                    child: Text(
+                                      _isLogin
+                                          ? context.l10n.signUpLink
+                                          : context.l10n.signInLink,
+                                      style:
+                                          AppTextStyles.bodySecondary.copyWith(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textPrimary,
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: AppColors.textPrimary
+                                            .withValues(alpha: 0.35),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
-                        ),
 
-                        const SizedBox(height: 14),
+                              const SizedBox(height: 16),
 
-                        // Кнопки соцсетей в компактный ряд
-                        Row(
-                          children: [
-                            Expanded(
-                              child: SocialAuthButton(
-                                icon: Icons.g_mobiledata,
-                                label: 'Google',
-                                onTap: _handleGoogleSignIn,
+                              // Разделитель «ИЛИ ЧЕРЕЗ»
+                              Row(
+                                children: [
+                                  const Expanded(
+                                    child: Divider(
+                                      color: AppColors.outlineVariant,
+                                      height: 1,
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    child: Text(
+                                      context.l10n.orDivider,
+                                      style: AppTextStyles.authDivider.copyWith(
+                                        fontSize: 10.5,
+                                        letterSpacing: 0.6,
+                                      ),
+                                    ),
+                                  ),
+                                  const Expanded(
+                                    child: Divider(
+                                      color: AppColors.outlineVariant,
+                                      height: 1,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: SocialAuthButton(
-                                icon: Icons.apple,
-                                label: 'Apple',
-                                onTap: _handleAppleSignIn,
+
+                              const SizedBox(height: 12),
+
+                              // Кнопки соцсетей в компактный ряд
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: SocialAuthButton(
+                                      icon: Icons.g_mobiledata,
+                                      label: context.l10n.socialProviderGoogle,
+                                      onTap: _handleGoogleSignIn,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: SocialAuthButton(
+                                      icon: Icons.apple,
+                                      label: context.l10n.socialProviderApple,
+                                      onTap: _handleAppleSignIn,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
-                        ),
 
-                        const SizedBox(height: 16),
+                              const SizedBox(height: 14),
 
-                        // Футер
-                        Text(
-                          context.l10n.termsFooter,
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.authFooter.copyWith(
-                            fontSize: 10.5,
-                            height: 1.4,
+                              // Футер
+                              Center(
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 320),
+                                  child: Text(
+                                    context.l10n.termsFooter,
+                                    textAlign: TextAlign.center,
+                                    style: AppTextStyles.authFooter.copyWith(
+                                      fontSize: 11,
+                                      height: 1.38,
+                                      letterSpacing: 0,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),

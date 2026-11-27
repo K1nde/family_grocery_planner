@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/currency/currency_provider.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../core/utils/author_resolver.dart';
 import '../../../core/utils/string_utils.dart';
@@ -30,7 +31,6 @@ import '../../components/fields/store_selector.dart';
 import '../../components/states/empty_state.dart';
 import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
-import '../../theme/app_avatars.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
@@ -64,7 +64,7 @@ class _SingleShoppingListScreenState
 
   late final AnimationController _backSlideController;
   late Animation<double> _backSlideAnimation;
-  double _backSlideOffset = 0.0;
+  final ValueNotifier<double> _backSlideOffset = ValueNotifier<double>(0.0);
   bool _isBackDragging = false;
 
   int _quickQuantity = 1;
@@ -105,9 +105,7 @@ class _SingleShoppingListScreenState
       vsync: this,
       duration: const Duration(milliseconds: 200),
     )..addListener(() {
-        setState(() {
-          _backSlideOffset = _backSlideAnimation.value;
-        });
+        _backSlideOffset.value = _backSlideAnimation.value;
       });
     _backSlideAnimation = Tween<double>(begin: 0.0, end: 0.0).animate(_backSlideController);
   }
@@ -127,6 +125,7 @@ class _SingleShoppingListScreenState
     _inlineAddController.dispose();
     _inlineAddFocusNode.dispose();
     _backSlideController.dispose();
+    _backSlideOffset.dispose();
     super.dispose();
   }
 
@@ -213,9 +212,7 @@ class _SingleShoppingListScreenState
   void _onEdgeDragUpdate(DragUpdateDetails details) {
     if (!_isBackDragging) return;
     final delta = details.primaryDelta ?? 0.0;
-    setState(() {
-      _backSlideOffset = math.max(0.0, _backSlideOffset + delta);
-    });
+    _backSlideOffset.value = math.max(0.0, _backSlideOffset.value + delta);
   }
 
   void _onEdgeDragEnd(DragEndDetails details) {
@@ -223,7 +220,7 @@ class _SingleShoppingListScreenState
     _isBackDragging = false;
     final screenWidth = MediaQuery.of(context).size.width;
     final velocity = details.primaryVelocity ?? 0.0;
-    if (_backSlideOffset > screenWidth * 0.25 || velocity > 300) {
+    if (_backSlideOffset.value > screenWidth * 0.25 || velocity > 300) {
       _completeBackSlide(screenWidth);
     } else {
       _cancelBackSlide();
@@ -240,7 +237,7 @@ class _SingleShoppingListScreenState
   void _completeBackSlide(double screenWidth) {
     _dismissKeyboard();
     _backSlideAnimation = Tween<double>(
-      begin: _backSlideOffset,
+      begin: _backSlideOffset.value,
       end: screenWidth,
     ).animate(
       CurvedAnimation(parent: _backSlideController, curve: Curves.easeOutCubic),
@@ -254,7 +251,7 @@ class _SingleShoppingListScreenState
 
   void _cancelBackSlide() {
     _backSlideAnimation = Tween<double>(
-      begin: _backSlideOffset,
+      begin: _backSlideOffset.value,
       end: 0.0,
     ).animate(
       CurvedAnimation(parent: _backSlideController, curve: Curves.easeOutCubic),
@@ -506,7 +503,7 @@ class _SingleShoppingListScreenState
       tagId: effectiveTag?.id,
       tagName: effectiveTag?.name,
       tagColor: effectiveTag?.colorValue,
-      currency: 'USD',
+      currency: ref.read(currencyProvider).code,
       isDone: false,
       addedBy: authorName,
       authorAvatarIndex: userProfile?.avatarIndex ?? 0,
@@ -565,7 +562,7 @@ class _SingleShoppingListScreenState
       tagName: result['tagName'] as String?,
       tagColor: result['tagColor'] as int?,
       estimatedPrice: (result['price'] as num?)?.toDouble(),
-      currency: 'USD',
+      currency: ref.read(currencyProvider).code,
       note: result['note'] as String?,
       imageUrl: result['imageUrl'] as String?,
       isDone: false,
@@ -670,7 +667,7 @@ class _SingleShoppingListScreenState
             tagName: tagName,
             tagColor: tagColor,
             estimatedPrice: price,
-            currency: 'USD',
+            currency: ref.read(currencyProvider).code,
             note: note,
             imageUrl: itemMap['imageUrl'] as String?,
             isDone: false,
@@ -772,19 +769,6 @@ class _SingleShoppingListScreenState
         showAppSnackBar(context, context.l10n.updateItemFailed);
       }
     }
-  }
-
-  IconData _resolveAuthorIcon(
-    ShoppingItem item,
-    UserProfile? currentUser,
-    List<Map<String, dynamic>> familyMembers,
-  ) {
-    final avatarIndex = resolveItemAuthorAvatarIndex(
-      item: item,
-      currentUser: currentUser,
-      familyMembers: familyMembers,
-    );
-    return AppAvatars.getAvatarIcon(avatarIndex);
   }
 
   Widget _buildItemTransition(Animation<double> animation, Widget child) {
@@ -981,7 +965,11 @@ class _SingleShoppingListScreenState
           item: item,
           isFirst: isFirst,
           isLast: isLast,
-          authorIcon: _resolveAuthorIcon(item, currentUser, familyMembers),
+          authorAvatarIndex: resolveItemAuthorAvatarIndex(
+            item: item,
+            currentUser: currentUser,
+            familyMembers: familyMembers,
+          ),
           onToggle: () => _toggleItem(item),
           onDelete: () => _deleteItemWithUndo(item),
           onTap: () => _editItem(item),
@@ -1012,62 +1000,71 @@ class _SingleShoppingListScreenState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Затемнение нижнего экрана при свайпе (iOS scrim)
-          if (_backSlideOffset > 0)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Opacity(
-                  opacity: ((1.0 - (_backSlideOffset / screenWidth)) * 0.12)
-                      .clamp(0.0, 0.12),
-                  child: const ColoredBox(color: Colors.black),
+          ValueListenableBuilder<double>(
+            valueListenable: _backSlideOffset,
+            child: Scaffold(
+              backgroundColor: AppColors.background,
+              body: itemsAsync.when(
+                loading: () => const LoadingState(),
+                error: (error, stack) => ErrorState(
+                  message: context.l10n.itemsLoadError,
+                  onRetry: () => ref.invalidate(itemsByListStreamProvider((
+                    familyId: widget.shoppingList.familyId,
+                    listId: widget.shoppingList.id,
+                  ))),
+                ),
+                data: (items) => _buildContent(
+                  items
+                      .where((i) => !_pendingDeleteItemIds.contains(i.id))
+                      .map((i) => _syncItemMetadata(
+                            i,
+                            tagsMap,
+                            storeRenames,
+                            allStores,
+                          ))
+                      .toList(),
+                  allStores,
+                  tagsMap,
+                  storeRenames,
                 ),
               ),
             ),
-
-          // Экран списка со сдвигом вправо и тенью на левом ребре
-          Transform.translate(
-            offset: Offset(_backSlideOffset, 0),
-            child: Container(
-              decoration: _backSlideOffset > 0
-                  ? BoxDecoration(
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.14),
-                          blurRadius: 20,
-                          spreadRadius: 1,
-                          offset: const Offset(-4, 0),
+            builder: (context, offset, scaffoldChild) {
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Затемнение нижнего экрана при свайпе (iOS scrim)
+                  if (offset > 0)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: Opacity(
+                          opacity: ((1.0 - (offset / screenWidth)) * 0.12)
+                              .clamp(0.0, 0.12),
+                          child: const ColoredBox(color: Colors.black),
                         ),
-                      ],
-                    )
-                  : null,
-              child: Scaffold(
-                backgroundColor: AppColors.background,
-                body: itemsAsync.when(
-                  loading: () => const LoadingState(),
-                  error: (error, stack) => ErrorState(
-                    message: context.l10n.itemsLoadError,
-                    onRetry: () => ref.invalidate(itemsByListStreamProvider((
-                      familyId: widget.shoppingList.familyId,
-                      listId: widget.shoppingList.id,
-                    ))),
+                      ),
+                    ),
+
+                  // Экран списка со сдвигом вправо и тонкой границей без перестройки контента
+                  Transform.translate(
+                    offset: Offset(offset, 0),
+                    child: DecoratedBox(
+                      decoration: offset > 0
+                          ? const BoxDecoration(
+                              border: Border(
+                                left: BorderSide(
+                                  color: AppColors.outlineVariant,
+                                  width: 1.0,
+                                ),
+                              ),
+                            )
+                          : const BoxDecoration(),
+                      child: scaffoldChild,
+                    ),
                   ),
-                  data: (items) => _buildContent(
-                    items
-                        .where((i) => !_pendingDeleteItemIds.contains(i.id))
-                        .map((i) => _syncItemMetadata(
-                              i,
-                              tagsMap,
-                              storeRenames,
-                              allStores,
-                            ))
-                        .toList(),
-                    allStores,
-                    tagsMap,
-                    storeRenames,
-                  ),
-                ),
-              ),
-            ),
+                ],
+              );
+            },
           ),
 
           // Левая зона интерактивного свайпа "назад"
@@ -1096,6 +1093,7 @@ class _SingleShoppingListScreenState
     Map<String, String> storeRenames,
   ) {
     final currentUser = ref.watch(authStateProvider).value;
+    final currency = ref.watch(currencyProvider);
     final familyMembers =
         ref.watch(familyMembersStreamProvider).value ?? const [];
     final isFiltered = _isFiltered(allStores);
@@ -1284,9 +1282,12 @@ class _SingleShoppingListScreenState
                           Flexible(
                             child: Tooltip(
                               message:
-                                  '${context.l10n.estimatedTotal}: ${formatUsd(pendingTotal)}',
+                                  '${context.l10n.estimatedTotal}: ${formatCurrencyExact(pendingTotal, currency: currency)}',
                               child: Text(
-                                formatCurrencySmart(pendingTotal),
+                                formatCurrencySmart(
+                                  pendingTotal,
+                                  currency: currency,
+                                ),
                                 style: AppTextStyles.price(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
@@ -1362,9 +1363,12 @@ class _SingleShoppingListScreenState
                             Flexible(
                               child: Tooltip(
                                 message:
-                                    '${context.l10n.estimatedTotal}: ${formatUsd(purchasedTotal)}',
+                                    '${context.l10n.estimatedTotal}: ${formatCurrencyExact(purchasedTotal, currency: currency)}',
                                 child: Text(
-                                  formatCurrencySmart(purchasedTotal),
+                                  formatCurrencySmart(
+                                    purchasedTotal,
+                                    currency: currency,
+                                  ),
                                   style: AppTextStyles.price(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w500,

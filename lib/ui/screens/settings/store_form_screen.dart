@@ -7,10 +7,13 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/stores/models/app_store.dart';
+import '../../../features/stores/models/branded_store_spec.dart';
 import '../../../features/stores/providers/stores_provider.dart';
 import '../../../features/stores/services/stores_service.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/feedback/app_snackbar.dart';
+import '../../components/fields/app_text_field.dart';
+import '../../components/fields/store_selector.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_scroll_physics.dart';
@@ -65,19 +68,6 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
 
   bool get _isEditing => widget.initialStore != null;
 
-  static const List<String> _builtinIcons = [
-    'storefront',
-    'shopping_cart',
-    'local_grocery_store',
-    'shopping_basket',
-    'local_mall',
-    'local_convenience_store',
-    'local_pharmacy',
-    'bakery_dining',
-    'store',
-    'eco',
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -85,7 +75,7 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
     _nameController = TextEditingController(text: initialName);
     _nameFocusNode = FocusNode();
 
-    _selectedIcon = widget.initialStore?.iconName ?? 'storefront';
+    _selectedIcon = StoreIcons.resolvePickerKey(widget.initialStore?.iconName);
     _selectedImagePath = widget.initialStore?.customImagePath;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -146,16 +136,21 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
     }
 
     final customStores = ref.read(customStoresProvider);
+    final lowerName = name.toLowerCase();
+    final isReserved = lowerName == 'other' ||
+        lowerName == 'другой' ||
+        lowerName == 'without_store';
 
     if (_isEditing) {
       final oldName = widget.initialStore!.name;
-      final isDuplicate = customStores.any(
-        (s) {
-          final existingName = StoresService.extractStoreName(s);
-          return existingName.toLowerCase() == name.toLowerCase() &&
-              existingName.toLowerCase() != oldName.toLowerCase();
-        },
-      );
+      final isDuplicate = isReserved ||
+          customStores.any(
+            (s) {
+              final existingName = StoresService.extractStoreName(s);
+              return existingName.toLowerCase() == lowerName &&
+                  existingName.toLowerCase() != oldName.toLowerCase();
+            },
+          );
 
       if (isDuplicate) {
         setState(() {
@@ -183,15 +178,11 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
         );
       }
     } else {
-      final isDuplicate = customStores.any(
+      final isDuplicate = isReserved ||
+          customStores.any(
             (s) =>
-                StoresService.extractStoreName(s).toLowerCase() ==
-                name.toLowerCase(),
-          ) ||
-          name.toLowerCase() == 'walmart' ||
-          name.toLowerCase() == 'kroger' ||
-          name.toLowerCase() == 'other' ||
-          name.toLowerCase() == 'другой';
+                StoresService.extractStoreName(s).toLowerCase() == lowerName,
+          );
 
       if (isDuplicate) {
         setState(() {
@@ -221,6 +212,11 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
   }
 
   Widget _buildTitleSection() {
+    final previewName = _nameController.text.trim();
+    final showBrandedLogo = _selectedImagePath == null &&
+        _selectedIcon == 'storefront' &&
+        BrandedStoreCatalog.hasBrandedLogo(previewName);
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -255,11 +251,16 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                             fit: BoxFit.cover,
                           ),
                         )
-                      : Icon(
-                          StoreIcons.getIcon(_selectedIcon),
-                          size: 24,
-                          color: AppColors.primary,
-                        ),
+                      : showBrandedLogo
+                          ? StoreSelector.buildStoreLogoForName(
+                              previewName,
+                              size: 48,
+                            )
+                          : Icon(
+                              StoreIcons.getIcon(_selectedIcon),
+                              size: 24,
+                              color: AppColors.primary,
+                            ),
                 ),
               ),
               Positioned(
@@ -287,51 +288,22 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: TextField(
+          child: AppTextField(
+            variant: AppTextFieldVariant.title,
             controller: _nameController,
             focusNode: _nameFocusNode,
-            onTapOutside: (_) =>
-                FocusManager.instance.primaryFocus?.unfocus(),
             maxLength: 8,
             inputFormatters: [
               LengthLimitingTextInputFormatter(8),
             ],
-            style: AppTextStyles.titleMedium.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
-              height: 1.25,
-            ),
-            decoration: InputDecoration(
-              hintText: context.l10n.storeNameLabel,
-              hintStyle: AppTextStyles.titleMedium.copyWith(
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-                color: AppColors.textTertiary,
-              ),
-              errorText: _errorText,
-              errorStyle: AppTextStyles.bodySecondary.copyWith(
-                color: AppColors.error,
-                fontSize: 11,
-              ),
-              filled: false,
-              fillColor: Colors.transparent,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              errorBorder: InputBorder.none,
-              focusedErrorBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              isDense: true,
-              counterText: '',
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
-            ),
+            hintText: context.l10n.storeNameLabel,
+            errorText: _errorText,
             onChanged: (_) {
-              if (_errorText != null) {
-                setState(() => _errorText = null);
-              }
+              setState(() {
+                _errorText = null;
+              });
             },
-            onSubmitted: (_) => _save(),
+            onFieldSubmitted: (_) => _save(),
           ),
         ),
       ],
@@ -425,50 +397,74 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: _builtinIcons.map((iconName) {
-                              final isSelected = _selectedImagePath == null &&
-                                  _selectedIcon == iconName;
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: () {
-                                  setState(() {
-                                    _selectedImagePath = null;
-                                    _selectedIcon = iconName;
-                                  });
-                                  HapticFeedback.selectionClick();
-                                },
-                                child: Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? AppColors.primary
-                                            .withValues(alpha: 0.12)
-                                        : AppColors.surfaceVariant
-                                            .withValues(alpha: 0.4),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? AppColors.primary
-                                          : AppColors.outlineVariant,
-                                      width: isSelected ? 1.5 : 0.8,
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      StoreIcons.getIcon(iconName),
-                                      size: 20,
-                                      color: isSelected
-                                          ? AppColors.primary
-                                          : AppColors.textSecondary,
-                                    ),
-                                  ),
+                          Align(
+                            alignment: Alignment.center,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 364),
+                              child: GridView.builder(
+                                padding: EdgeInsets.zero,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: StoreIcons.pickerKeys.length,
+                                gridDelegate:
+                                    const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 7,
+                                  crossAxisSpacing: 8,
+                                  mainAxisSpacing: 8,
+                                  childAspectRatio: 1,
                                 ),
-                              );
-                            }).toList(),
+                                itemBuilder: (context, index) {
+                                  final iconName = StoreIcons.pickerKeys[index];
+                                  final isSelected =
+                                      _selectedImagePath == null &&
+                                          _selectedIcon == iconName;
+                                  return Semantics(
+                                    button: true,
+                                    selected: isSelected,
+                                    label:
+                                        '${context.l10n.storeIconLabel} ${index + 1}',
+                                    child: InkWell(
+                                      splashColor: Colors.transparent,
+                                      highlightColor: Colors.transparent,
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: () {
+                                        setState(() {
+                                          _selectedImagePath = null;
+                                          _selectedIcon = iconName;
+                                        });
+                                        HapticFeedback.selectionClick();
+                                      },
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? AppColors.primary
+                                                  .withValues(alpha: 0.12)
+                                              : AppColors.surfaceVariant
+                                                  .withValues(alpha: 0.4),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? AppColors.primary
+                                                : AppColors.outlineVariant,
+                                            width: isSelected ? 1.5 : 0.8,
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Icon(
+                                            StoreIcons.getIcon(iconName),
+                                            size: 20,
+                                            color: isSelected
+                                                ? AppColors.primary
+                                                : AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 12),
                           const Divider(
@@ -479,35 +475,42 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                           const SizedBox(height: 10),
                           Row(
                             children: [
-                              OutlinedButton.icon(
-                                onPressed: _pickFromGallery,
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: AppColors.surface,
-                                  foregroundColor: AppColors.textPrimary,
-                                  side: const BorderSide(
-                                    color: AppColors.outlineVariant,
-                                    width: 1.0,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 6,
-                                  ),
-                                  minimumSize: const Size(0, 34),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
                                 ),
-                                icon: const Icon(
-                                  Icons.photo_library_outlined,
-                                  size: 15,
-                                ),
-                                label: Text(
-                                  _selectedImagePath != null
-                                      ? context.l10n.changePhotoAction
-                                      : context.l10n.storeIconLabel,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
+                                child: OutlinedButton.icon(
+                                  onPressed: _pickFromGallery,
+                                  style: OutlinedButton.styleFrom(
+                                    backgroundColor: AppColors.surface,
+                                    foregroundColor: AppColors.textPrimary,
+                                    side: const BorderSide(
+                                      color: AppColors.outlineVariant,
+                                      width: 1.0,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    minimumSize: const Size(44, 44),
+                                    tapTargetSize: MaterialTapTargetSize.padded,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.photo_library_outlined,
+                                    size: 15,
+                                  ),
+                                  label: Text(
+                                    _selectedImagePath != null
+                                        ? context.l10n.changePhotoAction
+                                        : context.l10n.storeIconLabel,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -523,8 +526,8 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                                   onPressed: _removePhoto,
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(
-                                    minWidth: 32,
-                                    minHeight: 32,
+                                    minWidth: 44,
+                                    minHeight: 44,
                                   ),
                                 ),
                               ],

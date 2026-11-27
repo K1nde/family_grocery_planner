@@ -1,18 +1,34 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/shopping_item.dart';
 import '../../../models/shopping_list.dart';
+import '../../auth/providers/auth_providers.dart';
+import '../../family/presentation/providers/family_providers.dart';
 import '../data/items_repository.dart';
 import '../data/shopping_lists_repository.dart';
+import '../services/barcode_catalog_service.dart';
+
+/// Singleton-провайдер каталога и онлайн-поиска штрихкодов.
+final barcodeCatalogServiceProvider = Provider<BarcodeCatalogService>((ref) {
+  return BarcodeCatalogService();
+});
 
 /// Singleton-репозиторий товаров.
 final itemsRepositoryProvider = Provider<ItemsRepository>((ref) {
-  return ItemsRepository();
+  final repo = ItemsRepository(firestore: ref.watch(firestoreProvider));
+  ref.onDispose(repo.dispose);
+  return repo;
 });
 
 /// Singleton-репозиторий списков покупок.
 final shoppingListsRepositoryProvider = Provider<ShoppingListsRepository>((ref) {
-  return ShoppingListsRepository();
+  final repo = ShoppingListsRepository(
+    firestore: ref.watch(firestoreProvider),
+    itemsRepository: ref.watch(itemsRepositoryProvider),
+  );
+  ref.onDispose(repo.dispose);
+  return repo;
 });
 
 /// Стрим всех списков конкретной семьи.
@@ -39,16 +55,15 @@ final itemsByListStreamProvider = StreamProvider.autoDispose
   );
 });
 
-/// Стрим товаров активного списка. Пересоздаётся при смене `listId`.
-final itemsStreamProvider = StreamProvider.autoDispose
-    .family<List<ShoppingItem>, String>((ref, listId) {
-  final repo = ref.watch(itemsRepositoryProvider);
-  return repo.streamItemsByListId(listId);
-});
-
 class ActiveShoppingListNotifier extends Notifier<ShoppingList?> {
   @override
-  ShoppingList? build() => null;
+  ShoppingList? build() {
+    if (Firebase.apps.isNotEmpty) {
+      ref.watch(currentUserIdProvider);
+      ref.watch(currentFamilyIdProvider);
+    }
+    return null;
+  }
 
   void selectList(ShoppingList? list) {
     state = list;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/localization/locale_provider.dart';
 import '../../../../features/stores/providers/stores_provider.dart';
@@ -10,6 +11,7 @@ import '../../../theme/app_text_styles.dart';
 import '../controllers/settings_controller.dart';
 import '../stores_settings_screen.dart';
 import '../tags_settings_screen.dart';
+import 'currency_picker_sheet.dart';
 import 'language_picker_sheet.dart';
 import 'notification_settings_sheet.dart';
 import 'settings_dialogs.dart';
@@ -154,7 +156,7 @@ class SettingsCatalogsCard extends ConsumerWidget {
                     style: AppTextStyles.labelSmall.copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF787774),
+                      color: AppColors.textTertiary,
                     ),
                   ),
                 ),
@@ -181,7 +183,7 @@ class SettingsCatalogsCard extends ConsumerWidget {
                     style: AppTextStyles.labelSmall.copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF787774),
+                      color: AppColors.textTertiary,
                     ),
                   ),
                 ),
@@ -216,6 +218,7 @@ class _SettingsPreferencesCardState
   @override
   Widget build(BuildContext context) {
     final currentLocale = ref.watch(localeProvider);
+    final currentCurrency = ref.watch(currencyProvider);
     final languageLabel = currentLocale == null
         ? context.l10n.systemLanguage
         : (currentLocale.languageCode == 'ru'
@@ -280,7 +283,34 @@ class _SettingsPreferencesCardState
 
               const Divider(height: 1, thickness: 1, color: AppColors.divider),
 
-              // 2. Уведомления (Notion Yellow/Ochre)
+              // 2. Выбор валюты (Notion Teal)
+              _buildSettingsTile(
+                icon: Icons.payments_outlined,
+                iconColor: const Color(0xFF2B7A78),
+                iconBackgroundColor: const Color(0xFFE8F4F3),
+                title: context.l10n.currencySettingTitle,
+                subtitle: context.l10n.currencySettingSubtitle,
+                trailing: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F1EF),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    currentCurrency.pillLabel,
+                    style: AppTextStyles.labelSmall.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                onTap: () => showCurrencyPickerSheet(context, ref),
+              ),
+
+              const Divider(height: 1, thickness: 1, color: AppColors.divider),
+
+              // 3. Уведомления (Notion Yellow/Ochre)
               _buildSettingsTile(
                 icon: Icons.notifications_outlined,
                 iconColor: const Color(0xFFCB912F),

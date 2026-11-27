@@ -51,17 +51,29 @@ class GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
             ),
             const SizedBox(width: 8),
           ],
-          Text(
-            title,
-            style: AppTextStyles.bodyPrimary.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-              color: AppColors.textPrimary,
+          Flexible(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textScaler: MediaQuery.textScalerOf(context).clamp(
+                minScaleFactor: 0.85,
+                maxScaleFactor: 1.35,
+              ),
+              style: AppTextStyles.bodyPrimary.copyWith(
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
           const SizedBox(width: 6),
           Text(
             '($itemCount)',
+            textScaler: MediaQuery.textScalerOf(context).clamp(
+              minScaleFactor: 0.85,
+              maxScaleFactor: 1.35,
+            ),
             style: AppTextStyles.bodySecondary.copyWith(
               color: AppColors.textTertiary,
               fontSize: 12,

@@ -1,13 +1,16 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/items/providers/items_providers.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/icons/rounded_bar_chart_icon.dart';
+import '../../components/icons/rounded_list_icon.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
-import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../settings/settings_screen.dart';
 import '../statistics/statistics_screen.dart';
@@ -34,6 +37,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       }
       return;
     }
+    HapticFeedback.selectionClick();
     setState(() => _currentTabIndex = index);
   }
 
@@ -44,11 +48,12 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Основной экран со всеми вкладками и постоянным таб-баром
+        // Основной экран со всеми вкладками и плавающим таб-баром
         IgnorePointer(
           ignoring: activeShoppingList != null,
           child: Scaffold(
             backgroundColor: AppColors.background,
+            extendBody: true,
             body: NotionCrossFadeIndexedStack(
               index: _currentTabIndex,
               duration: const Duration(milliseconds: 140),
@@ -77,58 +82,126 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   Widget _buildBottomNavBar(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewPadding.bottom;
     final safeBottom =
-        bottomInset > 0 ? (bottomInset - 12.0).clamp(14.0, 24.0) : 10.0;
+        bottomInset > 0 ? (bottomInset - 8.0).clamp(12.0, 24.0) : 14.0;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(
-          top: BorderSide(
-            color: AppColors.divider,
-            width: 1,
-          ),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            AppColors.background.withValues(alpha: 0.0),
+            AppColors.background.withValues(alpha: 0.85),
+            AppColors.background,
+          ],
+          stops: const [0.0, 0.45, 1.0],
         ),
       ),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, safeBottom),
       child: Align(
         alignment: Alignment.bottomCenter,
         heightFactor: 1.0,
         child: ConstrainedBox(
           constraints: const BoxConstraints(
-            maxWidth: AppSpacing.maxContentWidth,
+            maxWidth: 380,
           ),
-          child: Padding(
-            padding: EdgeInsets.only(
-              top: 6,
-              bottom: safeBottom,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.textPrimary.withValues(alpha: 0.06),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: AppColors.textPrimary.withValues(alpha: 0.03),
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ],
             ),
-            child: SizedBox(
-              height: 48,
-              child: Row(
-                children: [
-                  _buildNavBarItem(
-                    index: 0,
-                    label: context.l10n.tabList,
-                    icon: Icons.checklist_rounded,
-                    activeIcon: Icons.checklist_rounded,
-                    badgeCount: 0,
-                  ),
-                  _buildNavBarItem(
-                    index: 1,
-                    label: context.l10n.tabStats,
-                    customIconBuilder: (context, color, isSelected) =>
-                        RoundedBarChartIcon(
-                      color: color,
-                      filled: isSelected,
-                      size: 24,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface.withValues(alpha: 0.86),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppColors.outlineVariant.withValues(alpha: 0.9),
+                      width: 1,
                     ),
                   ),
-                  _buildNavBarItem(
-                    index: 2,
-                    label: context.l10n.tabProfile,
-                    icon: Icons.person_outline_rounded,
-                    activeIcon: Icons.person_rounded,
+                  child: SizedBox(
+                    height: 54,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        const tabCount = 3;
+                        final tabWidth = constraints.maxWidth / tabCount;
+
+                        return Stack(
+                          children: [
+                            AnimatedPositionedDirectional(
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              start: _currentTabIndex * tabWidth,
+                              top: 0,
+                              bottom: 0,
+                              width: tabWidth,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF1F1EF)
+                                      .withValues(alpha: 0.92),
+                                  borderRadius: BorderRadius.circular(15),
+                                  border: Border.all(
+                                    color: AppColors.outlineVariant
+                                        .withValues(alpha: 0.5),
+                                    width: 0.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                _buildNavBarItem(
+                                  index: 0,
+                                  label: context.l10n.tabList,
+                                  customIconBuilder:
+                                      (context, color, isSelected) =>
+                                          RoundedListIcon(
+                                    color: color,
+                                    filled: isSelected,
+                                    size: 21,
+                                  ),
+                                  badgeCount: 0,
+                                ),
+                                _buildNavBarItem(
+                                  index: 1,
+                                  label: context.l10n.tabStats,
+                                  customIconBuilder: (context, color, isSelected) =>
+                                      RoundedBarChartIcon(
+                                    color: color,
+                                    filled: isSelected,
+                                    size: 21,
+                                  ),
+                                ),
+                                _buildNavBarItem(
+                                  index: 2,
+                                  label: context.l10n.tabProfile,
+                                  icon: Icons.person_outline_rounded,
+                                  activeIcon: Icons.person_rounded,
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -153,58 +226,68 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         ? customIconBuilder(context, color, isSelected)
         : Icon(
             isSelected ? activeIcon : icon,
-            size: 24,
+            size: 21,
             color: color,
           );
 
     return Expanded(
-      child: SpringyButton(
-        scaleDown: 0.96,
-        onTap: () => _onTabTapped(index),
-        child: ColoredBox(
-          color: Colors.transparent,
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Badge(
-                  isLabelVisible: badgeCount > 0,
-                  label: Text(
-                    '$badgeCount',
-                    style: AppTextStyles.authFooter.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                  backgroundColor: AppColors.error,
-                  child: SizedBox(
-                    width: 26,
-                    height: 26,
-                    child: Center(child: iconWidget),
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 150),
-                      style: AppFonts.body(
-                        fontSize: AppFontSizes.label,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                        color: color,
-                        letterSpacing: 0.1,
+      child: Semantics(
+        selected: isSelected,
+        button: true,
+        label: label,
+        child: SpringyButton(
+          scaleDown: 0.96,
+          onTap: () => _onTabTapped(index),
+          child: ColoredBox(
+            color: Colors.transparent,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Badge(
+                      isLabelVisible: badgeCount > 0,
+                      label: Text(
+                        '$badgeCount',
+                        style: AppTextStyles.authFooter.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      backgroundColor: AppColors.error,
+                      child: SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: Center(child: iconWidget),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 2),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: AnimatedDefaultTextStyle(
+                          duration: const Duration(milliseconds: 160),
+                          style: AppFonts.body(
+                            fontSize: 11.0,
+                            fontWeight:
+                                isSelected ? FontWeight.w600 : FontWeight.w500,
+                            color: color,
+                            letterSpacing: 0.05,
+                            height: 1.15,
+                          ),
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../../models/shopping_list.dart';
 import 'items_repository.dart';
@@ -11,19 +14,48 @@ class ShoppingListsRepository {
   })  : _firestore = firestore ?? FirebaseFirestore.instance,
         _itemsRepository = itemsRepository ?? ItemsRepository(firestore: firestore);
 
+  static const int _batchChunkSize = 400;
+
   final FirebaseFirestore _firestore;
   final ItemsRepository _itemsRepository;
+  final StreamController<({bool hasPendingWrites, bool isFromCache})>
+      _syncMetaController = StreamController.broadcast();
+  ({bool hasPendingWrites, bool isFromCache}) _lastSyncMeta =
+      (hasPendingWrites: false, isFromCache: false);
+
+  ({bool hasPendingWrites, bool isFromCache}) get currentSyncMeta =>
+      _lastSyncMeta;
+
+  Stream<({bool hasPendingWrites, bool isFromCache})> get syncMetaStream =>
+      _syncMetaController.stream;
+
+  void _emitMeta(SnapshotMetadata metadata) {
+    final next = (
+      hasPendingWrites: metadata.hasPendingWrites,
+      isFromCache: metadata.isFromCache,
+    );
+    if (next != _lastSyncMeta) {
+      _lastSyncMeta = next;
+      if (!_syncMetaController.isClosed) {
+        _syncMetaController.add(next);
+      }
+    }
+  }
+
+  void dispose() {
+    unawaited(_syncMetaController.close());
+  }
 
   CollectionReference<Map<String, dynamic>> _listsCol(String familyId) =>
       _firestore.collection('families').doc(familyId).collection('lists');
 
-  bool _migrationChecked = false;
+  final Set<String> _checkedFamilyIds = <String>{};
 
   /// Автоматическая миграция: если коллекция списков пуста, но в items есть товары,
   /// они переносятся в автоматически созданный список "old".
   Future<void> _checkAndMigrateOldItems(String familyId) async {
-    if (familyId.isEmpty || _migrationChecked) return;
-    _migrationChecked = true;
+    if (familyId.isEmpty || _checkedFamilyIds.contains(familyId)) return;
+    _checkedFamilyIds.add(familyId);
 
     try {
       final listsSnapshot = await _listsCol(familyId).limit(1).get();
@@ -64,13 +96,17 @@ class ShoppingListsRepository {
   /// Стрим всех списков конкретной семьи
   Stream<List<ShoppingList>> streamLists(String familyId) {
     if (familyId.isEmpty) return Stream.value([]);
-    _checkAndMigrateOldItems(familyId);
+    unawaited(_checkAndMigrateOldItems(familyId));
 
-    return _listsCol(familyId).snapshots().map((snap) {
-      final lists = snap.docs.map(_fromDoc).toList();
-      lists.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      return lists;
-    });
+    return _listsCol(familyId)
+        .snapshots(includeMetadataChanges: true)
+        .map((snap) {
+          _emitMeta(snap.metadata);
+          final lists = snap.docs.map(_fromDoc).toList();
+          lists.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+          return lists;
+        })
+        .distinct(listEquals);
   }
 
   /// Создание нового списка покупок
@@ -132,9 +168,13 @@ class ShoppingListsRepository {
           .collection('items')
           .where('listId', isEqualTo: listId);
       final itemsSnap = await itemsCol.get();
-      if (itemsSnap.docs.isNotEmpty) {
+      final docs = itemsSnap.docs;
+      for (var i = 0; i < docs.length; i += _batchChunkSize) {
+        final end = (i + _batchChunkSize < docs.length)
+            ? i + _batchChunkSize
+            : docs.length;
         final batch = _firestore.batch();
-        for (final doc in itemsSnap.docs) {
+        for (final doc in docs.sublist(i, end)) {
           batch.update(doc.reference, {
             'isDone': isDone,
             'updatedAt': FieldValue.serverTimestamp(),

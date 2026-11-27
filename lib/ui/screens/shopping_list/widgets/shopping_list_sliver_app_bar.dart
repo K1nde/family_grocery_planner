@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
@@ -141,11 +142,9 @@ class _ShoppingListSliverAppBarState
       _listNameController.text = current.name;
     }
 
-    return AppTopBar.wrapSliver(
-      context,
-      SliverAppBar(
-        toolbarHeight: AppTopBar.toolbarHeightFor(context),
-        leading: IconButton(
+    return SliverAppBar(
+      toolbarHeight: 48.0,
+      leading: IconButton(
         icon: const Icon(
           Icons.arrow_back_ios_new_rounded,
           size: 18,
@@ -190,8 +189,15 @@ class _ShoppingListSliverAppBarState
                     style: AppTextStyles.headlineSmall,
                     textAlign: TextAlign.center,
                     textCapitalization: TextCapitalization.sentences,
+                    maxLength: ShoppingList.maxNameLength,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(
+                        ShoppingList.maxNameLength,
+                      ),
+                    ],
                     decoration: const InputDecoration(
                       isDense: true,
+                      counterText: '',
                       contentPadding: EdgeInsets.symmetric(vertical: 4),
                       filled: false,
                       fillColor: Colors.transparent,
@@ -290,17 +296,10 @@ class _ShoppingListSliverAppBarState
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      floating: false,
-      snap: false,
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1.0),
-          child: Divider(
-            height: 1.0,
-            thickness: 1.0,
-            color: AppColors.divider,
-          ),
-        ),
-      ),
+      pinned: false,
+      floating: true,
+      snap: true,
+      bottom: const NotionSliverScrollUnderDivider(),
     );
   }
 }

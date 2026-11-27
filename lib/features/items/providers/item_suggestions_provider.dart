@@ -1,6 +1,11 @@
+import 'dart:ui' show Locale, PlatformDispatcher;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/locale_provider.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../models/shopping_item.dart';
+import '../utils/onboarding_starter_items.dart';
 import '../utils/product_icon_resolver.dart';
 import 'items_providers.dart';
 
@@ -23,79 +28,86 @@ class ItemSuggestion {
   final DateTime? lastUsedAt;
 }
 
-/// Базовый список популярных товаров для подсказок, если у семьи ещё нет истории.
-final List<ItemSuggestion> _defaultFamilyStaples = [
-  ItemSuggestion(
-    name: 'Молоко',
-    categoryInfo: ProductIconResolver.resolve('Молоко'),
-    storeKey: 'walmart',
-  ),
-  ItemSuggestion(
-    name: 'Хлеб',
-    categoryInfo: ProductIconResolver.resolve('Хлеб'),
-    storeKey: 'kroger',
-  ),
-  ItemSuggestion(
-    name: 'Яйца С0',
-    categoryInfo: ProductIconResolver.resolve('Яйца'),
-    storeKey: 'walmart',
-  ),
-  ItemSuggestion(
-    name: 'Сыр Российский',
-    categoryInfo: ProductIconResolver.resolve('Сыр'),
-    storeKey: 'kroger',
-  ),
-  ItemSuggestion(
-    name: 'Яблоки',
-    categoryInfo: ProductIconResolver.resolve('Яблоки'),
-    storeKey: 'walmart',
-  ),
-  ItemSuggestion(
-    name: 'Бананы',
-    categoryInfo: ProductIconResolver.resolve('Бананы'),
-    storeKey: 'walmart',
-  ),
-  ItemSuggestion(
-    name: 'Куриное филе',
-    categoryInfo: ProductIconResolver.resolve('Курица'),
-    storeKey: 'walmart',
-  ),
-  ItemSuggestion(
-    name: 'Чай черный',
-    categoryInfo: ProductIconResolver.resolve('Чай'),
-    storeKey: 'kroger',
-  ),
-  ItemSuggestion(
-    name: 'Кофе молотый',
-    categoryInfo: ProductIconResolver.resolve('Кофе'),
-    storeKey: 'walmart',
-  ),
-  ItemSuggestion(
-    name: 'Макароны',
-    categoryInfo: ProductIconResolver.resolve('Макароны'),
-    storeKey: 'walmart',
-  ),
-];
+/// Базовый список популярных товаров для подсказок на выбранном языке, если у семьи ещё нет истории.
+List<ItemSuggestion> _buildDefaultFamilyStaples(AppLocalizations l10n) => [
+      ItemSuggestion(
+        name: l10n.stapleMilk,
+        categoryInfo: ProductIconResolver.resolve(l10n.stapleMilk),
+        storeKey: 'walmart',
+      ),
+      ItemSuggestion(
+        name: l10n.stapleBread,
+        categoryInfo: ProductIconResolver.resolve(l10n.stapleBread),
+        storeKey: 'kroger',
+      ),
+      ItemSuggestion(
+        name: l10n.stapleEggs,
+        categoryInfo: ProductIconResolver.resolve(l10n.stapleEggs),
+        storeKey: 'walmart',
+      ),
+      ItemSuggestion(
+        name: l10n.stapleCheese,
+        categoryInfo: ProductIconResolver.resolve(l10n.stapleCheese),
+        storeKey: 'kroger',
+      ),
+      ItemSuggestion(
+        name: l10n.stapleApples,
+        categoryInfo: ProductIconResolver.resolve(l10n.stapleApples),
+        storeKey: 'walmart',
+      ),
+      ItemSuggestion(
+        name: l10n.stapleBananas,
+        categoryInfo: ProductIconResolver.resolve(l10n.stapleBananas),
+        storeKey: 'walmart',
+      ),
+      ItemSuggestion(
+        name: l10n.stapleChicken,
+        categoryInfo: ProductIconResolver.resolve(l10n.stapleChicken),
+        storeKey: 'walmart',
+      ),
+      ItemSuggestion(
+        name: l10n.stapleTea,
+        categoryInfo: ProductIconResolver.resolve(l10n.stapleTea),
+        storeKey: 'kroger',
+      ),
+      ItemSuggestion(
+        name: l10n.stapleCoffee,
+        categoryInfo: ProductIconResolver.resolve(l10n.stapleCoffee),
+        storeKey: 'walmart',
+      ),
+      ItemSuggestion(
+        name: l10n.staplePasta,
+        categoryInfo: ProductIconResolver.resolve(l10n.staplePasta),
+        storeKey: 'walmart',
+      ),
+    ];
 
 /// Провайдер подсказок товаров для конкретной семьи на основе всей истории покупок.
 final familyItemSuggestionsProvider =
     Provider.autoDispose.family<List<ItemSuggestion>, String>((ref, familyId) {
+  final selectedLocale = ref.watch(localeProvider);
+  final rawCode =
+      selectedLocale?.languageCode ?? PlatformDispatcher.instance.locale.languageCode;
+  final l10n = lookupAppLocalizations(Locale(rawCode == 'ru' ? 'ru' : 'en'));
+  final defaultStaples = _buildDefaultFamilyStaples(l10n);
+
   if (familyId.isEmpty) {
-    return _defaultFamilyStaples;
+    return defaultStaples;
   }
 
-  // Получаем текущие и исторические товары семьи
-  final itemsAsync = ref.watch(itemsStreamProvider(familyId));
+  // Переиспользуем общий семейный стрим товаров без дублирующей подписки.
+  final itemsAsync = ref.watch(familyAllItemsStreamProvider(familyId));
   final items = itemsAsync.value ?? <ShoppingItem>[];
 
   if (items.isEmpty) {
-    return _defaultFamilyStaples;
+    return defaultStaples;
   }
 
   // Агрегируем товары по нормализованному названию
   final Map<String, _AggregatedItem> aggregated = {};
 
   for (final item in items) {
+    if (OnboardingStarterItems.isOnboardingItem(item)) continue;
     final cleanName = item.name.trim();
     if (cleanName.isEmpty) continue;
     final key = cleanName.toLowerCase();
@@ -148,7 +160,7 @@ final familyItemSuggestionsProvider =
   // Если в истории меньше 4 товаров, дополняем базовыми подсказками
   if (suggestions.length < 4) {
     final existingNames = suggestions.map((s) => s.name.toLowerCase()).toSet();
-    for (final staple in _defaultFamilyStaples) {
+    for (final staple in defaultStaples) {
       if (!existingNames.contains(staple.name.toLowerCase())) {
         suggestions.add(staple);
       }

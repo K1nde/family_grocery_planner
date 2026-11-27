@@ -12,25 +12,21 @@ import '../../../../features/family/presentation/providers/family_providers.dart
 import '../../../../features/items/providers/items_providers.dart';
 import '../../../../models/family.dart';
 import '../../../components/dialogs/confirm_dialog.dart';
+import '../../../theme/app_avatars.dart';
 
 /// Контроллер настроек приложения и профиля пользователя.
 /// Управляет пуш-уведомлениями, выбором аватара и действиями аккаунта/семьи.
 class SettingsController extends ChangeNotifier {
-  SettingsController() {
+  SettingsController({FirebaseFirestore? firestore}) : _firestore = firestore {
     loadNotificationPreferences();
   }
 
+  final FirebaseFirestore? _firestore;
+
   // Пресеты аватаров профиля
-  static const List<IconData> presetAvatars = [
-    Icons.face_rounded,
-    Icons.face_3_rounded,
-    Icons.face_4_rounded,
-    Icons.face_5_rounded,
-    Icons.face_6_rounded,
-    Icons.sentiment_very_satisfied_rounded,
-    Icons.pets_rounded,
-    Icons.auto_awesome_rounded,
-  ];
+  static const List<IconData> presetAvatars = AppAvatars.presets;
+
+  static const int maxDisplayNameLength = 24;
 
   File? customAvatarFile;
   int selectedPresetAvatar = 0;
@@ -126,29 +122,54 @@ class SettingsController extends ChangeNotifier {
     }
   }
 
-  Future<void> selectPresetAvatar(int index, {String? userId}) async {
+  Future<void> selectPresetAvatar(
+    int index, {
+    String? userId,
+    VoidCallback? onError,
+  }) async {
     customAvatarFile = null;
     selectedPresetAvatar = index;
     notifyListeners();
     if (userId != null) {
-      await saveAvatarToDatabase(index, userId: userId);
+      await saveAvatarToDatabase(
+        index,
+        userId: userId,
+        onError: onError,
+      );
     }
   }
 
-  Future<void> saveAvatarToDatabase(int avatarIndex, {required String userId}) async {
+  Future<void> saveAvatarToDatabase(
+    int avatarIndex, {
+    required String userId,
+    VoidCallback? onError,
+  }) async {
     try {
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .update({
+      final db = _firestore ?? FirebaseFirestore.instance;
+      await db.collection('users').doc(userId).update({
         'avatarIndex': avatarIndex,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-    } catch (_) {}
+    } catch (_) {
+      onError?.call();
+    }
   }
 
   Future<void> copyInviteCode(BuildContext context, String code) async {
     await Clipboard.setData(ClipboardData(text: code));
+  }
+
+  Future<void> updateDisplayName({
+    required String userId,
+    required String newName,
+  }) async {
+    final trimmed = newName.trim();
+    if (userId.isEmpty || trimmed.isEmpty) return;
+    final db = _firestore ?? FirebaseFirestore.instance;
+    await db.collection('users').doc(userId).update({
+      'displayName': trimmed,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   Future<void> updateFamilyName({
@@ -157,9 +178,7 @@ class SettingsController extends ChangeNotifier {
     required String newName,
   }) async {
     if (newName.trim().isEmpty) return;
-    try {
-      await ref.read(familyRepositoryProvider).updateFamilyName(familyId, newName);
-    } catch (_) {}
+    await ref.read(familyRepositoryProvider).updateFamilyName(familyId, newName);
   }
 
   Future<void> signOut(BuildContext context, WidgetRef ref) async {

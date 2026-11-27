@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../features/stores/models/branded_store_spec.dart';
 import '../../../features/stores/providers/stores_provider.dart';
 import '../../../features/stores/services/stores_service.dart';
 import '../../theme/app_colors.dart';
@@ -90,12 +91,12 @@ class StoreBadge extends ConsumerWidget {
   final bool expand;
 
   static const List<(Color bg, Color fg)> _customStorePastels = [
-    (Color(0xFFEDF3EC), Color(0xFF448361)), // Notion Green
-    (Color(0xFFE7F3F8), Color(0xFF337EA9)), // Notion Blue
-    (Color(0xFFF4F0F7), Color(0xFF9065B0)), // Notion Purple
-    (Color(0xFFFBF3DB), Color(0xFFCB912F)), // Notion Yellow
-    (Color(0xFFF9F0F5), Color(0xFFC14C8A)), // Notion Pink
-    (Color(0xFFF4EEEE), Color(0xFF9F6B53)), // Notion Brown
+    (AppColors.notionGreenBg, AppColors.notionGreen),
+    (AppColors.notionBlueBg, AppColors.notionBlue),
+    (AppColors.notionPurpleBg, AppColors.notionPurple),
+    (AppColors.notionYellowBg, AppColors.notionYellow),
+    (AppColors.notionPinkBg, AppColors.notionPink),
+    (AppColors.notionBrownBg, AppColors.notionBrown),
   ];
 
   bool _isCustomNamedStore(String? clean) {
@@ -109,17 +110,27 @@ class StoreBadge extends ConsumerWidget {
 
   (Color bg, Color fg) _resolveColors(String? resolvedName) {
     final clean = resolvedName?.trim().toLowerCase();
-    if (clean == 'walmart' || (clean == null && store == StoreType.walmart)) {
-      return (const Color(0xFFE7F3F8), const Color(0xFF337EA9));
+    final branded = BrandedStoreCatalog.findByName(clean);
+    if (branded != null) {
+      return (branded.badgeBgColor, branded.badgeFgColor);
     }
-    if (clean == 'kroger' || (clean == null && store == StoreType.kroger)) {
-      return (const Color(0xFFF4F0F7), const Color(0xFF9065B0));
+    if (clean == null && store == StoreType.walmart) {
+      return (
+        BrandedStoreCatalog.walmart.badgeBgColor,
+        BrandedStoreCatalog.walmart.badgeFgColor,
+      );
+    }
+    if (clean == null && store == StoreType.kroger) {
+      return (
+        BrandedStoreCatalog.kroger.badgeBgColor,
+        BrandedStoreCatalog.kroger.badgeFgColor,
+      );
     }
     if (_isCustomNamedStore(clean)) {
       final hash = clean!.codeUnits.fold<int>(0, (acc, c) => acc * 31 + c).abs();
       return _customStorePastels[hash % _customStorePastels.length];
     }
-    return (const Color(0xFFF1F1EF), const Color(0xFF787774));
+    return (AppColors.notionWarmGreyBg, AppColors.textTertiary);
   }
 
   @override
@@ -213,6 +224,10 @@ class StoreBadge extends ConsumerWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                textScaler: MediaQuery.textScalerOf(context).clamp(
+                  minScaleFactor: 0.85,
+                  maxScaleFactor: 1.3,
+                ),
                 style: labelStyle,
               ),
       ),

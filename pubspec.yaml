@@ -40,9 +40,7 @@ dependencies:
   firebase_auth: ^6.5.7
   cloud_firestore: ^6.8.0
   flutter_riverpod: ^3.4.2
-  async: ^2.11.0 # Добавьте эту строку, если пакета нет
   go_router: ^17.5.0
-  uuid: ^4.6.0
   intl: ^0.20.3
   shared_preferences:  ^2.3.2
   font_awesome_flutter: ^11.0.0
@@ -53,6 +51,7 @@ dependencies:
   mobile_scanner: ^7.4.0
   animated_list_plus: ^0.5.2
   cloud_functions: ^6.5.1
+  firebase_app_check: ^0.4.9
   google_sign_in: ^6.2.2
 dev_dependencies:
   flutter_test:

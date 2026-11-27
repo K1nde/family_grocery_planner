@@ -1,13 +1,52 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/currency/currency_provider.dart';
+import '../../../../core/localization/locale_provider.dart';
 import '../../../../core/utils/user_display_name.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../models/family.dart';
 import '../../../auth/providers/auth_providers.dart';
+import '../../../auth/providers/pending_invite_provider.dart';
 import '../../../items/providers/items_providers.dart';
+import '../../../stores/providers/stores_provider.dart';
+import '../../../tags/providers/tags_provider.dart';
+import '../../../tags/services/tags_service.dart';
 import '../../data/family_activity_repository.dart';
 import '../../domain/family_exceptions.dart';
 import '../providers/family_providers.dart';
+
+/// Типизированные ошибки создания и вступления в семью для локализации в UI.
+enum FamilySetupErrorCode {
+  authRequired,
+  createFailed,
+  invalidInviteCode,
+  inviteNotFound,
+  alreadyMember,
+  joinFailed,
+  unexpected,
+}
+
+extension FamilySetupErrorCodeExt on FamilySetupErrorCode {
+  String localizedMessage(AppLocalizations l10n) {
+    switch (this) {
+      case FamilySetupErrorCode.authRequired:
+        return l10n.familyAuthRequired;
+      case FamilySetupErrorCode.createFailed:
+        return l10n.familyCreateFailed;
+      case FamilySetupErrorCode.invalidInviteCode:
+        return l10n.familyJoinInvalidCode;
+      case FamilySetupErrorCode.inviteNotFound:
+        return l10n.familyInviteNotFound;
+      case FamilySetupErrorCode.alreadyMember:
+        return l10n.familyAlreadyMember;
+      case FamilySetupErrorCode.joinFailed:
+        return l10n.familyJoinFailed;
+      case FamilySetupErrorCode.unexpected:
+        return l10n.unexpectedError;
+    }
+  }
+}
 
 // ============================================================
 // Create Family
@@ -15,7 +54,7 @@ import '../providers/family_providers.dart';
 
 class CreateFamilyState {
   final bool isLoading;
-  final String? error;
+  final FamilySetupErrorCode? error;
   final Family? createdFamily;
 
   const CreateFamilyState({
@@ -26,7 +65,7 @@ class CreateFamilyState {
 
   CreateFamilyState copyWith({
     bool? isLoading,
-    String? error,
+    FamilySetupErrorCode? error,
     Family? createdFamily,
     bool clearError = false,
     bool clearFamily = false,
@@ -45,10 +84,9 @@ class CreateFamilyNotifier extends Notifier<CreateFamilyState> {
 
   Future<void> createFamily(String name) async {
     final userId = ref.read(currentUserIdProvider);
-    debugPrint('🔍 CreateFamily: userId = $userId');
 
     if (userId == null) {
-      state = state.copyWith(error: 'User must be authenticated to create family');
+      state = state.copyWith(error: FamilySetupErrorCode.authRequired);
       return;
     }
 
@@ -56,25 +94,44 @@ class CreateFamilyNotifier extends Notifier<CreateFamilyState> {
     state = state.copyWith(isLoading: true, clearError: true);
 
     try {
-      // createFamily теперь возвращает Family, а не String
-      final family = await repository.createFamily(name, userId);
-      debugPrint('🔍 CreateFamily: family created, id = ${family.id}');
-
+      final selectedLocale = ref.read(localeProvider);
+      final initialStores = await ref
+          .read(storesServiceProvider)
+          .resolveDefaultStoreNames(locale: selectedLocale);
+      final initialTags = TagsService.buildDefaultTags(
+        locale: selectedLocale,
+      ).map((t) => t.toJson()).toList();
+      final selectedCurrencyCode = ref.read(currencyProvider).code;
+      final family = await repository.createFamily(
+        name,
+        userId,
+        initialStores: initialStores,
+        initialTags: initialTags,
+        currency: selectedCurrencyCode,
+      );
       await repository.linkUserToFamily(userId, family.id);
-      debugPrint('🔍 CreateFamily: user linked successfully');
-
+      await ref.read(storesServiceProvider).saveLocalCustomStores(initialStores);
+      await ref.read(tagsServiceProvider).saveLocalCustomTags(initialTags);
+      ref.invalidate(customStoresProvider);
+      ref.invalidate(customTagsProvider);
+      ref.invalidate(storeRenamesProvider);
+      await ref.read(pendingInviteCodeProvider.notifier).clear();
       state = state.copyWith(isLoading: false, createdFamily: family);
     } on FamilyRepositoryException catch (e) {
-      debugPrint('❌ CreateFamily: $e');
+      if (kDebugMode) {
+        debugPrint('❌ CreateFamily: $e');
+      }
       state = state.copyWith(
         isLoading: false,
-        error: 'Could not create family. Please try again.',
+        error: FamilySetupErrorCode.createFailed,
       );
     } catch (e, stackTrace) {
-      debugPrint('❌ CreateFamily: Unexpected error: $e\n$stackTrace');
+      if (kDebugMode) {
+        debugPrint('❌ CreateFamily: Unexpected error: $e\n$stackTrace');
+      }
       state = state.copyWith(
         isLoading: false,
-        error: 'Unexpected error occurred.',
+        error: FamilySetupErrorCode.unexpected,
       );
     }
   }
@@ -92,7 +149,7 @@ final createFamilyProvider = NotifierProvider.autoDispose<
 
 class JoinFamilyState {
   final bool isLoading;
-  final String? error;
+  final FamilySetupErrorCode? error;
   final Family? joinedFamily;
 
   const JoinFamilyState({
@@ -103,7 +160,7 @@ class JoinFamilyState {
 
   JoinFamilyState copyWith({
     bool? isLoading,
-    String? error,
+    FamilySetupErrorCode? error,
     Family? joinedFamily,
     bool clearError = false,
     bool clearFamily = false,
@@ -122,10 +179,9 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
 
   Future<void> joinFamily(String code) async {
     final userId = ref.read(currentUserIdProvider);
-    debugPrint('🔍 JoinFamily: userId = $userId, code = $code');
 
     if (userId == null) {
-      state = state.copyWith(error: 'User must be authenticated to join family');
+      state = state.copyWith(error: FamilySetupErrorCode.authRequired);
       return;
     }
 
@@ -134,22 +190,19 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
     state = state.copyWith(isLoading: true, clearError: true);
 
     try {
-      // 1. Добавляем пользователя в memberIds семьи
-      debugPrint('🔍 JoinFamily: joining family...');
-      await repository.joinFamilyByInviteCode(code, userId);
-      debugPrint('🔍 JoinFamily: joined to family');
+      // 1. Добавляем пользователя в memberIds и получаем объект семьи за один поток
+      final family = await repository.joinFamilyByInviteCode(code, userId);
 
-      // 2. Получаем семью (теперь возвращает Family, а не String)
-      final family = await repository.getFamilyByInviteCode(code);
-      debugPrint('🔍 JoinFamily: family id = ${family.id}');
-
-      // 3. Привязываем пользователя к новой семье
-      debugPrint('🔍 JoinFamily: linking user to family...');
+      // 2. Привязываем пользователя к новой семье и очищаем кеш прошлой семьи
       await repository.linkUserToFamily(userId, family.id);
       ref.read(activeShoppingListProvider.notifier).clear();
-      debugPrint('🔍 JoinFamily: user linked successfully');
+      await ref.read(storesServiceProvider).clearLocalCache();
+      await ref.read(tagsServiceProvider).clearLocalCache();
+      ref.invalidate(storeRenamesProvider);
+      ref.invalidate(customStoresProvider);
+      ref.invalidate(customTagsProvider);
 
-      // 4. Аккуратно выводим пользователя из прежней семьи (с передачей прав ownerId)
+      // 3. Аккуратно выводим пользователя из прежней семьи (с передачей прав ownerId)
       if (previousFamilyId != null &&
           previousFamilyId.isNotEmpty &&
           previousFamilyId != family.id) {
@@ -159,7 +212,11 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
             userId: userId,
             clearUserFamilyId: false,
           );
-        } catch (_) {}
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('⚠️ JoinFamily: failed to leave previous family: $e');
+          }
+        }
       }
 
       // 4. Логируем событие для уведомлений семьи
@@ -179,29 +236,33 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
     } on InvalidInviteCodeException {
       state = state.copyWith(
         isLoading: false,
-        error: 'Enter the 6-character invite code',
+        error: FamilySetupErrorCode.invalidInviteCode,
       );
     } on FamilyNotFoundException {
       state = state.copyWith(
         isLoading: false,
-        error: 'Invite code not found. Check the code and try again.',
+        error: FamilySetupErrorCode.inviteNotFound,
       );
     } on AlreadyMemberException {
       state = state.copyWith(
         isLoading: false,
-        error: 'You\'re already part of this family.',
+        error: FamilySetupErrorCode.alreadyMember,
       );
     } on FamilyRepositoryException catch (e) {
-      debugPrint('❌ JoinFamily: FamilyRepositoryException: $e');
+      if (kDebugMode) {
+        debugPrint('❌ JoinFamily: FamilyRepositoryException: $e');
+      }
       state = state.copyWith(
         isLoading: false,
-        error: 'Could not join family. Try again.',
+        error: FamilySetupErrorCode.joinFailed,
       );
     } catch (e, stackTrace) {
-      debugPrint('❌ JoinFamily: Unexpected error: $e\n$stackTrace');
+      if (kDebugMode) {
+        debugPrint('❌ JoinFamily: Unexpected error: $e\n$stackTrace');
+      }
       state = state.copyWith(
         isLoading: false,
-        error: 'Unexpected error occurred.',
+        error: FamilySetupErrorCode.unexpected,
       );
     }
   }

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../../models/shopping_item.dart';
 import '../../stores/services/stores_service.dart';
@@ -7,7 +10,36 @@ class ItemsRepository {
   ItemsRepository({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
+  static const int _batchChunkSize = 400;
+
   final FirebaseFirestore _firestore;
+  final StreamController<({bool hasPendingWrites, bool isFromCache})>
+      _syncMetaController = StreamController.broadcast();
+  ({bool hasPendingWrites, bool isFromCache}) _lastSyncMeta =
+      (hasPendingWrites: false, isFromCache: false);
+
+  ({bool hasPendingWrites, bool isFromCache}) get currentSyncMeta =>
+      _lastSyncMeta;
+
+  Stream<({bool hasPendingWrites, bool isFromCache})> get syncMetaStream =>
+      _syncMetaController.stream;
+
+  void _emitMeta(SnapshotMetadata metadata) {
+    final next = (
+      hasPendingWrites: metadata.hasPendingWrites,
+      isFromCache: metadata.isFromCache,
+    );
+    if (next != _lastSyncMeta) {
+      _lastSyncMeta = next;
+      if (!_syncMetaController.isClosed) {
+        _syncMetaController.add(next);
+      }
+    }
+  }
+
+  void dispose() {
+    unawaited(_syncMetaController.close());
+  }
 
   /// Ссылка на подколлекцию товаров семьи: /families/{familyId}/items
   CollectionReference<Map<String, dynamic>> _itemsCol(String familyId) =>
@@ -38,6 +70,30 @@ class ItemsRepository {
 
     await docRef.set(dataWithId);
     return docId;
+  }
+
+  /// Пакетное добавление товаров (с автоматическим разбиением по 400 записей).
+  Future<void> addItemsBatch(List<ShoppingItem> items) async {
+    if (items.isEmpty) return;
+    for (var i = 0; i < items.length; i += _batchChunkSize) {
+      final end = (i + _batchChunkSize < items.length)
+          ? i + _batchChunkSize
+          : items.length;
+      final chunk = items.sublist(i, end);
+      final batch = _firestore.batch();
+      for (final item in chunk) {
+        final familyId = _resolveFamilyId(item);
+        final col = _itemsCol(familyId);
+        final docRef = item.id.isNotEmpty ? col.doc(item.id) : col.doc();
+        final ts = Timestamp.fromDate(item.updatedAt);
+        final data = _toData(item, isNew: false)
+          ..['id'] = docRef.id
+          ..['createdAt'] = ts
+          ..['updatedAt'] = ts;
+        batch.set(docRef, data);
+      }
+      await batch.commit();
+    }
   }
 
   Future<void> updateItem(ShoppingItem item) async {
@@ -83,12 +139,20 @@ class ItemsRepository {
     });
   }
 
-  Stream<List<ShoppingItem>> streamItemsByFamilyId(String familyId) {
+  Stream<List<ShoppingItem>> streamItemsByFamilyId(
+    String familyId, {
+    int limit = 200,
+  }) {
     if (familyId.isEmpty) return Stream.value([]);
     return _itemsCol(familyId)
         .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs.map(_fromDoc).toList(growable: false))
+        .limit(limit)
+        .snapshots(includeMetadataChanges: true)
+        .map((snapshot) {
+          _emitMeta(snapshot.metadata);
+          return snapshot.docs.map(_fromDoc).toList(growable: false);
+        })
+        .distinct(listEquals)
         .handleError((_) => <ShoppingItem>[]);
   }
 
@@ -96,16 +160,20 @@ class ItemsRepository {
   Stream<List<ShoppingItem>> streamItemsByList({
     required String familyId,
     required String listId,
+    int limit = 500,
   }) {
     if (familyId.isEmpty || listId.isEmpty) return Stream.value([]);
     return _itemsCol(familyId)
         .where('listId', isEqualTo: listId)
-        .snapshots()
+        .limit(limit)
+        .snapshots(includeMetadataChanges: true)
         .map((snapshot) {
+          _emitMeta(snapshot.metadata);
           final items = snapshot.docs.map(_fromDoc).toList();
           items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
           return items;
-        });
+        })
+        .distinct(listEquals);
   }
 
   /// Удаление всех товаров списка
@@ -117,11 +185,17 @@ class ItemsRepository {
       final query = await _itemsCol(familyId)
           .where('listId', isEqualTo: listId)
           .get();
-      final batch = _firestore.batch();
-      for (final doc in query.docs) {
-        batch.delete(doc.reference);
+      final docs = query.docs;
+      for (var i = 0; i < docs.length; i += _batchChunkSize) {
+        final end = (i + _batchChunkSize < docs.length)
+            ? i + _batchChunkSize
+            : docs.length;
+        final batch = _firestore.batch();
+        for (final doc in docs.sublist(i, end)) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
       }
-      await batch.commit();
     } catch (_) {}
   }
 
@@ -233,10 +307,14 @@ class ItemsRepository {
     return docRef.id;
   }
 
-  Stream<List<Map<String, dynamic>>> streamTransactions(String familyId) {
+  Stream<List<Map<String, dynamic>>> streamTransactions(
+    String familyId, {
+    int limit = 100,
+  }) {
     if (familyId.isEmpty) return Stream.value([]);
     return _transactionsCol(familyId)
         .orderBy('createdAt', descending: true)
+        .limit(limit)
         .snapshots()
         .map((snap) => snap.docs.map((doc) => doc.data()).toList());
   }

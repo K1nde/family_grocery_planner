@@ -1,6 +1,8 @@
 import 'firestore_date.dart';
 
 class ShoppingList {
+  static const int maxNameLength = 24;
+
   const ShoppingList({
     required this.id,
     required this.familyId,

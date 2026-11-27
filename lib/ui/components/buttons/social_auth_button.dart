@@ -11,10 +11,10 @@ class SocialAuthButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.minHeight = 42,
+    this.minHeight = 38,
     this.padding = const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: AppSpacing.sm,
+      horizontal: 12,
+      vertical: 7,
     ),
   });
 
@@ -30,6 +30,7 @@ class SocialAuthButton extends StatelessWidget {
       button: true,
       label: label,
       child: SpringyButton(
+        scaleDown: 0.97,
         onTap: onTap,
         child: Container(
           constraints: BoxConstraints(minHeight: minHeight),
@@ -46,12 +47,20 @@ class SocialAuthButton extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 18, color: AppColors.textDark),
+                Icon(
+                  icon,
+                  size: icon == Icons.g_mobiledata ? 20 : 16,
+                  color: AppColors.textPrimary,
+                ),
                 const SizedBox(width: AppSpacing.xs + 2),
                 Flexible(
                   child: Text(
                     label,
-                    style: AppTextStyles.authSocialButton,
+                    style: AppTextStyles.authSocialButton.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

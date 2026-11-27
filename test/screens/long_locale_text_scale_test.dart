@@ -171,7 +171,7 @@ void main() {
     expect(find.text('Walmart'), findsOneWidget);
     expect(find.text('Молочное'), findsOneWidget);
     expect(find.text('2 шт.'), findsOneWidget);
-    expect(find.text('Александр'), findsOneWidget);
+    expect(find.byTooltip('Александр'), findsOneWidget);
 
     expect(find.text('Без магазина'), findsNothing);
     expect(find.text('Без тега'), findsNothing);
@@ -179,7 +179,7 @@ void main() {
     expect(find.byType(StoreOffIcon), findsOneWidget);
     expect(find.byIcon(Icons.label_off_outlined), findsOneWidget);
     expect(find.text('1 шт.'), findsOneWidget);
-    expect(find.text('Член семьи'), findsOneWidget);
+    expect(find.byTooltip('Член семьи'), findsOneWidget);
 
     final tiles = find.byType(ShoppingItemTile);
     expect(tiles, findsNWidgets(2));
@@ -196,9 +196,8 @@ void main() {
     final tile1QtySlot = tester.getRect(
       find.ancestor(of: find.text('2 шт.'), matching: find.byType(Container)).first,
     );
-    final tile1AuthorSlot = tester.getRect(
-      find.ancestor(of: find.text('Александр'), matching: find.byType(Row)).first,
-    );
+    final tile1AuthorSlot = tester.getRect(find.byTooltip('Александр'));
+    expect(tile1AuthorSlot.size, const Size(24, 24));
 
     final tile2StoreSlot = tester.getRect(
       find
@@ -219,9 +218,8 @@ void main() {
     final tile2QtySlot = tester.getRect(
       find.ancestor(of: find.text('1 шт.'), matching: find.byType(Container)).first,
     );
-    final tile2AuthorSlot = tester.getRect(
-      find.ancestor(of: find.text('Член семьи'), matching: find.byType(Row)).first,
-    );
+    final tile2AuthorSlot = tester.getRect(find.byTooltip('Член семьи'));
+    expect(tile2AuthorSlot.size, const Size(24, 24));
 
     // Single horizontal row: strictly left-to-right on the same Y band
     expect(tile1Store.top, greaterThanOrEqualTo(tile1StoreSlot.top));
@@ -1008,7 +1006,7 @@ void main() {
     );
 
     SharedPreferences.setMockInitialValues({
-      'pref_custom_stores': ['Магнит', 'АшанСити'],
+      'pref_custom_stores': ['Walmart', 'Kroger', 'Магнит', 'АшанСити'],
       'pref_custom_tags': [tag1.toJson(), tag2.toJson(), tag3.toJson()],
     });
 
@@ -1339,5 +1337,221 @@ void main() {
     await tester.drag(foregroundFinder, const Offset(0, 450));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Main content widgets handle long Russian strings at textScaleFactor 2.0 without overflow on 360px width',
+      (tester) async {
+    final testList = ShoppingList(
+      id: 'list_scale_2',
+      familyId: 'family_123',
+      name:
+          'Огромный список покупок к новогоднему семейному праздничному ужину на 20 человек',
+      createdBy: 'user_1',
+      createdAt: DateTime(2026, 1, 1),
+      updatedAt: DateTime(2026, 1, 1),
+    );
+
+    // 1. ShoppingListCard + ShoppingItemTile + ShoppingListFilterBar
+    final sampleItems = <ShoppingItem>[
+      ShoppingItem(
+        id: '1',
+        listId: 'list_scale_2',
+        familyId: 'family_123',
+        name: 'Молоко',
+        storeKey: 'walmart',
+        quantity: 2,
+        estimatedPrice: 3.50,
+        addedBy: 'user_1',
+        updatedAt: DateTime(2026, 1, 1),
+      ),
+    ];
+
+    await tester.pumpWidget(
+      buildTestApp(
+        screenWidth: 360.0,
+        textScaleFactor: 2.0,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ShoppingListCard(
+                list: testList,
+                totalItems: 88,
+                purchasedItems: 42,
+                totalCost: 14890.50,
+                authorAvatarIndices: const [0, 1, 2],
+                onTap: () {},
+                onEdit: () {},
+              ),
+              const SizedBox(height: 8),
+              ShoppingItemTile(
+                name:
+                    'Органический цельнозерновой безглютеновый хлеб из пророщенных зерен ржи с кунжутом',
+                store: StoreType.other,
+                storeName: 'Гипермаркет Ашан Сити ТЦ Капитолий',
+                quantity: 125,
+                status: ShoppingItemStatus.planned,
+                tagName: 'Специальное диетическое и органическое питание',
+                tagColor: 0xFF2196F3,
+                estimatedPrice: 9999.99,
+                note:
+                    'Обязательно проверить дату изготовления на заднем торце упаковки',
+                addedBy: 'Константин Константинопольский',
+                authorIcon: Icons.face_rounded,
+                onTap: () {},
+                onToggle: () {},
+              ),
+              const SizedBox(height: 8),
+              ShoppingListFilterBar(
+                items: sampleItems,
+                allStores: const [],
+                currentGrouping: GroupingMode.store,
+                onGroupingChanged: (_) {},
+                selectedStores: const {'walmart', 'kroger', 'custom_store_1'},
+                selectedTags: const {'dairy', 'bakery'},
+                selectedAuthors: const {'user_1', 'user_2'},
+                onStoresChanged: (_) {},
+                onTagsChanged: (_) {},
+                onAuthorsChanged: (_) {},
+                onResetFilters: () {},
+                totalListPrice: 12450.99,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'Cards and filter bar must not overflow at textScaleFactor 2.0',
+    );
+
+    // 2. GroupHeaderDelegate + ShoppingListSliverAppBar
+    await tester.pumpWidget(
+      buildTestApp(
+        screenWidth: 360.0,
+        textScaleFactor: 2.0,
+        child: CustomScrollView(
+          slivers: [
+            ShoppingListSliverAppBar(
+              shoppingList: testList,
+              onNavigateBack: () {},
+            ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: GroupHeaderDelegate(
+                title:
+                    'Очень длинное название категории или магазина продуктов',
+                dotColor: const Color(0xFF4CAF50),
+                itemCount: 128,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.takeException(),
+      isNull,
+      reason:
+          'ShoppingListSliverAppBar and GroupHeaderDelegate must not overflow at textScaleFactor 2.0',
+    );
+
+    // 3. SmartActionDock
+    final controller = TextEditingController(
+      text: 'Длинное наименование товара на русском языке',
+    );
+    final focusNode = FocusNode();
+    addTearDown(() {
+      controller.dispose();
+      focusNode.dispose();
+    });
+
+    await tester.pumpWidget(
+      buildTestApp(
+        screenWidth: 360.0,
+        textScaleFactor: 2.0,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            SmartActionDock(
+              controller: controller,
+              focusNode: focusNode,
+              hasInlineText: true,
+              isInlineAddFocused: true,
+              quickQuantity: 15,
+              quickStoreName: 'Гипермаркет Ашан Сити ТЦ Капитолий',
+              quickTag: const ItemTag(
+                id: 'tag_1',
+                name: 'Специальное диетическое питание',
+                colorValue: 0xFF4CAF50,
+              ),
+              onQuantityChanged: (_) {},
+              onStoreChanged: (_) {},
+              onTagChanged: (_) {},
+              onResetAll: () {},
+              onQuickAdd: (_) {},
+              onOpenFullForm: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'SmartActionDock must not overflow at textScaleFactor 2.0',
+    );
+
+    // 4. SyncStatusBanner
+    await tester.pumpWidget(
+      buildTestApp(
+        screenWidth: 360.0,
+        textScaleFactor: 2.0,
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SyncStatusBanner(statusOverride: SyncStatus.offline),
+            SyncStatusBanner(statusOverride: SyncStatus.syncing),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'SyncStatusBanner must not overflow at textScaleFactor 2.0',
+    );
+
+    // 5. InviteScreen
+    final family = Family(
+      id: 'fam_qr_2',
+      name: 'Очень большая дружная семья Константинопольских на выходных',
+      ownerId: 'user_1',
+      memberIds: const ['user_1'],
+      inviteCode: 'K4T9LZ',
+      createdAt: DateTime(2026, 1, 1),
+    );
+
+    await tester.pumpWidget(
+      buildTestApp(
+        screenWidth: 360.0,
+        textScaleFactor: 2.0,
+        child: InviteScreen(family: family),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'InviteScreen must not overflow at textScaleFactor 2.0',
+    );
   });
 }

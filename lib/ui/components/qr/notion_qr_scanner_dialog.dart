@@ -40,10 +40,8 @@ class NotionQrScannerDialog extends StatefulWidget {
   State<NotionQrScannerDialog> createState() => _NotionQrScannerDialogState();
 }
 
-class _NotionQrScannerDialogState extends State<NotionQrScannerDialog>
-    with SingleTickerProviderStateMixin {
+class _NotionQrScannerDialogState extends State<NotionQrScannerDialog> {
   late final MobileScannerController _scannerController;
-  late final AnimationController _laserController;
   bool _resolved = false;
   String? _invalidError;
   DateTime? _lastInvalidTime;
@@ -54,15 +52,10 @@ class _NotionQrScannerDialogState extends State<NotionQrScannerDialog>
     _scannerController = MobileScannerController(
       formats: const [BarcodeFormat.qrCode],
     );
-    _laserController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat(reverse: true);
   }
 
   @override
   void dispose() {
-    _laserController.dispose();
     _scannerController.dispose();
     super.dispose();
   }
@@ -191,40 +184,9 @@ class _NotionQrScannerDialogState extends State<NotionQrScannerDialog>
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(9),
-                    child: Stack(
-                      children: [
-                        MobileScanner(
-                          controller: _scannerController,
-                          onDetect: _onDetect,
-                        ),
-                        Center(
-                          child: Container(
-                            width: 148,
-                            height: 148,
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.45),
-                                width: 1.5,
-                              ),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        ),
-                        AnimatedBuilder(
-                          animation: _laserController,
-                          builder: (context, _) {
-                            return Positioned(
-                              top: 38 + _laserController.value * 148,
-                              left: 44,
-                              right: 44,
-                              child: Container(
-                                height: 1.5,
-                                color: const Color(0xFF9065B0),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
+                    child: MobileScanner(
+                      controller: _scannerController,
+                      onDetect: _onDetect,
                     ),
                   ),
                 ),

@@ -26,23 +26,53 @@ class UserProfile {
     String? uid,
     String? email,
     String? displayName,
+    bool clearDisplayName = false,
     String? familyId,
+    bool clearFamilyId = false,
     int? avatarIndex,
+    bool clearAvatarIndex = false,
     String? photoUrl,
+    bool clearPhotoUrl = false,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
     return UserProfile(
       uid: uid ?? this.uid,
       email: email ?? this.email,
-      displayName: displayName ?? this.displayName,
-      familyId: familyId ?? this.familyId,
-      avatarIndex: avatarIndex ?? this.avatarIndex,
-      photoUrl: photoUrl ?? this.photoUrl,
+      displayName: clearDisplayName ? null : (displayName ?? this.displayName),
+      familyId: clearFamilyId ? null : (familyId ?? this.familyId),
+      avatarIndex: clearAvatarIndex ? null : (avatarIndex ?? this.avatarIndex),
+      photoUrl: clearPhotoUrl ? null : (photoUrl ?? this.photoUrl),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is UserProfile &&
+          runtimeType == other.runtimeType &&
+          uid == other.uid &&
+          email == other.email &&
+          displayName == other.displayName &&
+          familyId == other.familyId &&
+          avatarIndex == other.avatarIndex &&
+          photoUrl == other.photoUrl &&
+          createdAt == other.createdAt &&
+          updatedAt == other.updatedAt;
+
+  @override
+  int get hashCode => Object.hash(
+        uid,
+        email,
+        displayName,
+        familyId,
+        avatarIndex,
+        photoUrl,
+        createdAt,
+        updatedAt,
+      );
 
   factory UserProfile.fromMap(String uid, Map<String, dynamic> data) {
     return UserProfile(

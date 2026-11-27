@@ -8,6 +8,7 @@ import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/data/family_activity_repository.dart';
 import '../../../models/family_event.dart';
+import '../../theme/app_avatars.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
@@ -31,23 +32,13 @@ class _InAppNotificationOverlayState
   final Set<String> _seenEventIds = {};
   bool _isInitialLoad = true;
   DateTime _appStartTime = DateTime.now();
+  String _trackedScopeKey = '';
 
   FamilyEvent? _currentNotification;
   late AnimationController _animController;
   late Animation<Offset> _offsetAnim;
   late Animation<double> _fadeAnim;
   Timer? _autoDismissTimer;
-
-  static const List<IconData> _presetAvatars = [
-    Icons.face_rounded,
-    Icons.face_3_rounded,
-    Icons.face_4_rounded,
-    Icons.face_5_rounded,
-    Icons.face_6_rounded,
-    Icons.sentiment_very_satisfied_rounded,
-    Icons.pets_rounded,
-    Icons.auto_awesome_rounded,
-  ];
 
   @override
   void initState() {
@@ -170,13 +161,28 @@ class _InAppNotificationOverlayState
       case FamilyEventType.itemEdited:
         return context.l10n.notificationItemEdited(author);
       case FamilyEventType.itemStatusChanged:
-        if (event.details == 'Куплено') {
+        if (event.details == 'purchased' || event.details == 'Куплено') {
           return context.l10n.notificationItemPurchased(author);
         }
         return context.l10n.notificationItemRestored(author);
       case FamilyEventType.userJoined:
         return context.l10n.notificationUserJoined(author);
     }
+  }
+
+  String _formatNotificationSubtitle(BuildContext context, FamilyEvent event) {
+    final title = event.itemTitle ?? '';
+    final rawDetails = event.details?.trim();
+    if (rawDetails == null ||
+        rawDetails.isEmpty ||
+        event.type == FamilyEventType.itemStatusChanged ||
+        event.type == FamilyEventType.userJoined) {
+      return title;
+    }
+    final count = int.tryParse(rawDetails);
+    final formattedDetails =
+        count != null ? context.l10n.activityItemPieces(count) : rawDetails;
+    return '$title • $formattedDetails';
   }
 
   IconData _getNotificationIcon(FamilyEventType type) {
@@ -213,6 +219,16 @@ class _InAppNotificationOverlayState
   Widget build(BuildContext context) {
     final user = ref.watch(authStateProvider).value;
     final familyId = user?.familyId ?? '';
+    final scopeKey = '${user?.uid ?? ''}:$familyId';
+
+    if (scopeKey != _trackedScopeKey) {
+      _trackedScopeKey = scopeKey;
+      _seenEventIds.clear();
+      _isInitialLoad = true;
+      _appStartTime = DateTime.now().subtract(const Duration(seconds: 3));
+      _autoDismissTimer?.cancel();
+      _currentNotification = null;
+    }
 
     if (familyId.isNotEmpty && user != null) {
       ref.listen<AsyncValue<List<FamilyEvent>>>(
@@ -293,13 +309,14 @@ class _InAppNotificationOverlayState
                                       width: 1.5,
                                     ),
                                   ),
-                                  child: Icon(
-                                    _presetAvatars[_currentNotification!
-                                        .authorAvatarIndex
-                                        .clamp(0, _presetAvatars.length - 1)],
-                                    size: 24,
-                                    color: _getNotificationColor(
-                                      _currentNotification!.type,
+                                  child: Center(
+                                    child: AppAvatarGlyph(
+                                      avatarIndex: _currentNotification!
+                                          .authorAvatarIndex,
+                                      size: 32,
+                                      color: _getNotificationColor(
+                                        _currentNotification!.type,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -347,7 +364,10 @@ class _InAppNotificationOverlayState
                                               .itemTitle!.isNotEmpty) ...[
                                         const SizedBox(height: 2),
                                         Text(
-                                          '${_currentNotification!.itemTitle!}${_currentNotification!.details != null && _currentNotification!.type != FamilyEventType.itemStatusChanged ? " • ${_currentNotification!.details}" : ""}',
+                                          _formatNotificationSubtitle(
+                                            context,
+                                            _currentNotification!,
+                                          ),
                                           style: AppTextStyles.bodySecondary
                                               .copyWith(
                                             color: AppColors.textSecondary,
@@ -367,7 +387,11 @@ class _InAppNotificationOverlayState
                                 // Крестик закрытия
                                 IconButton(
                                   padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints(),
+                                  constraints: const BoxConstraints(
+                                    minWidth: 44,
+                                    minHeight: 44,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
                                   icon: const Icon(
                                     Icons.close_rounded,
                                     size: 18,

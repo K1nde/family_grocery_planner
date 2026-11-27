@@ -32,7 +32,8 @@ class ItemFormController extends ChangeNotifier {
     this.initialStoreKey,
     this.initialTag,
     TickerProvider? vsync,
-  }) {
+    BarcodeCatalogService? barcodeService,
+  }) : barcodeService = barcodeService ?? BarcodeCatalogService() {
     final item = initialItem;
     final effectiveName = item?.name ?? initialName ?? '';
     currentCategoryInfo = ProductIconResolver.resolve(effectiveName.isNotEmpty ? effectiveName : null);
@@ -175,11 +176,12 @@ class ItemFormController extends ChangeNotifier {
   bool speechInitialized = false;
   bool isListening = false;
   Timer? _listeningSimulationTimer;
+  Timer? _voiceAiDebounceTimer;
   ParsedItemData? lastParsedVoiceData;
   List<ParsedItemData> parsedVoiceItems = [];
 
   // Камера и сканер штрихкодов
-  final BarcodeCatalogService barcodeService = BarcodeCatalogService();
+  final BarcodeCatalogService barcodeService;
   MobileScannerController? cameraController;
   AnimationController? scannerAnimController;
   Animation<double>? scannerLaserAnim;
@@ -214,6 +216,7 @@ class ItemFormController extends ChangeNotifier {
     currentMode = mode;
     isListening = false;
     _listeningSimulationTimer?.cancel();
+    _voiceAiDebounceTimer?.cancel();
     _restoreModeSnapshot(mode);
 
     if (mode == ItemInputMode.scan) {
@@ -314,7 +317,8 @@ class ItemFormController extends ChangeNotifier {
   }
 
   // Голосовой ввод
-  void handleVoiceInput(String text) {
+  void handleVoiceInput(String text, {bool triggerAi = true}) {
+    _voiceAiDebounceTimer?.cancel();
     final trimmed = text.trim();
     if (trimmed.isNotEmpty) {
       // 1. Мгновенный разбор встроенным офлайн-парсером
@@ -329,8 +333,13 @@ class ItemFormController extends ChangeNotifier {
         applyParsedVoiceData(items.first);
       }
 
-      // 2. Асинхронное уточнение через ML при наличии сети
-      _refineVoiceWithAi(trimmed);
+      // 2. Асинхронное уточнение через Cloud Function с дебаунсом
+      if (triggerAi) {
+        _voiceAiDebounceTimer = Timer(
+          const Duration(milliseconds: 650),
+          () => _refineVoiceWithAi(trimmed),
+        );
+      }
     } else {
       parsedVoiceItems = [];
       lastParsedVoiceData = null;
@@ -387,6 +396,7 @@ class ItemFormController extends ChangeNotifier {
   }
 
   void clearVoiceInput() {
+    _voiceAiDebounceTimer?.cancel();
     voiceTextController.clear();
     parsedVoiceItems = [];
     lastParsedVoiceData = null;
@@ -444,7 +454,10 @@ class ItemFormController extends ChangeNotifier {
           ),
           onResult: (result) {
             voiceTextController.text = result.recognizedWords;
-            handleVoiceInput(result.recognizedWords);
+            handleVoiceInput(
+              result.recognizedWords,
+              triggerAi: result.finalResult,
+            );
             notifyListeners();
           },
         );
@@ -480,7 +493,10 @@ class ItemFormController extends ChangeNotifier {
         if (charIndex < phrase.length) {
           charIndex++;
           voiceTextController.text = phrase.substring(0, charIndex);
-          handleVoiceInput(voiceTextController.text);
+          handleVoiceInput(
+            voiceTextController.text,
+            triggerAi: charIndex == phrase.length,
+          );
           notifyListeners();
         } else {
           timer.cancel();
@@ -615,6 +631,7 @@ class ItemFormController extends ChangeNotifier {
   /// Очищает поля формы для ввода следующего товара в режиме серийного ввода (Add more).
   /// Сохраняет выбранный магазин и категорию для удобства добавления группы товаров.
   void resetForNextItem() {
+    _voiceAiDebounceTimer?.cancel();
     nameController.clear();
     quantityController.text = '1';
     priceController.clear();
@@ -633,6 +650,7 @@ class ItemFormController extends ChangeNotifier {
     _isDisposed = true;
     nameController.removeListener(_onNameChanged);
     _listeningSimulationTimer?.cancel();
+    _voiceAiDebounceTimer?.cancel();
     scannerAnimController?.dispose();
     cameraController?.dispose();
     nameController.dispose();

@@ -1,0 +1,133 @@
+name: Dependency & Vulnerability Audit
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "functions/package.json"
+      - "functions/package-lock.json"
+      - ".github/workflows/dependency-audit.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "functions/package.json"
+      - "functions/package-lock.json"
+      - ".github/workflows/dependency-audit.yml"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  flutter-pub-outdated:
+    name: Flutter Pub Outdated & Advisories
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Install pub dependencies
+        run: flutter pub get
+
+      - name: Run flutter pub outdated
+        run: |
+          {
+            echo "## Flutter \`flutter pub outdated\`"
+            echo '```text'
+            flutter pub outdated
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Check advisories, retracted, and discontinued packages
+        run: |
+          flutter pub outdated --json > pub-outdated.json
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          with open("pub-outdated.json", "r", encoding="utf-8") as fh:
+              data = json.load(fh)
+
+          packages = data.get("packages", [])
+          blocked = []
+          outdated_direct = []
+
+          for pkg in packages:
+              name = pkg.get("package", "")
+              kind = pkg.get("kind", "")
+              current = (pkg.get("current") or {}).get("version")
+              latest = (pkg.get("latest") or {}).get("version")
+              advisory = bool(pkg.get("isCurrentAffectedByAdvisory"))
+              retracted = bool(pkg.get("isCurrentRetracted"))
+              discontinued = bool(pkg.get("isDiscontinued"))
+
+              if advisory or retracted or (kind in ("direct", "dev") and discontinued):
+                  blocked.append(
+                      f"- `{name}` ({kind}, current={current}, advisory={advisory}, retracted={retracted}, discontinued={discontinued})"
+                  )
+
+              if kind in ("direct", "dev") and current and latest and current != latest:
+                  outdated_direct.append(f"- `{name}` ({kind}): {current} -> {latest}")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path and outdated_direct:
+              with open(summary_path, "a", encoding="utf-8") as out:
+                  out.write("\n### Outdated direct/dev packages\n")
+                  out.write("\n".join(outdated_direct) + "\n")
+
+          if blocked:
+              print("Blocked pub dependencies detected:", file=sys.stderr)
+              print("\n".join(blocked), file=sys.stderr)
+              sys.exit(1)
+
+          print("No advisories, retracted, or discontinued direct/dev pub packages found.")
+          PY
+
+  functions-npm-audit:
+    name: Cloud Functions npm audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Publish full npm audit summary
+        run: |
+          {
+            echo "## Cloud Functions \`npm audit\` (all dependencies)"
+            echo '```text'
+            npm audit || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enforce npm audit on production dependencies (high/critical)
+        run: npm audit --omit=dev --audit-level=high

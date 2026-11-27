@@ -4,7 +4,11 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/auth_exception.dart';
 import '../../../core/localization/locale_provider.dart';
+import '../../items/providers/items_providers.dart';
+import '../../stores/providers/stores_provider.dart';
+import '../../tags/providers/tags_provider.dart';
 import '../providers/auth_providers.dart';
+import '../providers/pending_invite_provider.dart';
 
 class PendingRegistration {
   final String email;
@@ -144,6 +148,14 @@ class AuthController extends Notifier<AsyncValue<void>> {
     return !state.hasError;
   }
 
+  Future<bool> sendPasswordResetEmail({required String email}) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(authServiceProvider).sendPasswordResetEmail(email: email);
+    });
+    return !state.hasError;
+  }
+
   /// Вход через Google. Возвращает `true`, если вход завершён успешно.
   Future<bool> signInWithGoogle() =>
       _runSocialSignIn(() => ref.read(authServiceProvider).signInWithGoogle());
@@ -161,7 +173,17 @@ class AuthController extends Notifier<AsyncValue<void>> {
     return !state.hasError && signedIn;
   }
 
-  Future<void> signOut() => ref.read(authServiceProvider).signOut();
+  Future<void> signOut() async {
+    _pendingRegistration = null;
+    ref.read(activeShoppingListProvider.notifier).clear();
+    await ref.read(pendingInviteCodeProvider.notifier).clear();
+    await ref.read(storesServiceProvider).clearLocalCache();
+    await ref.read(tagsServiceProvider).clearLocalCache();
+    ref.invalidate(storeRenamesProvider);
+    ref.invalidate(customStoresProvider);
+    ref.invalidate(customTagsProvider);
+    await ref.read(authServiceProvider).signOut();
+  }
 
   /// Код ошибки для локализации в UI.
   AuthErrorCode? get errorCode {

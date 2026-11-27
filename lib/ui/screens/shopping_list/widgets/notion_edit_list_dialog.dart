@@ -6,13 +6,37 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../features/items/utils/list_icon_resolver.dart';
+import '../../../../features/recipes/models/parsed_recipe.dart';
+import '../../../../features/recipes/services/local_recipe_parser.dart';
+import '../../../../features/recipes/services/recipe_import_service.dart';
+import '../../../../models/shopping_list.dart';
 import '../../../components/buttons/springy_button.dart';
+import '../../../components/chips/app_segmented_control.dart';
+import '../../../components/fields/app_text_field.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_scroll_physics.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
-import 'create_list_sheet.dart';
+import 'recipe_import_section.dart';
+
+enum _CreateListMode {
+  blank,
+  recipe,
+}
+
+/// Результат выбора названия, иконки и (опционально) импортированных продуктов.
+class CreateListResult {
+  const CreateListResult({
+    required this.name,
+    required this.icon,
+    this.initialItems = const [],
+  });
+
+  final String name;
+  final String icon;
+  final List<RecipeIngredient> initialItems;
+}
 
 /// Модальный экран редактирования списка покупок в стиле Notion (Modal Page Sheet).
 /// Выезжает снизу с карточкой свойств и фиксированной нижней кнопкой сохранения,
@@ -25,6 +49,7 @@ class NotionEditListDialog extends StatefulWidget {
     this.isCreate = false,
     this.onArchive,
     this.onDelete,
+    this.recipeImportService,
   });
 
   final String initialName;
@@ -32,6 +57,7 @@ class NotionEditListDialog extends StatefulWidget {
   final bool isCreate;
   final VoidCallback? onArchive;
   final VoidCallback? onDelete;
+  final RecipeImportService? recipeImportService;
 
   static Future<CreateListResult?> show(
     BuildContext context, {
@@ -40,6 +66,7 @@ class NotionEditListDialog extends StatefulWidget {
     bool isCreate = false,
     VoidCallback? onArchive,
     VoidCallback? onDelete,
+    RecipeImportService? recipeImportService,
   }) {
     return Navigator.of(context).push<CreateListResult>(
       MaterialPageRoute<CreateListResult>(
@@ -50,6 +77,7 @@ class NotionEditListDialog extends StatefulWidget {
           isCreate: isCreate,
           onArchive: onArchive,
           onDelete: onDelete,
+          recipeImportService: recipeImportService,
         ),
       ),
     );
@@ -61,19 +89,38 @@ class NotionEditListDialog extends StatefulWidget {
 
 class _NotionEditListDialogState extends State<NotionEditListDialog> {
   late final TextEditingController _nameController;
+  late final TextEditingController _recipeInputController;
+  late final TextEditingController _customIngredientController;
   late final FocusNode _nameFocusNode;
   late String _selectedIcon;
   String? _errorMessage;
+
+  _CreateListMode _mode = _CreateListMode.blank;
+  final GlobalKey _recipeIconAnchorKey = GlobalKey();
+  ParsedRecipe? _parsedRecipe;
+  List<RecipeIngredient> _recipeIngredients = <RecipeIngredient>[];
+  bool _isParsingRecipe = false;
+  String? _recipeError;
+  bool _hasRecipeInput = false;
+  String? _lastAutoRecipeTitle;
+  int _customSeq = 0;
+
+  RecipeImportService? _fallbackRecipeService;
+  RecipeImportService get _recipeService =>
+      widget.recipeImportService ??
+      (_fallbackRecipeService ??= RecipeImportService());
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.initialName);
+    _recipeInputController = TextEditingController();
+    _customIngredientController = TextEditingController();
     _nameFocusNode = FocusNode();
-    _selectedIcon = widget.initialIcon.isNotEmpty ? widget.initialIcon : 'cart';
+    _selectedIcon = ListIconResolver.resolveItem(widget.initialIcon).id;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
+      if (mounted && _mode == _CreateListMode.blank) {
         _nameFocusNode.requestFocus();
       }
     });
@@ -82,11 +129,225 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
   @override
   void dispose() {
     _nameController.dispose();
+    _recipeInputController.dispose();
+    _customIngredientController.dispose();
     _nameFocusNode.dispose();
     super.dispose();
   }
 
+  void _onModeChanged(_CreateListMode nextMode) {
+    if (_mode == nextMode) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _mode = nextMode;
+      _errorMessage = null;
+      _recipeError = null;
+    });
+  }
+
+  Future<void> _pasteRecipeFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final clipText = data?.text ?? '';
+    if (!mounted || clipText.trim().isEmpty) return;
+
+    setState(() {
+      _recipeInputController.text = clipText.trim();
+      _hasRecipeInput = true;
+      _recipeError = null;
+    });
+    unawaited(HapticFeedback.selectionClick());
+  }
+
+  void _clearRecipeInput() {
+    setState(() {
+      _recipeInputController.clear();
+      _hasRecipeInput = false;
+      _recipeError = null;
+      _parsedRecipe = null;
+      _recipeIngredients = <RecipeIngredient>[];
+    });
+  }
+
+  Future<void> _extractRecipe() async {
+    if (_isParsingRecipe) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    final rawInput = _recipeInputController.text.trim();
+    if (rawInput.isEmpty) {
+      setState(() {
+        _recipeError = context.l10n.recipeInputEmptyError;
+      });
+      return;
+    }
+
+    final l10n = context.l10n;
+    final langCode = Localizations.localeOf(context).languageCode;
+
+    setState(() {
+      _isParsingRecipe = true;
+      _recipeError = null;
+      _errorMessage = null;
+    });
+
+    try {
+      final parsed = await _recipeService.parse(
+        input: rawInput,
+        languageCode: langCode,
+        fallbackTitle: l10n.recipeDefaultListTitle,
+      );
+      if (!mounted) return;
+
+      final currentTitle = _nameController.text.trim();
+      if (currentTitle.isEmpty || currentTitle == _lastAutoRecipeTitle) {
+        _nameController.text = parsed.title;
+        _lastAutoRecipeTitle = parsed.title;
+      }
+
+      setState(() {
+        _isParsingRecipe = false;
+        _parsedRecipe = parsed;
+        _recipeIngredients = List<RecipeIngredient>.from(parsed.ingredients);
+        _selectedIcon = parsed.suggestedIcon;
+        _recipeError = null;
+      });
+      unawaited(HapticFeedback.selectionClick());
+    } on RecipeImportException catch (e) {
+      if (!mounted) return;
+      final message = switch (e.kind) {
+        RecipeImportErrorKind.emptyInput => context.l10n.recipeInputEmptyError,
+        RecipeImportErrorKind.siteBlocked =>
+          context.l10n.recipeSiteBlockedError,
+        RecipeImportErrorKind.invalidUrl ||
+        RecipeImportErrorKind.networkError =>
+          context.l10n.recipeNetworkError,
+        RecipeImportErrorKind.noIngredientsFound =>
+          context.l10n.recipeNoIngredientsError,
+      };
+      setState(() {
+        _isParsingRecipe = false;
+        _recipeError = message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      final isUrl = LocalRecipeParser().isLikelyUrl(rawInput);
+      setState(() {
+        _isParsingRecipe = false;
+        _recipeError = isUrl
+            ? context.l10n.recipeNetworkError
+            : context.l10n.recipeNoIngredientsError;
+      });
+    }
+  }
+
+  Future<void> _pickRecipeIcon() async {
+    final picked = await NotionIconPickerDialog.show(
+      context,
+      initialIcon: _selectedIcon,
+      anchorKey: _recipeIconAnchorKey,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedIcon = picked;
+      });
+    }
+  }
+
+  void _toggleSelectAll() {
+    if (_recipeIngredients.isEmpty) return;
+    final allSelected = _recipeIngredients.every((i) => i.selected);
+    setState(() {
+      _recipeIngredients = _recipeIngredients
+          .map((item) => item.copyWith(selected: !allSelected))
+          .toList();
+      _recipeError = null;
+    });
+    unawaited(HapticFeedback.selectionClick());
+  }
+
+  void _toggleIngredient(int index) {
+    if (index < 0 || index >= _recipeIngredients.length) return;
+    final target = _recipeIngredients[index];
+    setState(() {
+      _recipeIngredients[index] = target.copyWith(selected: !target.selected);
+      _recipeError = null;
+    });
+    unawaited(HapticFeedback.selectionClick());
+  }
+
+  void _stepIngredientQuantity(int index, int delta) {
+    if (index < 0 || index >= _recipeIngredients.length) return;
+    final target = _recipeIngredients[index];
+    final nextQty = (target.quantity + delta).clamp(1, 999);
+    if (nextQty == target.quantity) return;
+    setState(() {
+      _recipeIngredients[index] = target.copyWith(quantity: nextQty);
+    });
+    unawaited(HapticFeedback.selectionClick());
+  }
+
+  void _removeIngredient(int index) {
+    if (index < 0 || index >= _recipeIngredients.length) return;
+    setState(() {
+      _recipeIngredients.removeAt(index);
+    });
+    unawaited(HapticFeedback.selectionClick());
+  }
+
+  void _addCustomIngredient() {
+    final raw = _customIngredientController.text.trim();
+    if (raw.isEmpty) return;
+
+    final parsed = LocalRecipeParser().parseIngredientLine(raw);
+    final newItem = (parsed ?? RecipeIngredient(id: '', name: raw)).copyWith(
+      id: 'custom_${_customSeq++}',
+      selected: true,
+    );
+    setState(() {
+      _recipeIngredients.add(newItem);
+      _customIngredientController.clear();
+      _recipeError = null;
+    });
+    unawaited(HapticFeedback.selectionClick());
+  }
+
+  void _submitRecipe() {
+    final selectedItems =
+        _recipeIngredients.where((item) => item.selected).toList();
+    if (selectedItems.isEmpty) {
+      setState(() {
+        _recipeError = context.l10n.recipeSelectAtLeastOneError;
+      });
+      return;
+    }
+
+    final text = _nameController.text.trim();
+    if (text.isEmpty) {
+      setState(() {
+        _errorMessage = context.l10n.listNameEmptyError;
+      });
+      return;
+    }
+
+    unawaited(HapticFeedback.selectionClick());
+    Navigator.of(context).pop(
+      CreateListResult(
+        name: text,
+        icon: _selectedIcon,
+        initialItems: selectedItems,
+      ),
+    );
+  }
+
   void _submit() {
+    if (widget.isCreate && _mode == _CreateListMode.recipe) {
+      if (_parsedRecipe == null || _recipeIngredients.isEmpty) {
+        unawaited(_extractRecipe());
+      } else {
+        _submitRecipe();
+      }
+      return;
+    }
+
     final text = _nameController.text.trim();
     if (text.isEmpty) {
       setState(() {
@@ -128,48 +389,19 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: TextField(
+          child: AppTextField(
+            variant: AppTextFieldVariant.title,
             controller: _nameController,
             focusNode: _nameFocusNode,
-            onTapOutside: (_) =>
-                FocusManager.instance.primaryFocus?.unfocus(),
             textCapitalization: TextCapitalization.sentences,
-            maxLength: 40,
+            maxLength: ShoppingList.maxNameLength,
             inputFormatters: [
-              LengthLimitingTextInputFormatter(40),
+              LengthLimitingTextInputFormatter(ShoppingList.maxNameLength),
             ],
-            style: AppTextStyles.titleMedium.copyWith(
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
-              height: 1.25,
-            ),
-            decoration: InputDecoration(
-              hintText: widget.isCreate
-                  ? context.l10n.newListPlaceholder
-                  : context.l10n.listNameLabel,
-              hintStyle: AppTextStyles.titleMedium.copyWith(
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-                color: AppColors.textTertiary,
-              ),
-              errorText: _errorMessage,
-              errorStyle: AppTextStyles.bodySecondary.copyWith(
-                color: AppColors.error,
-                fontSize: 11,
-              ),
-              filled: false,
-              fillColor: Colors.transparent,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              errorBorder: InputBorder.none,
-              focusedErrorBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              isDense: true,
-              counterText: '',
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
-            ),
+            hintText: widget.isCreate
+                ? context.l10n.newListPlaceholder
+                : context.l10n.listNameLabel,
+            errorText: _errorMessage,
             onChanged: (_) {
               setState(() {
                 if (_errorMessage != null) {
@@ -177,7 +409,7 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
                 }
               });
             },
-            onSubmitted: (_) => _submit(),
+            onFieldSubmitted: (_) => _submit(),
           ),
         ),
       ],
@@ -245,221 +477,343 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Чистый заголовок Notion: Иконка списка + Название
-                      _buildTitleSection(),
-                      const SizedBox(height: 16),
-
-                      // Заголовок секции выбора иконки
-                      Text(
-                        context.l10n.listIconTitle.toUpperCase(),
-                        style: AppTextStyles.labelSmall.copyWith(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
-                          letterSpacing: 0.5,
+                      if (widget.isCreate) ...[
+                        AppSegmentedControl<_CreateListMode>(
+                          selectedValue: _mode,
+                          items: [
+                            AppSegmentItem(
+                              value: _CreateListMode.blank,
+                              label: context.l10n.createListTabEmpty,
+                              icon: Icons.edit_note_rounded,
+                            ),
+                            AppSegmentItem(
+                              value: _CreateListMode.recipe,
+                              label: context.l10n.createListTabRecipe,
+                              icon: Icons.restaurant_menu_rounded,
+                            ),
+                          ],
+                          onChanged: _onModeChanged,
                         ),
-                      ),
-                      const SizedBox(height: 8),
+                        const SizedBox(height: 16),
+                      ],
 
-                      // Карточка сетки иконок Notion
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.outlineVariant,
-                            width: 1.0,
+                      if (widget.isCreate && _mode == _CreateListMode.recipe)
+                        RecipeImportSection(
+                          inputController: _recipeInputController,
+                          titleController: _nameController,
+                          customIngredientController:
+                              _customIngredientController,
+                          selectedIcon: _selectedIcon,
+                          iconAnchorKey: _recipeIconAnchorKey,
+                          parsedRecipe: _parsedRecipe,
+                          ingredients: _recipeIngredients,
+                          isParsing: _isParsingRecipe,
+                          errorMessage: _recipeError,
+                          titleError: _errorMessage,
+                          hasInputText: _hasRecipeInput,
+                          onInputChanged: (value) {
+                            final hasText = value.trim().isNotEmpty;
+                            if (hasText != _hasRecipeInput ||
+                                _recipeError != null) {
+                              setState(() {
+                                _hasRecipeInput = hasText;
+                                _recipeError = null;
+                              });
+                            }
+                          },
+                          onTitleChanged: (_) {
+                            if (_errorMessage != null) {
+                              setState(() => _errorMessage = null);
+                            }
+                          },
+                          onPaste: _pasteRecipeFromClipboard,
+                          onClear: _clearRecipeInput,
+                          onExtract: _extractRecipe,
+                          onPickIcon: _pickRecipeIcon,
+                          onToggleSelectAll: _toggleSelectAll,
+                          onToggleIngredient: _toggleIngredient,
+                          onStepQuantity: _stepIngredientQuantity,
+                          onRemoveIngredient: _removeIngredient,
+                          onAddCustomIngredient: _addCustomIngredient,
+                        )
+                      else ...[
+                        // Чистый заголовок Notion: Иконка списка + Название
+                        _buildTitleSection(),
+                        const SizedBox(height: 16),
+
+                        // Заголовок секции выбора иконки
+                        Text(
+                          context.l10n.listIconTitle.toUpperCase(),
+                          style: AppTextStyles.labelSmall.copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textSecondary,
+                            letterSpacing: 0.5,
                           ),
                         ),
-                        child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final item in ListIconResolver.availableIcons)
-                            InkWell(
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: () {
-                                setState(() => _selectedIcon = item.id);
-                                unawaited(HapticFeedback.selectionClick());
-                              },
-                              child: Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: item.backgroundColor,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: _selectedIcon == item.id
-                                        ? item.color
-                                        : item.color.withValues(alpha: 0.18),
-                                    width: _selectedIcon == item.id ? 1.6 : 0.8,
-                                  ),
+                        const SizedBox(height: 8),
+
+                        // Карточка сетки иконок Notion
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppColors.outlineVariant,
+                              width: 1.0,
+                            ),
+                          ),
+                          child: Align(
+                            alignment: Alignment.center,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 364),
+                              child: GridView.builder(
+                                padding: EdgeInsets.zero,
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount:
+                                    ListIconResolver.availableIcons.length,
+                                gridDelegate:
+                                    const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 7,
+                                  crossAxisSpacing: 8,
+                                  mainAxisSpacing: 8,
+                                  childAspectRatio: 1,
                                 ),
-                                child: Center(
-                                  child: Icon(
-                                    item.icon,
-                                    size: 20,
-                                    color: item.color,
-                                  ),
-                                ),
+                                itemBuilder: (context, index) {
+                                  final item =
+                                      ListIconResolver.availableIcons[index];
+                                  final isSelected = _selectedIcon == item.id;
+                                  return InkWell(
+                                    splashColor: Colors.transparent,
+                                    highlightColor: Colors.transparent,
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () {
+                                      setState(() => _selectedIcon = item.id);
+                                      unawaited(
+                                        HapticFeedback.selectionClick(),
+                                      );
+                                    },
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: item.backgroundColor,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: isSelected
+                                              ? item.color
+                                              : item.color
+                                                  .withValues(alpha: 0.18),
+                                          width: isSelected ? 1.6 : 0.8,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: Icon(
+                                          item.icon,
+                                          size: 20,
+                                          color: item.color,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                             ),
-                        ],
-                      ),
-                    ),
-
-                    if (widget.onArchive != null || widget.onDelete != null) ...[
-                      const SizedBox(height: 20),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.outlineVariant,
-                            width: 1.0,
                           ),
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          children: [
-                            if (widget.onArchive != null)
-                              InkWell(
-                                onTap: () {
-                                  Navigator.of(context).pop();
-                                  widget.onArchive?.call();
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.archive_outlined,
-                                        size: 18,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          context.l10n.archiveListAction,
-                                          style: AppTextStyles.bodyPrimary.copyWith(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w500,
-                                            color: AppColors.textPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            if (widget.onArchive != null && widget.onDelete != null)
-                              const Divider(
-                                height: 1,
-                                thickness: 1,
+
+                        if (widget.onArchive != null ||
+                            widget.onDelete != null) ...[
+                          const SizedBox(height: 20),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
                                 color: AppColors.outlineVariant,
+                                width: 1.0,
                               ),
-                            if (widget.onDelete != null)
-                              InkWell(
-                                onTap: () {
-                                  Navigator.of(context).pop();
-                                  widget.onDelete?.call();
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.delete_outline_rounded,
-                                        size: 18,
-                                        color: AppColors.error,
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              children: [
+                                if (widget.onArchive != null)
+                                  InkWell(
+                                    onTap: () {
+                                      Navigator.of(context).pop();
+                                      widget.onArchive?.call();
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 12,
                                       ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          context.l10n.deleteListAction,
-                                          style: AppTextStyles.bodyPrimary.copyWith(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w500,
+                                      child: Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.archive_outlined,
+                                            size: 18,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              context.l10n.archiveListAction,
+                                              style: AppTextStyles.bodyPrimary
+                                                  .copyWith(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w500,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                if (widget.onArchive != null &&
+                                    widget.onDelete != null)
+                                  const Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: AppColors.outlineVariant,
+                                  ),
+                                if (widget.onDelete != null)
+                                  InkWell(
+                                    onTap: () {
+                                      Navigator.of(context).pop();
+                                      widget.onDelete?.call();
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 12,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 18,
                                             color: AppColors.error,
                                           ),
-                                        ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              context.l10n.deleteListAction,
+                                              style: AppTextStyles.bodyPrimary
+                                                  .copyWith(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w500,
+                                                color: AppColors.error,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
 
             // Фиксированная нижняя контрастная кнопка сохранения
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: AppColors.outlineVariant,
-                    width: 1.0,
-                  ),
-                ),
-              ),
-              child: SpringyButton(
-                scaleDown: 0.98,
-                onTap: _submit,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  decoration: const BoxDecoration(
-                    color: AppColors.textPrimary,
-                    borderRadius: AppRadius.mediumBorder,
-                  ),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        widget.isCreate
-                            ? Icons.add_rounded
-                            : Icons.check_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        widget.isCreate
-                            ? context.l10n.createListButton
-                            : context.l10n.saveAction,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            _buildBottomActionBar(context),
           ],
         ),
       ),
     ),
   ),
 );
+  }
+
+  Widget _buildBottomActionBar(BuildContext context) {
+    final isRecipeMode = widget.isCreate && _mode == _CreateListMode.recipe;
+    final hasRecipePreview =
+        _parsedRecipe != null && _recipeIngredients.isNotEmpty;
+    final selectedCount =
+        _recipeIngredients.where((item) => item.selected).length;
+
+    final String label;
+    final IconData icon;
+    if (isRecipeMode) {
+      if (_isParsingRecipe) {
+        label = context.l10n.recipeParsingStatus;
+        icon = Icons.auto_awesome_rounded;
+      } else if (!hasRecipePreview) {
+        label = context.l10n.recipeExtractButton;
+        icon = Icons.auto_awesome_rounded;
+      } else {
+        label = context.l10n.recipeCreateWithCountButton(selectedCount);
+        icon = Icons.add_rounded;
+      }
+    } else {
+      label = widget.isCreate
+          ? context.l10n.createListButton
+          : context.l10n.saveAction;
+      icon = widget.isCreate ? Icons.add_rounded : Icons.check_rounded;
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(
+          top: BorderSide(
+            color: AppColors.outlineVariant,
+            width: 1.0,
+          ),
+        ),
+      ),
+      child: SpringyButton(
+        scaleDown: 0.98,
+        onTap: _isParsingRecipe ? null : _submit,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          decoration: const BoxDecoration(
+            color: AppColors.textPrimary,
+            borderRadius: AppRadius.mediumBorder,
+          ),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (isRecipeMode && _isParsingRecipe)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+              else
+                Icon(icon, color: Colors.white, size: 20),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -526,7 +880,7 @@ class NotionIconPickerDialog extends StatelessWidget {
         }
 
         final screenSize = MediaQuery.of(ctx).size;
-        const popoverWidth = 264.0;
+        const popoverWidth = 284.0;
         final isBottomAnchor = buttonOffset.dy > screenSize.height * 0.55;
         final left = math.max(
           12.0,
@@ -563,10 +917,11 @@ class NotionIconPickerDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedSelectedId = ListIconResolver.resolveItem(selectedIcon).id;
     return Material(
       color: Colors.transparent,
       child: Container(
-        width: 264,
+        width: 284,
         decoration: BoxDecoration(
           color: AppColors.background,
           borderRadius: BorderRadius.circular(10),
@@ -598,37 +953,46 @@ class NotionIconPickerDialog extends StatelessWidget {
                 ),
               ),
             ),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final item in ListIconResolver.availableIcons)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => onSelected(item.id),
-                    child: Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: item.backgroundColor,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: selectedIcon == item.id
-                              ? item.color
-                              : item.color.withValues(alpha: 0.18),
-                          width: selectedIcon == item.id ? 1.5 : 0.8,
-                        ),
+            GridView.builder(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: ListIconResolver.availableIcons.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 7,
+                crossAxisSpacing: 5,
+                mainAxisSpacing: 5,
+                childAspectRatio: 1,
+              ),
+              itemBuilder: (context, index) {
+                final item = ListIconResolver.availableIcons[index];
+                final isSelected = resolvedSelectedId == item.id;
+                return InkWell(
+                  splashColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => onSelected(item.id),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: item.backgroundColor,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isSelected
+                            ? item.color
+                            : item.color.withValues(alpha: 0.18),
+                        width: isSelected ? 1.5 : 0.8,
                       ),
-                      child: Center(
-                        child: Icon(
-                          item.icon,
-                          size: 18,
-                          color: item.color,
-                        ),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        item.icon,
+                        size: 17,
+                        color: item.color,
                       ),
                     ),
                   ),
-              ],
+                );
+              },
             ),
           ],
         ),

@@ -3,158 +3,46 @@ import 'package:http/http.dart' as http;
 import '../../../ui/components/fields/store_selector.dart';
 import 'barcode_catalog_service.dart';
 
-/// Сервис интеграции с официальным Kroger Developer API (Products API & OAuth2)
+/// Сервис поиска товаров Kroger по UPC/штрихкоду.
+///
+/// Официальные запросы к Kroger API выполняются на сервере через Cloud Function
+/// `lookupStoreBarcode` (секреты не встраиваются в клиентский бинарник).
 class KrogerProductService {
   KrogerProductService({
     http.Client? client,
-    String? clientId,
-    String? clientSecret,
+    BarcodeCloudCaller? cloudCaller,
+    bool Function()? isCloudAvailable,
   })  : _client = client ?? http.Client(),
-        clientId = clientId ??
-            (const String.fromEnvironment('KROGER_CLIENT_ID').isNotEmpty
-                ? const String.fromEnvironment('KROGER_CLIENT_ID')
-                : 'familygroceryplannerforstudents-bbchbg99'),
-        clientSecret = clientSecret ??
-            (const String.fromEnvironment('KROGER_CLIENT_SECRET').isNotEmpty
-                ? const String.fromEnvironment('KROGER_CLIENT_SECRET')
-                : 'wIuiToY6lk4N2zoa9z800qP0fI9itA4X7w172PGP');
+        _cloudCaller = cloudCaller ?? defaultBarcodeCloudCaller,
+        _hasCustomCloudCaller = cloudCaller != null,
+        _isCloudAvailable = isCloudAvailable ?? isBarcodeCloudAvailable;
 
   final http.Client _client;
-  final String? clientId;
-  final String? clientSecret;
+  final BarcodeCloudCaller _cloudCaller;
+  final bool _hasCustomCloudCaller;
+  final bool Function() _isCloudAvailable;
 
-  static const String _prodBaseUrl = 'https://api.kroger.com/v1';
-  static const String _certBaseUrl = 'https://api-ce.kroger.com/v1';
-
-  static String _activeBaseUrl = _certBaseUrl;
-  static String? _accessToken;
-  static DateTime? _tokenExpiry;
-
-  /// Получает или обновляет Bearer-токен OAuth2 Client Credentials
-  Future<String?> _getValidToken() async {
-    final cId = clientId;
-    final cSecret = clientSecret;
-
-    if (cId == null || cId.isEmpty || cSecret == null || cSecret.isEmpty) {
-      return null;
-    }
-
-    if (_accessToken != null &&
-        _tokenExpiry != null &&
-        DateTime.now().isBefore(_tokenExpiry!)) {
-      return _accessToken;
-    }
-
-    final authHeader = base64Encode(utf8.encode('$cId:$cSecret'));
-    final endpoints = _activeBaseUrl == _certBaseUrl
-        ? [_certBaseUrl, _prodBaseUrl]
-        : [_prodBaseUrl, _certBaseUrl];
-
-    for (final base in endpoints) {
-      try {
-        final response = await _client.post(
-          Uri.parse('$base/connect/oauth2/token'),
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'Authorization': 'Basic $authHeader',
-          },
-          body: 'grant_type=client_credentials&scope=product.compact',
-        ).timeout(const Duration(milliseconds: 3500));
-
-        if (response.statusCode == 200) {
-          final dynamic data = jsonDecode(response.body);
-          if (data is Map<String, dynamic>) {
-            _activeBaseUrl = base;
-            _accessToken = data['access_token'] as String?;
-            final expiresIn = (data['expires_in'] as num?)?.toInt() ?? 1800;
-            _tokenExpiry =
-                DateTime.now().add(Duration(seconds: expiresIn - 60));
-            return _accessToken;
-          }
-        }
-      } catch (_) {
-        // Пробуем следующий endpoint (cert/sandbox)
-      }
-    }
-
-    return null;
-  }
-
-  /// Поиск товара по UPC/штрихкоду через Kroger Products API
+  /// Поиск товара по UPC/штрихкоду через серверный прокси Kroger API с фолбэком на открытый каталог.
   Future<BarcodeProductInfo?> lookup(String barcode) async {
     final cleanCode = barcode.replaceAll(RegExp(r'[\s-]+'), '').trim();
     if (cleanCode.isEmpty) return null;
 
-    // 1. Поиск через официальный Kroger API (если настроены Developer OAuth ключи)
-    if (_accessToken != null || (clientId != null && clientSecret != null)) {
-      final token = await _getValidToken();
-      if (token != null) {
-        try {
-          final url = Uri.parse(
-            '$_activeBaseUrl/products?filter.term=$cleanCode&filter.limit=1',
-          );
-
-          final response = await _client.get(
-            url,
-            headers: {
-              'Accept': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-          ).timeout(const Duration(milliseconds: 3500));
-
-          if (response.statusCode == 200) {
-            final dynamic decoded = jsonDecode(utf8.decode(response.bodyBytes));
-            if (decoded is Map<String, dynamic>) {
-              final dataList = decoded['data'];
-              if (dataList is List && dataList.isNotEmpty) {
-                final product = dataList.first as Map<String, dynamic>;
-                final description = (product['description'] as String?)?.trim();
-                if (description != null && description.isNotEmpty) {
-                  final brand = (product['brand'] as String?)?.trim();
-                  final categories = (product['categories'] as List?)
-                      ?.map((e) => e.toString())
-                      .join(', ');
-
-                  double? regularPrice;
-                  double? promoPrice;
-                  String? size;
-
-                  final items = product['items'];
-                  if (items is List && items.isNotEmpty) {
-                    final firstItem = items.first as Map<String, dynamic>;
-                    size = (firstItem['size'] as String?)?.trim();
-                    final priceObj = firstItem['price'];
-                    if (priceObj is Map<String, dynamic>) {
-                      regularPrice = (priceObj['regular'] as num?)?.toDouble();
-                      promoPrice = (priceObj['promo'] as num?)?.toDouble();
-                    }
-                  }
-
-                  final imageUrl = _extractKrogerImage(product);
-
-                  return BarcodeProductInfo(
-                    barcode: cleanCode,
-                    name: description,
-                    brand: brand,
-                    quantity: size,
-                    suggestedStore: StoreType.kroger,
-                    estimatedPrice: promoPrice ?? regularPrice,
-                    imageUrl: imageUrl,
-                    category: categories,
-                    source: 'Kroger API',
-                  );
-                }
-              }
-            }
-          }
-        } catch (_) {}
-      }
+    // 1. Серверный прокси официального Kroger API
+    final cloudProduct = await lookupBarcodeViaCloud(
+      provider: 'kroger',
+      barcode: cleanCode,
+      fallbackStore: StoreType.kroger,
+      defaultSource: 'Kroger API',
+      cloudCaller: _cloudCaller,
+      shouldTryCloud: _hasCustomCloudCaller || _isCloudAvailable(),
+    );
+    if (cloudProduct != null) {
+      return cloudProduct;
     }
 
-    // 2. Открытый поиск по базе розничных товаров Kroger
+    // 2. Открытый поиск по публичной базе UPC
     return _lookupOpenKroger(cleanCode);
   }
-
 
   Future<BarcodeProductInfo?> _lookupOpenKroger(String cleanCode) async {
     try {
@@ -222,28 +110,6 @@ class KrogerProductService {
           sanitized = 'https://${sanitized.substring(7)}';
         }
         return sanitized;
-      }
-    }
-    return null;
-  }
-
-  String? _extractKrogerImage(Map<String, dynamic> product) {
-    final images = product['images'];
-    if (images is! List) return null;
-
-    for (final img in images) {
-      if (img is Map<String, dynamic>) {
-        final sizes = img['sizes'];
-        if (sizes is List) {
-          for (final sz in sizes) {
-            if (sz is Map<String, dynamic>) {
-              final url = sz['url'] as String?;
-              if (url != null && url.startsWith('http')) {
-                return url;
-              }
-            }
-          }
-        }
       }
     }
     return null;

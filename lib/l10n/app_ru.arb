@@ -10,7 +10,7 @@
   "emailHint": "example@mail.ru",
   "phoneHint": "+7 (999) 123-45-67",
   "passwordLabel": "Пароль",
-  "passwordHint": "Минимум 8 символов",
+  "passwordHint": "Минимум 6 символов",
   "displayNameLabel": "Имя (необязательно)",
   "displayNameHint": "Как к вам обращаться",
   "showPasswordTooltip": "Показать пароль",
@@ -24,9 +24,8 @@
   "orDivider": "ИЛИ ЧЕРЕЗ",
   "signInWithGoogle": "Войти через Google",
   "signInWithApple": "Войти через Apple",
-  "googleAuthLater": "Вход через Google будет доступен позже",
   "appleAuthLater": "Вход через Apple будет доступен позже",
-  "termsFooter": "НАЖИМАЯ «ВОЙТИ», ВЫ СОГЛАШАЕТЕСЬ С НАШИМИ УСЛОВИЯМИ ИСПОЛЬЗОВАНИЯ И ПОЛИТИКОЙ КОНФИДЕНЦИАЛЬНОСТИ",
+  "termsFooter": "Продолжая, вы соглашаетесь с условиями использования и политикой конфиденциальности.",
   "invitedBanner": "Вас пригласили присоединиться к семье. Создайте аккаунт или войдите, чтобы продолжить.",
   "enterValidEmail": "Введите корректный email",
   "enterValidPhone": "Введите корректный номер телефона",
@@ -80,14 +79,6 @@
   "codeExpiredError": "Срок действия кода истек. Запросите новый.",
   "tooManyAttemptsError": "Превышено количество попыток. Запросите новый код.",
   "codeSentSuccess": "Новый код отправлен на вашу почту.",
-  "debugCodeBanner": "Debug-код: {code}",
-  "@debugCodeBanner": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
   "pasteAction": "Вставить",
   "shoppingList": "Список покупок",
   "tabList": "Список",
@@ -236,8 +227,9 @@
   "faqDescription": "Здесь вы можете найти ответы на популярные вопросы по использованию приложения и совместным покупкам.",
   "privacyPolicyDescription": "Ваши данные надежно защищены. Мы не передаем вашу персональную информацию третьим лицам.",
   "premiumFeatureComingSoon": "Раздел управления премиум-подпиской будет доступен в следующем обновлении.",
-  "familySetupTitle": "Добро пожаловать в FamilyCart!",
-  "familySetupSubtitle": "Покупки лучше делать вместе. Создайте новую семью или присоединитесь к существующей",
+  "familySetupTitle": "Ваша семья в Sambag",
+  "familySetupSubtitle": "Придумайте название для семейного пространства — после этого вы сможете пригласить близких в семью.",
+  "familySetupJoinSubtitle": "Введите 6-значный код приглашения от участника вашей семьи или отсканируйте QR-код.",
   "createTab": "Создать",
   "joinTab": "Присоединиться",
   "familyNameLabel": "Название семьи",
@@ -342,7 +334,7 @@
       }
     }
   },
-  "noCustomStoresYet": "Вы пока не добавили свои магазины",
+  "noCustomStoresYet": "Список магазинов пуст",
   "addCustomStorePrompt": "Добавьте магазины, которые вы посещаете, чтобы быстро выбирать их в карточке товара.",
   "storeNameEmptyError": "Введите название магазина",
   "storeIconLabel": "Иконка или логотип",
@@ -924,5 +916,170 @@
         "type": "String"
       }
     }
-  }
+  },
+  "forgotPasswordLink": "Забыли пароль?",
+  "resetPasswordDialogTitle": "Сброс пароля",
+  "resetPasswordDialogMessage": "Мы отправим ссылку для сброса пароля на {email}.",
+  "@resetPasswordDialogMessage": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "resetPasswordSendButton": "Отправить ссылку",
+  "resetPasswordSent": "Письмо для сброса пароля отправлено на {email}.",
+  "@resetPasswordSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "familyAuthRequired": "Необходимо войти в аккаунт.",
+  "familyCreateFailed": "Не удалось создать семью. Попробуйте ещё раз.",
+  "familyJoinInvalidCode": "Введите 6-значный код приглашения.",
+  "familyInviteNotFound": "Код приглашения не найден. Проверьте код и попробуйте снова.",
+  "familyAlreadyMember": "Вы уже состоите в этой семье.",
+  "familyJoinFailed": "Не удалось присоединиться к семье. Попробуйте снова.",
+  "unexpectedError": "Произошла непредвиденная ошибка. Попробуйте снова.",
+  "activityItemPieces": "{count} шт.",
+  "@activityItemPieces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stapleMilk": "Молоко",
+  "stapleBread": "Хлеб",
+  "stapleEggs": "Яйца",
+  "stapleCheese": "Сыр",
+  "stapleApples": "Яблоки",
+  "stapleBananas": "Бананы",
+  "stapleChicken": "Куриное филе",
+  "stapleTea": "Чай чёрный",
+  "stapleCoffee": "Кофе молотый",
+  "staplePasta": "Макароны",
+  "profileUpdateFailed": "Не удалось обновить профиль. Попробуйте снова.",
+  "familyUpdateFailed": "Не удалось обновить название семьи. Попробуйте снова.",
+  "socialProviderGoogle": "Google",
+  "socialProviderApple": "Apple",
+  "welcomeSkipButton": "Пропустить",
+  "welcomeNextButton": "Далее",
+  "welcomeGetStartedButton": "Начать",
+  "welcomeStepIndicator": "Шаг {current} из {total}",
+  "@welcomeStepIndicator": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "welcomeSlide1Badge": "СЕМЕЙНЫЙ ДОСТУП",
+  "welcomeSlide1Title": "Один список покупок для всей семьи",
+  "welcomeSlide1Subtitle": "Регистрация создаёт защищённое семейное пространство. Пригласите близких в семью — список покупок синхронизируется мгновенно на всех устройствах.",
+  "welcomeSlide1Feature1": "Мгновенная синхронизация между участниками семьи",
+  "welcomeSlide1Feature2": "Видно, кто добавил товар и что уже куплено",
+  "welcomeSlide2Badge": "УМНЫЙ ПОРЯДОК",
+  "welcomeSlide2Title": "Магазины, теги и штрихкоды в облаке",
+  "welcomeSlide2Subtitle": "Добавляйте товары голосом или сканером и распределяйте их по магазинам. Аккаунт бережно сохранит ваши списки, свои магазины и теги на любом телефоне.",
+  "welcomeSlide2Feature1": "Голосовой ввод и сканер штрихкодов (Walmart, Kroger и др.)",
+  "welcomeSlide2Feature2": "Облачное хранение ваших магазинов, категорий и архива",
+  "welcomeSlide3Badge": "СЕМЕЙНЫЙ БЮДЖЕТ",
+  "welcomeSlide3Title": "Контроль расходов и история покупок",
+  "welcomeSlide3Subtitle": "Узнавайте примерную сумму чека ещё до похода в магазин, следите за месячным лимитом семьи и смотрите статистику покупок по каждому участнику.",
+  "welcomeSlide3Feature1": "Расчёт чека по магазинам и контроль месячного бюджета",
+  "welcomeSlide3Feature2": "Наглядная статистика расходов и вклада участников семьи",
+  "onboardingItemSwipeRightTitle": "Смахните вправо — отметить покупку",
+  "onboardingItemSwipeRightNote": "Товар переместится в блок «Куплено» внизу списка",
+  "onboardingItemSwipeRightTag": "Свайп →",
+  "onboardingItemSwipeLeftTitle": "Смахните влево — удалить карточку",
+  "onboardingItemSwipeLeftNote": "После удаления появится кнопка «Отменить»",
+  "onboardingItemSwipeLeftTag": "← Свайп",
+  "onboardingItemTapDetailsTitle": "Нажмите на карточку для деталей",
+  "onboardingItemTapDetailsNote": "Укажите цену, магазин, тег, заметку или фото",
+  "onboardingItemTapDetailsTag": "Детали",
+  "onboardingItemAddBarTitle": "Добавляйте товары строкой снизу",
+  "onboardingItemAddBarNote": "Быстрый ввод текстом, сканер штрихкода и голос",
+  "onboardingItemAddBarTag": "Старт",
+  "defaultTagUrgent": "Срочно",
+  "defaultTagDairy": "Молочка",
+  "defaultTagProduce": "Овощи",
+  "defaultTagBakery": "Выпечка",
+  "defaultTagHome": "Дом",
+  "defaultStoreWalmart": "Walmart",
+  "defaultStoreKroger": "Kroger",
+  "defaultStoreTarget": "Target",
+  "defaultStoreCostco": "Costco",
+  "defaultStoreAldi": "Aldi",
+  "defaultStorePublix": "Publix",
+  "defaultStoreSafeway": "Safeway",
+  "defaultStoreMagnit": "Магнит",
+  "defaultStoreLenta": "Лента",
+  "defaultStoreVkusVill": "ВкусВилл",
+  "defaultStoreAuchan": "Ашан",
+  "defaultStoreDixy": "Дикси",
+  "defaultStoreOkey": "ОКЕЙ",
+  "createListTabEmpty": "Обычный",
+  "createListTabRecipe": "Из рецепта",
+  "recipeInputSectionLabel": "ССЫЛКА ИЛИ ТЕКСТ РЕЦЕПТА",
+  "recipeInputHint": "Вставьте ссылку на рецепт или скопируйте текст со списком продуктов…",
+  "recipePasteAction": "Вставить",
+  "recipeClearAction": "Очистить",
+  "recipeExtractButton": "Найти продукты",
+  "recipeReextractButton": "Обновить список",
+  "recipeParsingStatus": "Разбираем рецепт…",
+  "recipeParsedBadgeAi": "Разобрано с AI",
+  "recipeParsedBadgeLocal": "Разобрано локально",
+  "recipeIngredientsHeader": "ПРОДУКТЫ ({selected} из {total})",
+  "@recipeIngredientsHeader": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeSelectAllAction": "Выбрать все",
+  "recipeDeselectAllAction": "Снять все",
+  "recipeCreateWithCountButton": "Создать список ({count})",
+  "@recipeCreateWithCountButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recipeAddCustomIngredientHint": "Добавить продукт вручную…",
+  "recipeInputEmptyError": "Вставьте ссылку или текст рецепта",
+  "recipeNetworkError": "Не удалось открыть ссылку. Скопируйте текст рецепта и вставьте его сюда.",
+  "recipeSiteBlockedError": "Сайт запрещает автозагрузку — вставьте текст рецепта",
+  "recipeNoIngredientsError": "Не удалось найти продукты. Попробуйте вставить список ингредиентов построчно.",
+  "recipeSelectAtLeastOneError": "Выберите хотя бы один продукт",
+  "recipeDefaultListTitle": "Рецепт",
+  "listCreatedWithItems": "{count, plural, one{Список создан · добавлен {count} товар} few{Список создан · добавлено {count} товара} many{Список создан · добавлено {count} товаров} other{Список создан · добавлено {count} товаров}}",
+  "@listCreatedWithItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "currencySettingTitle": "Валюта",
+  "currencySettingSubtitle": "Отображение цен и бюджета",
+  "currencyPickerNote": "Общий знак отображения для всей семьи, без пересчёта сумм",
+  "currencyUsdName": "Доллар США",
+  "currencyEurName": "Евро",
+  "currencyRubName": "Российский рубль",
+  "currencyGbpName": "Фунт стерлингов",
+  "currencyCnyName": "Китайский юань",
+  "currencyJpyName": "Японская иена",
+  "currencyChfName": "Швейцарский франк",
+  "currencyCadName": "Канадский доллар"
 }

@@ -6,9 +6,22 @@ import '../../../models/user_profile.dart';
 import '../data/auth_service.dart';
 import '../data/email_verification_service.dart';
 
+/// Инжектируемый экземпляр FirebaseAuth для DI и тестирования.
+final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
+  return FirebaseAuth.instance;
+});
+
+/// Инжектируемый экземпляр FirebaseFirestore для DI и тестирования.
+final firestoreProvider = Provider<FirebaseFirestore>((ref) {
+  return FirebaseFirestore.instance;
+});
+
 /// Singleton-провайдер AuthService.
 final authServiceProvider = Provider<AuthService>((ref) {
-  return AuthService();
+  return AuthService(
+    auth: ref.watch(firebaseAuthProvider),
+    firestore: ref.watch(firestoreProvider),
+  );
 });
 
 /// Singleton-провайдер EmailVerificationService.
@@ -18,18 +31,22 @@ final emailVerificationServiceProvider = Provider<EmailVerificationService>((ref
 
 /// Сырой стрим Firebase Auth — возвращает User? (или null при выходе).
 final authStateChangesProvider = StreamProvider<User?>((ref) {
-  return FirebaseAuth.instance.authStateChanges();
+  return ref.watch(firebaseAuthProvider).authStateChanges();
 });
 
 /// Профиль текущего пользователя из Firestore.
 /// Возвращает null, если пользователь не авторизован.
 final authStateProvider = StreamProvider<UserProfile?>((ref) {
   final userAsync = ref.watch(authStateChangesProvider);
+  if (userAsync.isLoading && !userAsync.hasValue) {
+    return const Stream<UserProfile?>.empty();
+  }
   final user = userAsync.value;
 
   if (user == null) return Stream.value(null);
 
-  return FirebaseFirestore.instance
+  return ref
+      .watch(firestoreProvider)
       .collection('users')
       .doc(user.uid)
       .snapshots()

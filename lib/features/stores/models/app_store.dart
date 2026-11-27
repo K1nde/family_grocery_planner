@@ -2,26 +2,79 @@ import 'package:flutter/material.dart';
 
 import '../../../features/items/models/store_type.dart';
 
-/// Каталог доступных встроенных иконок для магазинов
+/// Каталог доступных встроенных иконок для магазинов.
 class StoreIcons {
+  /// 14 основных отличительных ключей категорий магазинов для пикера.
+  static const List<String> pickerKeys = [
+    'storefront', // Магазин у дома / витрина
+    'shopping_cart', // Супермаркет / гипермаркет
+    'warehouse', // Оптовый / склад-клуб / дискаунтер
+    'delivery', // Доставка / маркетплейс
+    'eco', // Фермерский / эко / овощи и фрукты
+    'bakery', // Пекарня / кондитерская
+    'restaurant', // Кулинария / гастроном / мясная
+    'cafe', // Кофейня / чай и кофе
+    'liquor', // Напитки / винотека
+    'pharmacy', // Аптека / здоровье
+    'pets', // Зоомагазин
+    'hardware', // Строймаркет / хозтовары / ремонт
+    'home_goods', // Дом / мебель / декор
+    'mall', // Универмаг / одежда / ТЦ
+  ];
+
   static const Map<String, IconData> all = {
+    // 14 активных иконок пикера
     'storefront': Icons.storefront_rounded,
-    'shopping_bag': Icons.shopping_bag_rounded,
     'shopping_cart': Icons.shopping_cart_rounded,
-    'local_grocery': Icons.local_grocery_store_rounded,
-    'eco': Icons.eco_rounded,
-    'apple': Icons.apple_rounded,
-    'bakery': Icons.bakery_dining_rounded,
-    'cafe': Icons.local_cafe_rounded,
-    'restaurant': Icons.restaurant_rounded,
-    'pharmacy': Icons.local_pharmacy_rounded,
-    'drink': Icons.local_drink_rounded,
     'warehouse': Icons.warehouse_rounded,
+    'delivery': Icons.local_shipping_rounded,
+    'eco': Icons.eco_rounded,
+    'bakery': Icons.bakery_dining_rounded,
+    'restaurant': Icons.restaurant_rounded,
+    'cafe': Icons.local_cafe_rounded,
+    'liquor': Icons.liquor_rounded,
+    'pharmacy': Icons.local_pharmacy_rounded,
+    'pets': Icons.pets_rounded,
+    'hardware': Icons.handyman_rounded,
+    'home_goods': Icons.chair_rounded,
+    'mall': Icons.local_mall_rounded,
+    // Устаревшие ключи и алиасы для обратной совместимости
+    'shopping_bag': Icons.shopping_bag_rounded,
+    'local_grocery': Icons.local_grocery_store_rounded,
+    'local_grocery_store': Icons.local_grocery_store_rounded,
+    'shopping_basket': Icons.shopping_basket_rounded,
+    'local_mall': Icons.local_mall_rounded,
+    'local_convenience_store': Icons.local_convenience_store_rounded,
+    'local_pharmacy': Icons.local_pharmacy_rounded,
+    'bakery_dining': Icons.bakery_dining_rounded,
+    'store': Icons.store_rounded,
+    'apple': Icons.apple_rounded,
+    'drink': Icons.local_drink_rounded,
     'bolt': Icons.bolt_rounded,
     'star': Icons.star_rounded,
     'favorite': Icons.favorite_rounded,
     'offer': Icons.local_offer_rounded,
   };
+
+  /// Приводит сохранённый ключ (включая устаревшие алиасы) к актуальному ключу пикера.
+  static String resolvePickerKey(String? name) {
+    if (name != null && pickerKeys.contains(name)) {
+      return name;
+    }
+    return switch (name) {
+      'local_pharmacy' => 'pharmacy',
+      'bakery_dining' => 'bakery',
+      'local_mall' || 'shopping_bag' => 'mall',
+      'local_grocery' ||
+      'local_grocery_store' ||
+      'shopping_basket' =>
+        'shopping_cart',
+      'drink' => 'liquor',
+      'apple' => 'eco',
+      'local_convenience_store' || 'store' => 'storefront',
+      _ => 'storefront',
+    };
+  }
 
   static IconData getIcon(String? name) {
     if (name == null || !all.containsKey(name)) {
@@ -117,6 +170,11 @@ class AppStore {
     final cleanId =
         (id != null && id.trim().isNotEmpty) ? id.trim() : cleanName;
     final lowerName = cleanName.toLowerCase();
+    final inferredStoreType = switch (lowerName) {
+      'walmart' => StoreType.walmart,
+      'kroger' => StoreType.kroger,
+      _ => StoreType.other,
+    };
     final normalizedAliases = aliases
         .map((a) => a.trim().toLowerCase())
         .where((a) => a.isNotEmpty && a != lowerName)
@@ -126,7 +184,7 @@ class AppStore {
       id: cleanId,
       name: cleanName,
       isCustom: true,
-      storeType: StoreType.other,
+      storeType: inferredStoreType,
       iconName: iconName ?? 'storefront',
       customImagePath: customImagePath,
       colorValue: colorValue,

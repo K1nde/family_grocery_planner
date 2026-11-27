@@ -257,5 +257,31 @@ void main() {
       expect(snap.data()!['displayName'], 'Дмитрий');
       verify(() => user.updateDisplayName('Дмитрий')).called(1);
     });
+
+    test('sendPasswordResetEmail нормализует email и пробрасывает FirebaseAuthException', () async {
+      when(() => mockAuth.sendPasswordResetEmail(email: any(named: 'email')))
+          .thenAnswer((_) async {});
+
+      final service = AuthService(
+        auth: mockAuth,
+        firestore: fakeFirestore,
+      );
+
+      await service.sendPasswordResetEmail(email: '  User@Example.COM ');
+
+      verify(() => mockAuth.sendPasswordResetEmail(email: 'user@example.com'))
+          .called(1);
+
+      when(() => mockAuth.sendPasswordResetEmail(email: any(named: 'email')))
+          .thenThrow(FirebaseAuthException(code: 'invalid-email'));
+
+      await expectLater(
+        service.sendPasswordResetEmail(email: 'bad'),
+        throwsA(
+          isA<AuthException>()
+              .having((e) => e.code, 'code', AuthErrorCode.invalidEmail),
+        ),
+      );
+    });
   });
 }

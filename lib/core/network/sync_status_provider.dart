@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/family/presentation/providers/family_providers.dart';
+import '../../features/items/providers/items_providers.dart';
 
 /// Состояние синхронизации локальных изменений с облаком Firestore.
 enum SyncStatus {
@@ -44,7 +44,8 @@ class FirestoreSyncMeta {
 bool get _isFlutterTest =>
     !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
-/// Стрим метаданных синхронизации коллекций `lists` и `items` текущей семьи.
+/// Стрим метаданных синхронизации коллекций `lists` и `items` текущей семьи
+/// без открытия дублирующих подписок Firestore.
 final firestoreSyncMetaStreamProvider =
     StreamProvider.autoDispose<FirestoreSyncMeta>((ref) {
   final familyId = ref.watch(currentFamilyIdProvider);
@@ -52,53 +53,35 @@ final firestoreSyncMetaStreamProvider =
     return Stream.value(const FirestoreSyncMeta());
   }
 
+  final listsRepo = ref.watch(shoppingListsRepositoryProvider);
+  final itemsRepo = ref.watch(itemsRepositoryProvider);
+
   final controller = StreamController<FirestoreSyncMeta>.broadcast();
-  var listsPending = false;
-  var listsFromCache = false;
-  var itemsPending = false;
-  var itemsFromCache = false;
+  var listsMeta = listsRepo.currentSyncMeta;
+  var itemsMeta = itemsRepo.currentSyncMeta;
 
   void emit() {
     if (!controller.isClosed) {
       controller.add(
         FirestoreSyncMeta(
-          hasPendingWrites: listsPending || itemsPending,
-          isFromCache: listsFromCache || itemsFromCache,
+          hasPendingWrites:
+              listsMeta.hasPendingWrites || itemsMeta.hasPendingWrites,
+          isFromCache: listsMeta.isFromCache || itemsMeta.isFromCache,
         ),
       );
     }
   }
 
-  final familyRef =
-      FirebaseFirestore.instance.collection('families').doc(familyId);
+  final listsSub = listsRepo.syncMetaStream.listen((meta) {
+    listsMeta = meta;
+    emit();
+  });
+  final itemsSub = itemsRepo.syncMetaStream.listen((meta) {
+    itemsMeta = meta;
+    emit();
+  });
 
-  final listsSub = familyRef
-      .collection('lists')
-      .snapshots(includeMetadataChanges: true)
-      .listen(
-    (snap) {
-      listsPending = snap.metadata.hasPendingWrites;
-      listsFromCache = snap.metadata.isFromCache;
-      emit();
-    },
-    onError: (_) {
-      // Игнорируем транзиентные ошибки потока метаданных.
-    },
-  );
-
-  final itemsSub = familyRef
-      .collection('items')
-      .snapshots(includeMetadataChanges: true)
-      .listen(
-    (snap) {
-      itemsPending = snap.metadata.hasPendingWrites;
-      itemsFromCache = snap.metadata.isFromCache;
-      emit();
-    },
-    onError: (_) {
-      // Игнорируем транзиентные ошибки потока метаданных.
-    },
-  );
+  scheduleMicrotask(emit);
 
   ref.onDispose(() {
     listsSub.cancel();

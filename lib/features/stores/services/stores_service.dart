@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:ui' show Locale, PlatformDispatcher;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../l10n/app_localizations.dart';
 import '../../../models/family.dart';
 import '../../family/data/family_repository.dart';
 import '../models/app_store.dart';
@@ -17,10 +19,81 @@ class StoresService {
   SharedPreferences? prefs;
 
   static const String _prefKey = 'pref_custom_stores';
+  static const String _seededPrefKey = 'pref_stores_seeded';
   static const String _renamesPrefKey = 'pref_store_renames';
+  static const String _localePrefKey = 'app_selected_locale';
+
+  /// Базовый список предустановленных магазинов (EN).
+  static const List<String> defaultStoreNames = [
+    'Walmart',
+    'Kroger',
+    'Target',
+    'Costco',
+    'Aldi',
+    'Publix',
+    'Safeway',
+  ];
 
   Future<SharedPreferences> _getPrefs() async {
     return prefs ??= await SharedPreferences.getInstance();
+  }
+
+  /// Определяет эффективную локаль (выбранная в приложении -> сохранённая -> системная).
+  static Locale resolveEffectiveLocale({
+    Locale? selectedLocale,
+    String? savedLocaleCode,
+  }) {
+    final code = selectedLocale?.languageCode ??
+        (savedLocaleCode != null && savedLocaleCode.isNotEmpty
+            ? savedLocaleCode
+            : PlatformDispatcher.instance.locale.languageCode);
+    return Locale(code == 'ru' ? 'ru' : 'en');
+  }
+
+  /// Возвращает предустановленный список крупных сетей для указанной локали.
+  static List<String> buildDefaultStoreNames({
+    Locale? locale,
+    String? savedLocaleCode,
+  }) {
+    final effective = resolveEffectiveLocale(
+      selectedLocale: locale,
+      savedLocaleCode: savedLocaleCode,
+    );
+    final l10n = lookupAppLocalizations(effective);
+    if (effective.languageCode == 'ru') {
+      return [
+        l10n.defaultStoreMagnit,
+        l10n.defaultStoreLenta,
+        l10n.defaultStoreVkusVill,
+        l10n.defaultStoreAuchan,
+        l10n.defaultStoreDixy,
+        l10n.defaultStoreOkey,
+      ];
+    }
+    return [
+      l10n.defaultStoreWalmart,
+      l10n.defaultStoreKroger,
+      l10n.defaultStoreTarget,
+      l10n.defaultStoreCostco,
+      l10n.defaultStoreAldi,
+      l10n.defaultStorePublix,
+      l10n.defaultStoreSafeway,
+    ];
+  }
+
+  /// Асинхронно разрешает предустановленные магазины с учётом сохранённого языка.
+  Future<List<String>> resolveDefaultStoreNames({Locale? locale}) async {
+    String? savedLocaleCode;
+    if (locale == null) {
+      try {
+        final prefs = await _getPrefs();
+        savedLocaleCode = prefs.getString(_localePrefKey);
+      } catch (_) {}
+    }
+    return buildDefaultStoreNames(
+      locale: locale,
+      savedLocaleCode: savedLocaleCode,
+    );
   }
 
   /// Сериализует кастомный магазин в строку для хранения в SharedPreferences / Firestore
@@ -82,11 +155,50 @@ class StoresService {
     return [];
   }
 
-  /// Сохраняет кастомные магазины локально в SharedPreferences
+  /// Проверяет, выполнялась ли уже первичная инициализация предустановленных магазинов.
+  Future<bool> hasSeededDefaultStores() async {
+    try {
+      final prefs = await _getPrefs();
+      return prefs.getBool(_seededPrefKey) == true || prefs.containsKey(_prefKey);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Помечает, что предустановленные магазины уже были инициализированы.
+  Future<void> markDefaultStoresSeeded() async {
+    try {
+      final prefs = await _getPrefs();
+      await prefs.setBool(_seededPrefKey, true);
+    } catch (_) {}
+  }
+
+  /// Инициализирует список магазинов предустановленными значениями с учётом языка один раз.
+  Future<List<String>> seedDefaultStores({
+    Locale? locale,
+    String? familyId,
+  }) async {
+    final seeded = await resolveDefaultStoreNames(locale: locale);
+    await saveLocalCustomStores(seeded);
+
+    final repo = familyRepository;
+    if (familyId != null && familyId.isNotEmpty && repo != null) {
+      try {
+        await repo.updateCustomStores(familyId, seeded);
+      } catch (e) {
+        debugPrint('⚠️ [StoresService] Failed to sync seeded stores to Firestore: $e');
+      }
+    }
+
+    return seeded;
+  }
+
+  /// Сохраняет магазины локально в SharedPreferences и фиксирует флаг инициализации.
   Future<void> saveLocalCustomStores(List<String> stores) async {
     try {
       final prefs = await _getPrefs();
       await prefs.setStringList(_prefKey, stores);
+      await prefs.setBool(_seededPrefKey, true);
     } catch (_) {}
   }
 
@@ -120,7 +232,17 @@ class StoresService {
     } catch (_) {}
   }
 
-  /// Возвращает полный список магазинов для семьи (стандартные + кастомные)
+  /// Очищает локальный кеш магазинов и переименований (при выходе из аккаунта).
+  Future<void> clearLocalCache() async {
+    try {
+      final prefs = await _getPrefs();
+      await prefs.remove(_prefKey);
+      await prefs.remove(_seededPrefKey);
+      await prefs.remove(_renamesPrefKey);
+    } catch (_) {}
+  }
+
+  /// Возвращает единый список магазинов для семьи.
   List<AppStore> resolveAllStores({Family? family, List<String>? localCustomStores}) {
     final localStoresList = <AppStore>[];
     final localLowerNames = <String>{};
@@ -131,7 +253,7 @@ class StoresService {
         final clean = s.trim();
         if (clean.isNotEmpty) {
           final store = deserializeStore(clean);
-          if (!_isStandardStoreName(store.name)) {
+          if (!_isReservedStoreName(store.name)) {
             localStoresList.add(store);
             localLowerNames.add(store.name.toLowerCase());
             allLocalAliases.addAll(store.aliases);
@@ -149,7 +271,7 @@ class StoresService {
         final clean = s.trim();
         if (clean.isNotEmpty) {
           final store = deserializeStore(clean);
-          if (!_isStandardStoreName(store.name)) {
+          if (!_isReservedStoreName(store.name)) {
             final lower = store.name.toLowerCase();
             if (localLowerNames.contains(lower)) {
               extraAliasesForLocal
@@ -198,15 +320,10 @@ class StoresService {
       customStoresMap[lower] = updatedStore;
     }
 
-    final result = <AppStore>[
-      ...AppStore.defaultStores,
-      ...customStoresMap.values,
-    ];
-
-    return result;
+    return customStoresMap.values.toList();
   }
 
-  /// Добавляет новый кастомный магазин
+  /// Добавляет новый магазин
   Future<List<String>> addCustomStore(
     String name, {
     String? iconName,
@@ -217,8 +334,8 @@ class StoresService {
     final cleanName = name.trim();
     if (cleanName.isEmpty) return currentCustomStores;
 
-    // Проверяем, не является ли стандартным
-    if (_isStandardStoreName(cleanName)) {
+    // Запрещаем системные зарезервированные ключи
+    if (_isReservedStoreName(cleanName)) {
       return currentCustomStores;
     }
 
@@ -389,11 +506,10 @@ class StoresService {
     return updated;
   }
 
-  static bool _isStandardStoreName(String name) {
+  static bool _isReservedStoreName(String name) {
     final lower = name.trim().toLowerCase();
-    return lower == 'walmart' ||
-        lower == 'kroger' ||
-        lower == 'other' ||
-        lower == 'другой';
+    return lower == 'other' ||
+        lower == 'другой' ||
+        lower == 'without_store';
   }
 }

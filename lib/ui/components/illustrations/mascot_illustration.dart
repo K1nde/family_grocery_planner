@@ -11,6 +11,21 @@ abstract class MascotAssets {
   /// Сэм приветливо машет рукой и встречает пользователя (экран авторизации/входа).
   static const String welcome = 'lib/assets/images/sam_welcome.png';
 
+  /// Сэм с телефоном, QR-кодом и синхронизируемыми семейными списками (Welcome слайд 1).
+  static const String welcomeFamily = 'lib/assets/images/sam_welcome_family.png';
+
+  /// Сэм со сканером штрихкодов, тегами магазинов и облачным хранилищем (Welcome слайд 2).
+  static const String welcomeCloud = 'lib/assets/images/sam_welcome_cloud.png';
+
+  /// Сэм с графиком семейного бюджета, чеком и покупками (Welcome слайд 3).
+  static const String welcomeBudget = 'lib/assets/images/sam_welcome_budget.png';
+
+  /// Сэм создаёт новое семейное пространство с домиком и сердечком (вкладка «Создать» на FamilySetupScreen).
+  static const String createFamily = 'lib/assets/images/sam_create_family.png';
+
+  /// Сэм с открытым конвертом-приглашением вступает в семью (вкладка «Присоединиться» на FamilySetupScreen).
+  static const String joinFamily = 'lib/assets/images/sam_join_family.png';
+
   /// Сэм заглядывает в пустой пакет (список покупок пуст).
   static const String emptyBag = 'lib/assets/images/sam_empty_bag.png';
 
@@ -26,7 +41,10 @@ abstract class MascotAssets {
   /// Сэм изучает пустой чек или график (нет данных в статистике).
   static const String emptyStats = 'lib/assets/images/sam_empty_stats.png';
 
-  /// Сэм с пустой биркой или вывеской (нет кастомных магазинов или тегов).
+  /// Сэм у витрины магазина с корзинкой (список магазинов пуст).
+  static const String emptyStores = 'lib/assets/images/sam_empty_stores.png';
+
+  /// Сэм с пустой биркой (список тегов пуст).
   static const String emptyTagsStores = 'lib/assets/images/sam_empty_tags_stores.png';
 }
 
@@ -52,10 +70,17 @@ class MascotIllustration extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final inkColor = isDark ? const Color(0xFFE8EAE8) : AppColors.textPrimary;
 
+    final cacheWidthPx =
+        width.isFinite && width > 0 ? (width * 3).round() : null;
+    final cacheHeightPx =
+        height.isFinite && height > 0 ? (height * 3).round() : null;
+
     final image = Image.asset(
       assetPath,
       height: height,
       width: width,
+      cacheWidth: cacheWidthPx,
+      cacheHeight: cacheHeightPx,
       fit: BoxFit.contain,
       errorBuilder: (context, error, stackTrace) {
         if (fallbackIcon != null) {

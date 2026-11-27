@@ -1,0 +1,6 @@
+# Скопируйте в android/key.properties (файл в .gitignore) или создайте через ./scripts/create_android_keystore.sh
+# Храните .jks строго ВНЕ репозитория и сделайте резервную копию в менеджере паролей.
+storePassword=CHANGE_ME
+keyPassword=CHANGE_ME
+keyAlias=upload
+storeFile=/Users/your-user/.android/keystores/family-grocery-planner-upload.jks

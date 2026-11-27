@@ -110,48 +110,30 @@ void main() {
 
 
   group('KrogerProductService Tests', () {
-    test('получает OAuth токен и парсит информацию о товаре с ценой', () async {
-      final mockClient = MockClient((request) async {
-        if (request.url.path.contains('oauth2/token')) {
-          return http.Response(
-            jsonEncode({'access_token': 'mock_kroger_token', 'expires_in': 1800}),
-            200,
-          );
-        }
-        if (request.url.path.contains('products')) {
-          return http.Response(
-            jsonEncode({
-              'data': [
-                {
-                  'description': 'Simple Truth Organic Whole Milk',
-                  'brand': 'Simple Truth',
-                  'categories': ['Dairy', 'Milk'],
-                  'items': [
-                    {
-                      'size': '1 gal',
-                      'price': {'regular': 4.99, 'promo': 3.99},
-                    }
-                  ],
-                  'images': [
-                    {
-                      'sizes': [
-                        {'size': 'large', 'url': 'https://kroger.com/milk_large.jpg'}
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }),
-            200,
-          );
-        }
-        return http.Response('Not Found', 404);
-      });
+    test('получает данные официального Kroger API через серверный прокси', () async {
+      final mockClient = MockClient((_) async => http.Response('Not Found', 404));
 
       final service = KrogerProductService(
         client: mockClient,
-        clientId: 'test_client_id',
-        clientSecret: 'test_client_secret',
+        isCloudAvailable: () => true,
+        cloudCaller: (name, data) async {
+          expect(name, 'lookupStoreBarcode');
+          expect(data['provider'], 'kroger');
+          expect(data['barcode'], '011110417004');
+          return {
+            'product': {
+              'barcode': '011110417004',
+              'name': 'Simple Truth Organic Whole Milk',
+              'brand': 'Simple Truth',
+              'quantity': '1 gal',
+              'suggestedStore': 'kroger',
+              'estimatedPrice': 3.99,
+              'imageUrl': 'https://kroger.com/milk_large.jpg',
+              'category': 'Dairy, Milk',
+              'source': 'Kroger API',
+            },
+          };
+        },
       );
 
       final info = await service.lookup('011110417004');
@@ -159,44 +141,47 @@ void main() {
       expect(info!.name, 'Simple Truth Organic Whole Milk');
       expect(info.brand, 'Simple Truth');
       expect(info.quantity, '1 gal');
-      expect(info.estimatedPrice, 3.99); // promo price
+      expect(info.estimatedPrice, 3.99);
       expect(info.suggestedStore, StoreType.kroger);
       expect(info.imageUrl, 'https://kroger.com/milk_large.jpg');
       expect(info.source, 'Kroger API');
     });
 
-    test('возвращает null если ключи не заданы', () async {
-      final service = KrogerProductService();
+    test('возвращает null если облако недоступно и открытая база не нашла товар', () async {
+      final mockClient = MockClient((_) async => http.Response('Not Found', 404));
+      final service = KrogerProductService(
+        client: mockClient,
+        isCloudAvailable: () => false,
+      );
       final info = await service.lookup('011110417004');
       expect(info, isNull);
     });
   });
 
   group('WalmartProductService Tests', () {
-    test('парсит ответ Walmart API при наличии ключа', () async {
-      final mockClient = MockClient((request) async {
-        if (request.url.path.contains('items')) {
-          return http.Response(
-            jsonEncode({
-              'items': [
-                {
-                  'name': 'Great Value Whole Vitamin D Milk, Gallon',
-                  'salePrice': 3.86,
-                  'brandName': 'Great Value',
-                  'largeImage': 'https://walmart.com/milk.jpg',
-                  'categoryNode': 'Food/Dairy',
-                }
-              ]
-            }),
-            200,
-          );
-        }
-        return http.Response('Not Found', 404);
-      });
+    test('получает данные официального Walmart API через серверный прокси', () async {
+      final mockClient = MockClient((_) async => http.Response('Not Found', 404));
 
       final service = WalmartProductService(
         client: mockClient,
-        apiKey: 'mock_wm_consumer_id',
+        isCloudAvailable: () => true,
+        cloudCaller: (name, data) async {
+          expect(name, 'lookupStoreBarcode');
+          expect(data['provider'], 'walmart');
+          expect(data['barcode'], '078742351864');
+          return {
+            'product': {
+              'barcode': '078742351864',
+              'name': 'Great Value Whole Vitamin D Milk, Gallon',
+              'brand': 'Great Value',
+              'suggestedStore': 'walmart',
+              'estimatedPrice': 3.86,
+              'imageUrl': 'https://walmart.com/milk.jpg',
+              'category': 'Food/Dairy',
+              'source': 'Walmart API',
+            },
+          };
+        },
       );
 
       final info = await service.lookup('078742351864');

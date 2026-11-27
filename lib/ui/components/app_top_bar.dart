@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../theme/app_colors.dart';
@@ -13,7 +14,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.showBackButton = true,
     this.actions,
     this.leading,
-    this.showDivider = true,
+    this.showDivider = false,
   });
 
   final String? title;
@@ -24,51 +25,24 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? leading;
   final bool showDivider;
 
-  /// Нижняя граница текста и иконок строки состояния ОС (часы, Wi-Fi, батарея на iOS ~39pt).
-  static const double osStatusBarBottomEdge = 39.0;
+  /// Базовая высота тулбара при стандартном статус-баре (>= 44pt для комфортной зоны нажатия).
+  static const double baseToolbarHeight = 44.0;
 
-  /// Базовая высота тулбара при стандартном статус-баре.
-  static const double baseToolbarHeight = 40.0;
+  /// Возвращает стандартную высоту тулбара без искусственного обрезания SafeArea.
+  static double toolbarHeightFor(BuildContext context) => baseToolbarHeight;
 
-  /// Адаптивная высота тулбара, при которой заголовок центрируется ровно между
-  /// нижней границей строки состояния ОС и нижней разделительной линией шапки.
-  static double toolbarHeightFor(BuildContext context) {
-    final rawTop = MediaQuery.paddingOf(context).top;
-    if (rawTop > osStatusBarBottomEdge) {
-      return 52.0;
-    }
-    return baseToolbarHeight;
-  }
-
-  /// Оборачивает [SliverAppBar] в адаптированный [MediaQuery], чтобы верхняя граница
-  /// тулбара начиналась сразу от нижней границы строки состояния ОС (`39.0 pt`),
-  /// а заголовок располагался строго по центру между статус-баром и нижней линией.
+  /// Оставлено для обратной совместимости; возвращает [sliverAppBar] как есть,
+  /// позволяя системе корректно учитывать реальный верхний отступ SafeArea.
   static Widget wrapSliver(BuildContext context, Widget sliverAppBar) {
-    final mediaQuery = MediaQuery.of(context);
-    final rawTop = mediaQuery.padding.top;
-    if (rawTop <= osStatusBarBottomEdge) {
-      return sliverAppBar;
-    }
-    return MediaQuery(
-      data: mediaQuery.copyWith(
-        padding: mediaQuery.padding.copyWith(top: osStatusBarBottomEdge),
-      ),
-      child: sliverAppBar,
-    );
+    return sliverAppBar;
   }
 
   @override
-  Size get preferredSize => Size.fromHeight(32.0 + (showDivider ? 1.0 : 0.0));
+  Size get preferredSize =>
+      Size.fromHeight(baseToolbarHeight + (showDivider ? 1.0 : 0.0));
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    final rawTop = mediaQuery.padding.top;
-    final hasTallStatusBar = rawTop > osStatusBarBottomEdge;
-    final effectiveTop = hasTallStatusBar ? osStatusBarBottomEdge : rawTop;
-    final effectiveToolbarHeight =
-        hasTallStatusBar ? (32.0 + rawTop - osStatusBarBottomEdge) : 32.0;
-
     Widget? leadingWidget = leading;
     if (leadingWidget == null && showBackButton) {
       leadingWidget = IconButton(
@@ -87,8 +61,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       );
     }
 
-    final appBar = AppBar(
-      toolbarHeight: effectiveToolbarHeight,
+    return AppBar(
+      toolbarHeight: baseToolbarHeight,
       backgroundColor: AppColors.background,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
@@ -116,16 +90,156 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
             )
           : null,
     );
+  }
+}
 
-    if (!hasTallStatusBar) {
-      return appBar;
-    }
+/// Минималистичная editorial-шапка экрана в стиле Notion:
+/// выровненный по левому краю крупный заголовок, уважение системной `SafeArea`
+/// и тонкая нижняя граница 1px, появляющаяся только при прокрутке контента.
+class NotionSliverHeader extends StatelessWidget {
+  const NotionSliverHeader({
+    super.key,
+    required this.title,
+    this.showBackButton = false,
+    this.onBack,
+  });
 
-    return MediaQuery(
-      data: mediaQuery.copyWith(
-        padding: mediaQuery.padding.copyWith(top: effectiveTop),
+  final String title;
+  final bool showBackButton;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverAppBar(
+      pinned: false,
+      floating: false,
+      snap: false,
+      automaticallyImplyLeading: false,
+      toolbarHeight: 54.0,
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleSpacing: showBackButton ? 4.0 : 20.0,
+      leadingWidth: showBackButton ? 44.0 : null,
+      leading: showBackButton
+          ? IconButton(
+              icon: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 18,
+                color: AppColors.textPrimary,
+              ),
+              splashColor: Colors.transparent,
+              highlightColor: AppColors.textSecondary.withValues(alpha: 0.08),
+              onPressed: onBack ??
+                  () {
+                    if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                    }
+                  },
+            )
+          : null,
+      title: Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.headlineSmall.copyWith(
+          fontSize: 23.0,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+          height: 1.2,
+          color: AppColors.textPrimary,
+        ),
       ),
-      child: appBar,
+    );
+  }
+}
+
+/// Тонкая разделительная линия 1px для [SliverAppBar], которая плавно
+/// проявляется только тогда, когда контент заходит под шапку при прокрутке.
+class NotionSliverScrollUnderDivider extends StatelessWidget
+    implements PreferredSizeWidget {
+  const NotionSliverScrollUnderDivider({super.key});
+
+  @override
+  Size get preferredSize => const Size.fromHeight(1.0);
+
+  @override
+  Widget build(BuildContext context) {
+    final settings =
+        context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    final isScrolledUnder = settings?.isScrolledUnder ?? false;
+
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOut,
+      opacity: isScrolledUnder ? 1.0 : 0.0,
+      child: Container(
+        height: 1.0,
+        color: AppColors.outlineVariant,
+      ),
+    );
+  }
+}
+
+/// Мягкое верхнее замутнение у верхнего края экрана (под статус-баром)
+/// и фиксация тёмного стиля иконок статус-бара, чтобы градиент не отключался
+/// при открытии поповеров и вложенных экранов.
+class NotionTopEdgeFade extends StatelessWidget {
+  const NotionTopEdgeFade({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final topPadding = MediaQuery.paddingOf(context).top;
+    final fadeHeight = topPadding + 18.0;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: IgnorePointer(
+        child: Container(
+          height: fadeHeight,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                AppColors.background,
+                AppColors.background.withValues(alpha: 0.92),
+                AppColors.background.withValues(alpha: 0.0),
+              ],
+              stops: const [0.0, 0.55, 1.0],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Мягкое верхнее замутнение под фиксированной шапкой ([AppBar]) для
+/// прокручиваемого контента на вложенных экранах настроек.
+class NotionHeaderBottomFade extends StatelessWidget {
+  const NotionHeaderBottomFade({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        height: 14.0,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppColors.background,
+              AppColors.background.withValues(alpha: 0.85),
+              AppColors.background.withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.45, 1.0],
+          ),
+        ),
+      ),
     );
   }
 }

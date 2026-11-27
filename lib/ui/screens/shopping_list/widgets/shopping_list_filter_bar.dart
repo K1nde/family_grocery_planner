@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/utils/string_utils.dart';
 import '../../../../features/stores/models/app_store.dart';
@@ -53,6 +54,7 @@ class _ShoppingListFilterBarState extends State<ShoppingListFilterBar> {
 
   @override
   Widget build(BuildContext context) {
+    final currency = AppCurrencyScope.of(context);
     final groupingLabel = switch (widget.currentGrouping) {
       GroupingMode.none => context.l10n.groupingNoGroups,
       GroupingMode.tag => context.l10n.groupingByTags,
@@ -145,79 +147,90 @@ class _ShoppingListFilterBarState extends State<ShoppingListFilterBar> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  splashColor: Colors.transparent,
-                  highlightColor:
-                      AppColors.outlineVariant.withValues(alpha: 0.15),
-                  onTap: () => NotionFilterPopover.show(
-                    context: context,
-                    anchorKey: _filterButtonKey,
-                    items: widget.items,
-                    allStores: widget.allStores,
-                    selectedStores: widget.selectedStores,
-                    selectedTags: widget.selectedTags,
-                    selectedAuthors: widget.selectedAuthors,
-                    onStoresChanged: widget.onStoresChanged,
-                    onTagsChanged: widget.onTagsChanged,
-                    onAuthorsChanged: widget.onAuthorsChanged,
-                    onResetAll: widget.onResetFilters,
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      left: 9,
-                      right: hasActiveFilters ? 3 : 8,
-                      top: 5,
-                      bottom: 5,
+                Semantics(
+                  container: true,
+                  excludeSemantics: true,
+                  button: true,
+                  selected: hasActiveFilters,
+                  label: filtersLabel,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    splashColor: Colors.transparent,
+                    highlightColor:
+                        AppColors.outlineVariant.withValues(alpha: 0.15),
+                    onTap: () => NotionFilterPopover.show(
+                      context: context,
+                      anchorKey: _filterButtonKey,
+                      items: widget.items,
+                      allStores: widget.allStores,
+                      selectedStores: widget.selectedStores,
+                      selectedTags: widget.selectedTags,
+                      selectedAuthors: widget.selectedAuthors,
+                      onStoresChanged: widget.onStoresChanged,
+                      onTagsChanged: widget.onTagsChanged,
+                      onAuthorsChanged: widget.onAuthorsChanged,
+                      onResetAll: widget.onResetFilters,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.tune_rounded,
-                          size: 14,
-                          color: hasActiveFilters
-                              ? AppColors.primary
-                              : AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          filtersLabel,
-                          style: AppTextStyles.labelMedium.copyWith(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: 9,
+                        right: hasActiveFilters ? 3 : 8,
+                        top: 5,
+                        bottom: 5,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.tune_rounded,
+                            size: 14,
                             color: hasActiveFilters
                                 ? AppColors.primary
-                                : AppColors.textPrimary,
-                            fontWeight: hasActiveFilters
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            fontSize: 12,
+                                : AppColors.textSecondary,
                           ),
-                        ),
-                        const SizedBox(width: 3),
-                        Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 14,
-                          color: hasActiveFilters
-                              ? AppColors.primary
-                              : AppColors.textTertiary,
-                        ),
-                      ],
+                          const SizedBox(width: 5),
+                          Text(
+                            filtersLabel,
+                            style: AppTextStyles.labelMedium.copyWith(
+                              color: hasActiveFilters
+                                  ? AppColors.primary
+                                  : AppColors.textPrimary,
+                              fontWeight: hasActiveFilters
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 14,
+                            color: hasActiveFilters
+                                ? AppColors.primary
+                                : AppColors.textTertiary,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
                 if (hasActiveFilters)
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      widget.onResetFilters();
-                    },
-                    child: const Padding(
-                      padding: EdgeInsets.only(left: 2, right: 8),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 14,
-                        color: AppColors.primary,
+                  Semantics(
+                    button: true,
+                    label: context.l10n.resetFilter,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        widget.onResetFilters();
+                      },
+                      child: const Padding(
+                        padding: EdgeInsets.only(left: 2, right: 8),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 14,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -230,32 +243,48 @@ class _ShoppingListFilterBarState extends State<ShoppingListFilterBar> {
   ),
   if (widget.totalListPrice > 0) ...[
         const SizedBox(width: 8),
-        Tooltip(
-          message:
-              '${context.l10n.estimatedTotal}: ${formatUsd(widget.totalListPrice)}',
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                context.l10n.listTotalPrefix,
-                style: AppTextStyles.labelSmall.copyWith(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textTertiary,
+        Semantics(
+          container: true,
+          excludeSemantics: true,
+          label:
+              '${context.l10n.estimatedTotal}: ${formatCurrencySmart(widget.totalListPrice, currency: currency)}',
+          child: Tooltip(
+            message:
+                '${context.l10n.estimatedTotal}: ${formatCurrencyExact(widget.totalListPrice, currency: currency)}',
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 148),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      context.l10n.listTotalPrefix,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      formatCurrencySmart(
+                        widget.totalListPrice,
+                        currency: currency,
+                      ),
+                      style: AppTextStyles.price(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 4),
-              Text(
-                formatCurrencySmart(widget.totalListPrice),
-                style: AppTextStyles.price(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ],
@@ -290,76 +319,86 @@ class _ShoppingListFilterBarState extends State<ShoppingListFilterBar> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(8),
-              splashColor: Colors.transparent,
-              highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
-              onTap: () {
-                HapticFeedback.selectionClick();
-                showNotionDropdownPopover<T>(
-                  context: context,
-                  anchorKey: anchorKey,
-                  items: items,
-                  width: 200,
-                  onSelected: onSelected,
-                );
-              },
-              child: Padding(
-                padding: EdgeInsets.only(
-                  left: 9,
-                  right: onClear != null ? 3 : 8,
-                  top: 5,
-                  bottom: 5,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      icon,
-                      size: 14,
-                      color: isActive
-                          ? AppColors.primary
-                          : AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      label,
-                      style: AppTextStyles.labelMedium.copyWith(
+          Semantics(
+            button: true,
+            excludeSemantics: true,
+            selected: isActive,
+            label: label,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                splashColor: Colors.transparent,
+                highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  showNotionDropdownPopover<T>(
+                    context: context,
+                    anchorKey: anchorKey,
+                    items: items,
+                    width: 200,
+                    onSelected: onSelected,
+                  );
+                },
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    left: 9,
+                    right: onClear != null ? 3 : 8,
+                    top: 5,
+                    bottom: 5,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        icon,
+                        size: 14,
                         color: isActive
                             ? AppColors.primary
-                            : AppColors.textPrimary,
-                        fontWeight:
-                            isActive ? FontWeight.w700 : FontWeight.w500,
-                        fontSize: 12,
+                            : AppColors.textSecondary,
                       ),
-                    ),
-                    const SizedBox(width: 3),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 14,
-                      color:
-                          isActive ? AppColors.primary : AppColors.textTertiary,
-                    ),
-                  ],
+                      const SizedBox(width: 5),
+                      Text(
+                        label,
+                        style: AppTextStyles.labelMedium.copyWith(
+                          color: isActive
+                              ? AppColors.primary
+                              : AppColors.textPrimary,
+                          fontWeight:
+                              isActive ? FontWeight.w700 : FontWeight.w500,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 14,
+                        color:
+                            isActive ? AppColors.primary : AppColors.textTertiary,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
           if (onClear != null)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onClear();
-              },
-              child: const Padding(
-                padding: EdgeInsets.only(left: 2, right: 8),
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 14,
-                  color: AppColors.primary,
+            Semantics(
+              button: true,
+              label: context.l10n.resetFilter,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onClear();
+                },
+                child: const Padding(
+                  padding: EdgeInsets.only(left: 2, right: 8),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 14,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
             ),

@@ -13,6 +13,7 @@ const {
   newSalt,
   bumpWindow,
   evaluateAttempt,
+  evaluateAppCheck,
 } = require('../helpers');
 
 function makeRecord(email, code, overrides = {}) {
@@ -95,4 +96,42 @@ test('sanitizeDisplayName очищает пробелы и ограничива�
   assert.equal(sanitizeDisplayName(null), '');
   assert.equal(sanitizeDisplayName(42), '');
   assert.equal(sanitizeDisplayName('a'.repeat(100)).length, 80);
+});
+
+test('evaluateAppCheck различает valid, missing и invalid в режимах мониторинга и enforcement', () => {
+  const validReq = { app: { appId: '1:123:ios:abc' } };
+  assert.deepEqual(evaluateAppCheck(validReq, false), {
+    ok: true,
+    status: 'valid',
+    appId: '1:123:ios:abc',
+  });
+  assert.deepEqual(evaluateAppCheck(validReq, true), {
+    ok: true,
+    status: 'valid',
+    appId: '1:123:ios:abc',
+  });
+
+  const missingReq = { rawRequest: { header: () => undefined } };
+  assert.deepEqual(evaluateAppCheck(missingReq, false), {
+    ok: true,
+    status: 'missing',
+    appId: null,
+  });
+  assert.deepEqual(evaluateAppCheck(missingReq, true), {
+    ok: false,
+    status: 'missing',
+    appId: null,
+  });
+
+  const invalidReq = { rawRequest: { header: (name) => (name === 'X-Firebase-AppCheck' ? 'bad-token' : undefined) } };
+  assert.deepEqual(evaluateAppCheck(invalidReq, false), {
+    ok: true,
+    status: 'invalid',
+    appId: null,
+  });
+  assert.deepEqual(evaluateAppCheck(invalidReq, true), {
+    ok: false,
+    status: 'invalid',
+    appId: null,
+  });
 });

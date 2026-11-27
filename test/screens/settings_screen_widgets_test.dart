@@ -6,6 +6,8 @@ import 'package:family_grocery_planner/features/tags/models/item_tag.dart';
 import 'package:family_grocery_planner/features/tags/providers/tags_provider.dart';
 import 'package:family_grocery_planner/l10n/app_localizations.dart';
 import 'package:family_grocery_planner/models/family.dart';
+import 'package:family_grocery_planner/ui/components/fields/store_selector.dart';
+import 'package:family_grocery_planner/ui/components/states/empty_state.dart';
 import 'package:family_grocery_planner/ui/screens/settings/controllers/settings_controller.dart';
 import 'package:family_grocery_planner/ui/screens/settings/stores_settings_screen.dart';
 import 'package:family_grocery_planner/ui/screens/settings/tags_settings_screen.dart';
@@ -24,6 +26,24 @@ class MockCustomStoresNotifier extends CustomStoresNotifier {
   }
 }
 
+class _EmptyCustomStoresNotifier extends CustomStoresNotifier {
+  @override
+  List<String> build() => const [];
+}
+
+class _BrandedCustomStoresNotifier extends CustomStoresNotifier {
+  @override
+  List<String> build() => const [
+        'Walmart',
+        'Магнит',
+        'Лента',
+        'ВкусВилл',
+        'Ашан',
+        'Target',
+        'Costco',
+      ];
+}
+
 class MockCustomTagsNotifier extends CustomTagsNotifier {
   @override
   List<ItemTag> build() => const [
@@ -39,6 +59,17 @@ class MockCustomTagsNotifier extends CustomTagsNotifier {
 class _TestSettingsController extends SettingsController {
   String? updatedFamilyId;
   String? updatedFamilyName;
+  String? updatedUserId;
+  String? updatedDisplayName;
+
+  @override
+  Future<void> updateDisplayName({
+    required String userId,
+    required String newName,
+  }) async {
+    updatedUserId = userId;
+    updatedDisplayName = newName;
+  }
 
   @override
   Future<void> updateFamilyName({
@@ -85,6 +116,77 @@ void main() {
       expect(find.text('Создатель семьи'), findsOneWidget);
       expect(find.text('PRO'), findsOneWidget);
     });
+
+    testWidgets(
+      'supports inline display name rename with length limit without changing card size',
+      (tester) async {
+        final controller = _TestSettingsController();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('ru'),
+            home: Scaffold(
+              body: SettingsProfileCard(
+                controller: controller,
+                displayName: 'Александр Астапов',
+                email: 'alex@example.com',
+                isCreator: true,
+                userId: 'user_1',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final initialCardSize =
+            tester.getSize(find.byType(SettingsProfileCard));
+
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getSize(find.byType(SettingsProfileCard)),
+          equals(initialCardSize),
+        );
+
+        final inlineFieldFinder = find.descendant(
+          of: find.byType(SettingsProfileCard),
+          matching: find.byType(TextField),
+        );
+        final checkButtonFinder = find.descendant(
+          of: find.byType(SettingsProfileCard),
+          matching: find.byIcon(Icons.check_rounded),
+        );
+        expect(inlineFieldFinder, findsOneWidget);
+        expect(checkButtonFinder, findsOneWidget);
+
+        const oversizedName = 'ОченьДлинноеИмяПользователя12345';
+        await tester.enterText(inlineFieldFinder, oversizedName);
+        await tester.pump();
+
+        final textField = tester.widget<TextField>(inlineFieldFinder);
+        expect(textField.maxLength, SettingsController.maxDisplayNameLength);
+        final enteredText = textField.controller?.text ?? '';
+        expect(enteredText.length, SettingsController.maxDisplayNameLength);
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(checkButtonFinder),
+        );
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getSize(find.byType(SettingsProfileCard)),
+          equals(initialCardSize),
+        );
+        expect(inlineFieldFinder, findsNothing);
+        expect(controller.updatedUserId, 'user_1');
+        expect(controller.updatedDisplayName, enteredText.trim());
+      },
+    );
   });
 
   group('SettingsFamilyCard Tests', () {
@@ -244,10 +346,12 @@ void main() {
       await tester.tap(find.text('Магазины'));
       await tester.pumpAndSettle();
 
-      // StoresSettingsScreen is open
+      // StoresSettingsScreen is open with a single unified section
       expect(find.byType(StoresSettingsScreen), findsOneWidget);
-      expect(find.text('Стандартные сети'), findsOneWidget);
-      expect(find.text('Мои магазины'), findsOneWidget);
+      expect(find.text('Стандартные сети'), findsNothing);
+      expect(find.text('Мои магазины'), findsNothing);
+      expect(find.text('Walmart'), findsOneWidget);
+      expect(find.text('Costco'), findsOneWidget);
 
       // Tap add store button at bottom of card
       await tester.tap(find.text('Добавить магазин'));
@@ -343,6 +447,67 @@ void main() {
       expect(find.text('Удалить магазин'), findsOneWidget);
       await tester.tap(find.text('Отмена'));
       await tester.pumpAndSettle();
+
+      // Swiping Walmart left also opens delete dialog and deletes Walmart on confirm
+      await tester.drag(find.text('Walmart'), const Offset(-100, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Удалить магазин'), findsOneWidget);
+      await tester.tap(find.text('Удалить'));
+      await tester.pumpAndSettle();
+      expect(find.text('Walmart'), findsNothing);
+      expect(find.text('Costco'), findsOneWidget);
+    });
+
+    testWidgets('empty StoresSettingsScreen displays MascotAssets.emptyStores illustration', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            customStoresProvider.overrideWith(_EmptyCustomStoresNotifier.new),
+            customTagsProvider.overrideWith(MockCustomTagsNotifier.new),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: Locale('ru'),
+            home: StoresSettingsScreen(),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EmptyState), findsOneWidget);
+      final emptyState = tester.widget<EmptyState>(find.byType(EmptyState));
+      expect(emptyState.imageAsset, MascotAssets.emptyStores);
+      expect(find.text('Список магазинов пуст'), findsOneWidget);
+    });
+
+    testWidgets('StoresSettingsScreen renders BrandedStoreLogo emblems for new RU and US chains', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            customStoresProvider.overrideWith(_BrandedCustomStoresNotifier.new),
+            customTagsProvider.overrideWith(MockCustomTagsNotifier.new),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: Locale('ru'),
+            home: StoresSettingsScreen(),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WalmartLogo), findsOneWidget);
+      expect(find.byType(BrandedStoreLogo), findsNWidgets(6));
+      expect(find.text('Магнит'), findsOneWidget);
+      expect(find.text('Лента'), findsOneWidget);
+      expect(find.text('ВкусВилл'), findsOneWidget);
+      expect(find.text('Ашан'), findsOneWidget);
+      expect(find.text('Target'), findsOneWidget);
+      expect(find.text('Costco'), findsOneWidget);
     });
 
     testWidgets('tapping custom tag opens edit form, and swiping triggers delete dialog', (tester) async {
@@ -411,9 +576,63 @@ void main() {
 
       expect(find.text('НАСТРОЙКИ ПРИЛОЖЕНИЯ'), findsOneWidget);
       expect(find.text('Язык приложения'), findsOneWidget);
+      expect(find.text('Валюта'), findsOneWidget);
+      expect(find.text(r'$ USD'), findsOneWidget);
       expect(find.text('Уведомления'), findsOneWidget);
       expect(find.text('Управление подпиской'), findsOneWidget);
     });
+
+    testWidgets(
+      'tapping currency opens picker with 8 currencies and persists selection',
+      (tester) async {
+        final controller = SettingsController();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('ru'),
+              home: Scaffold(
+                body: SettingsPreferencesCard(
+                  controller: controller,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        expect(find.text(r'$ USD'), findsOneWidget);
+
+        await tester.tap(find.text('Валюта'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('1,250'), findsNothing);
+        expect(
+          find.text(
+            'Общий знак отображения для всей семьи, без пересчёта сумм',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Доллар США'), findsOneWidget);
+        expect(find.text('Евро'), findsOneWidget);
+        expect(find.text('Российский рубль'), findsOneWidget);
+        expect(find.text('Фунт стерлингов'), findsOneWidget);
+        expect(find.text('Китайский юань'), findsOneWidget);
+        expect(find.text('Японская иена'), findsOneWidget);
+        expect(find.text('Швейцарский франк'), findsOneWidget);
+        expect(find.text('Канадский доллар'), findsOneWidget);
+
+        await tester.tap(find.text('Российский рубль'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('₽ RUB'), findsOneWidget);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('app_selected_currency'), 'RUB');
+      },
+    );
   });
 
   group('SettingsSupportCard Tests', () {

@@ -217,6 +217,51 @@ void main() {
       expect(restored.note, original.note);
       expect(restored.isAiParsed, original.isAiParsed);
     });
+
+    test('parseMultipleWithAi использует серверный parseVoiceItems и откатывается к локальному парсеру при сбое',
+        () async {
+      final emptyResult = await VoiceItemParser.parseMultipleWithAi('   ');
+      expect(emptyResult, isEmpty);
+
+      final aiItems = await VoiceItemParser.parseMultipleWithAi(
+        'купи две пачки молока и хлеб в крогер',
+        languageCode: 'ru',
+        isCloudAvailable: () => true,
+        cloudCaller: (name, data) async {
+          expect(name, 'parseVoiceItems');
+          expect(data['transcript'], 'купи две пачки молока и хлеб в крогер');
+          expect(data['locale'], 'ru');
+          return {
+            'items': [
+              {
+                'name': 'Молоко',
+                'quantity': 2,
+                'unit': 'пач',
+                'store': 'kroger',
+              },
+              {
+                'name': 'Хлеб',
+                'quantity': 1,
+                'store': 'kroger',
+              },
+            ],
+          };
+        },
+      );
+      expect(aiItems, hasLength(2));
+      expect(aiItems[0].name, 'Молоко');
+      expect(aiItems[0].quantity, 2);
+      expect(aiItems[0].store, StoreType.kroger);
+      expect(aiItems[0].isAiParsed, isTrue);
+
+      final fallbackItems = await VoiceItemParser.parseMultipleWithAi(
+        'сыр и масло в волмарт',
+        isCloudAvailable: () => true,
+        cloudCaller: (_, _) async => throw Exception('unavailable'),
+      );
+      expect(fallbackItems, hasLength(2));
+      expect(fallbackItems.every((e) => !e.isAiParsed), isTrue);
+    });
   });
 
   group('BarcodeCatalogService Tests', () {

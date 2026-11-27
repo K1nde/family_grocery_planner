@@ -192,4 +192,52 @@ class ShoppingItem {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ShoppingItem &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          listId == other.listId &&
+          familyId == other.familyId &&
+          name == other.name &&
+          brand == other.brand &&
+          size == other.size &&
+          quantity == other.quantity &&
+          storeKey == other.storeKey &&
+          estimatedPrice == other.estimatedPrice &&
+          currency == other.currency &&
+          note == other.note &&
+          isDone == other.isDone &&
+          addedBy == other.addedBy &&
+          authorAvatarIndex == other.authorAvatarIndex &&
+          imageUrl == other.imageUrl &&
+          tagId == other.tagId &&
+          tagName == other.tagName &&
+          tagColor == other.tagColor &&
+          updatedAt == other.updatedAt;
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        listId,
+        familyId,
+        name,
+        brand,
+        size,
+        quantity,
+        storeKey,
+        estimatedPrice,
+        currency,
+        note,
+        isDone,
+        addedBy,
+        authorAvatarIndex,
+        imageUrl,
+        tagId,
+        tagName,
+        tagColor,
+        updatedAt,
+      );
 }

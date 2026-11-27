@@ -31,6 +31,7 @@ bin/
 
 build/
 .dart_tool/
+.flutter-plugins-dependencies
 *.iml
 .idea/
 *.env
@@ -38,3 +39,16 @@ ios/Pods/
 app/google-services.json
 # Widget Preview related
 .widget_preview/
+
+# Firebase emulator logs
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+firestore-debug.*.log
+
+# Android release signing & obfuscation debug symbols (keep outside repo)
+android/key.properties
+*.keystore
+*.jks
+debug-symbols/
+*.symbols

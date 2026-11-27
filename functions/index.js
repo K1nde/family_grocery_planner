@@ -1,7 +1,12 @@
 'use strict';
 
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
-const { defineSecret, defineString } = require('firebase-functions/params');
+const { logger } = require('firebase-functions');
+const {
+  defineBoolean,
+  defineSecret,
+  defineString,
+} = require('firebase-functions/params');
 const admin = require('firebase-admin');
 
 const {
@@ -18,18 +23,54 @@ const {
   newSalt,
   bumpWindow,
   evaluateAttempt,
+  evaluateAppCheck,
 } = require('./helpers');
 const { sendCodeEmail } = require('./mailer');
+const {
+  MAX_RECIPE_PARSES_PER_HOUR,
+  MAX_INPUT_CHARS,
+  assertSafePublicUrl,
+  fetchSafeUrlHtml,
+  extractJsonLdRecipe,
+  htmlToCleanText,
+  callGeminiRecipeParser,
+} = require('./recipe_parser');
+const {
+  MAX_BARCODE_LOOKUPS_PER_HOUR,
+  normalizeBarcode,
+  lookupKrogerProduct,
+  lookupWalmartProduct,
+} = require('./barcode_lookup');
+const {
+  MAX_VOICE_PARSES_PER_HOUR,
+  MAX_VOICE_TRANSCRIPT_CHARS,
+  callGeminiVoiceParser,
+} = require('./voice_parser');
 
 admin.initializeApp();
 const db = admin.firestore();
 
 // Секрет: firebase functions:secrets:set BREVO_API_KEY
 const BREVO_API_KEY = defineSecret('BREVO_API_KEY');
+// Секрет: firebase functions:secrets:set GEMINI_API_KEY
+const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
+// Секреты каталогов штрихкодов (хранятся только в Secret Manager):
+const KROGER_CLIENT_ID = defineSecret('KROGER_CLIENT_ID');
+const KROGER_CLIENT_SECRET = defineSecret('KROGER_CLIENT_SECRET');
+const WALMART_API_KEY = defineSecret('WALMART_API_KEY');
 // Не секретные параметры: functions/.env (см. functions/.env.example)
 const SENDER_EMAIL = defineString('SENDER_EMAIL');
 const SENDER_NAME = defineString('SENDER_NAME', {
   default: 'Sambag',
+});
+const GEMINI_MODEL = defineString('GEMINI_MODEL', {
+  default: 'gemini-2.5-flash-lite',
+});
+// Режим Firebase App Check для всех callable-функций:
+// false — мониторинг (логирует отсутствие/невалидность токена, не блокирует);
+// true  — жёсткий enforcement (отклоняет запросы без валидного токена App Check).
+const ENFORCE_APP_CHECK = defineBoolean('ENFORCE_APP_CHECK', {
+  default: false,
 });
 
 const REGION = 'us-central1';
@@ -37,10 +78,42 @@ const REGION = 'us-central1';
 /**
  * Клиент различает ошибки по details.reason (а не по тексту):
  * invalid-email | email-already-in-use | resend-too-soon | too-many-requests |
- * send-failed | invalid-code | code-expired | too-many-attempts.
+ * send-failed | invalid-code | code-expired | too-many-attempts | app-check-failed.
  */
 function fail(code, reason, message) {
   return new HttpsError(code, message, { reason });
+}
+
+/**
+ * Проверяет наличие/валидность токена Firebase App Check, проверенного слоем onCall.
+ * В режиме мониторинга (ENFORCE_APP_CHECK=false) пишет предупреждение в лог и пропускает вызов;
+ * при ENFORCE_APP_CHECK=true отклоняет запрос с unauthenticated / app-check-failed.
+ */
+function guardAppCheck(request, functionName) {
+  const enforce = ENFORCE_APP_CHECK.value();
+  const verdict = evaluateAppCheck(request, enforce);
+  if (verdict.status === 'valid') {
+    return;
+  }
+  const logContext = {
+    event: 'app_check_verification',
+    functionName,
+    status: verdict.status,
+    enforced: enforce,
+    hasAuth: Boolean(request.auth?.uid),
+  };
+  if (!verdict.ok) {
+    logger.warn('Blocking callable request without valid App Check token', logContext);
+    throw fail(
+      'unauthenticated',
+      'app-check-failed',
+      'Valid App Check token is required',
+    );
+  }
+  logger.warn(
+    'Allowing callable request without valid App Check token (monitoring mode)',
+    logContext,
+  );
 }
 
 /**
@@ -52,9 +125,11 @@ exports.requestEmailCode = onCall(
     region: REGION,
     secrets: [BREVO_API_KEY],
     maxInstances: 10,
-    // enforceAppCheck: true, // включить после подключения Firebase App Check
+    // Управляется через ENFORCE_APP_CHECK (false = мониторинг, true = жёсткий отказ в guardAppCheck).
+    enforceAppCheck: false,
   },
   async (request) => {
+    guardAppCheck(request, 'requestEmailCode');
     const email = normalizeEmail(request.data?.email);
     if (!email) {
       throw fail('invalid-argument', 'invalid-email', 'Invalid email address');
@@ -162,9 +237,11 @@ exports.verifyEmailCode = onCall(
   {
     region: REGION,
     maxInstances: 10,
-    // enforceAppCheck: true,
+    // Управляется через ENFORCE_APP_CHECK (false = мониторинг, true = жёсткий отказ в guardAppCheck).
+    enforceAppCheck: false,
   },
   async (request) => {
+    guardAppCheck(request, 'verifyEmailCode');
     const email = normalizeEmail(request.data?.email);
     const code = request.data?.code;
     const hasPassword =
@@ -254,5 +331,248 @@ exports.verifyEmailCode = onCall(
     });
 
     return { verified: true, userCreated: true, uid: userRecord.uid };
+  },
+);
+
+/**
+ * Шаг 3. Серверный разбор ссылки или текста рецепта с помощью Gemini AI.
+ * Защищён авторизацией Firebase, лимитом на пользователя и SSRF-проверкой URL.
+ */
+exports.parseRecipe = onCall(
+  {
+    region: REGION,
+    secrets: [GEMINI_API_KEY],
+    maxInstances: 10,
+    timeoutSeconds: 30,
+    // Управляется через ENFORCE_APP_CHECK (false = мониторинг, true = жёсткий отказ в guardAppCheck).
+    enforceAppCheck: false,
+  },
+  async (request) => {
+    guardAppCheck(request, 'parseRecipe');
+    const uid = request.auth?.uid;
+    if (!uid) {
+      throw fail('unauthenticated', 'auth-required', 'Authentication required');
+    }
+
+    const geminiKey = GEMINI_API_KEY.value();
+    if (!geminiKey) {
+      throw fail('unavailable', 'ai-unavailable', 'Gemini API key is not configured');
+    }
+
+    const rawUrl = typeof request.data?.url === 'string' ? request.data.url.trim() : '';
+    const rawText = typeof request.data?.text === 'string' ? request.data.text.trim() : '';
+    const locale = request.data?.locale === 'ru' ? 'ru' : 'en';
+
+    if (!rawUrl && !rawText) {
+      throw fail('invalid-argument', 'empty-input', 'Provide recipe url or text');
+    }
+
+    // Лимит вызовов Gemini на пользователя (защита от злоупотребления квотой)
+    const limitRef = db.collection('recipe_parse_limits').doc(sha256Hex(`recipe:${uid}`));
+    const isLimited = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(limitRef);
+      const prev = snap.exists ? snap.data() : null;
+      const win = bumpWindow(prev?.windowStartMs, prev?.count, Date.now());
+      if (win.count > MAX_RECIPE_PARSES_PER_HOUR) {
+        return true;
+      }
+      tx.set(limitRef, {
+        windowStartMs: win.windowStart,
+        count: win.count,
+      });
+      return false;
+    });
+
+    if (isLimited) {
+      throw fail('resource-exhausted', 'too-many-requests', 'Recipe parsing rate limit reached');
+    }
+
+    let contentForAi = '';
+    if (rawUrl) {
+      try {
+        await assertSafePublicUrl(rawUrl);
+        const html = await fetchSafeUrlHtml(rawUrl);
+        const ldRecipe = extractJsonLdRecipe(html);
+        if (ldRecipe) {
+          contentForAi = [
+            ldRecipe.name ? `Title: ${ldRecipe.name}` : '',
+            'Ingredients:',
+            ...ldRecipe.ingredients.map((line) => `- ${line}`),
+          ]
+            .filter(Boolean)
+            .join('\n');
+        } else {
+          contentForAi = htmlToCleanText(html);
+        }
+      } catch (e) {
+        console.error('parseRecipe URL fetch failed', e?.message);
+        if (e?.code === 'site-blocked') {
+          throw fail(
+            'permission-denied',
+            'site-blocked',
+            `Site blocked automated fetch (HTTP ${e.httpStatus})`,
+          );
+        }
+        throw fail('invalid-argument', 'url-fetch-failed', 'Could not fetch recipe URL');
+      }
+    } else {
+      contentForAi = rawText.slice(0, MAX_INPUT_CHARS);
+    }
+
+    if (!contentForAi) {
+      throw fail('not-found', 'no-ingredients', 'No recipe content found');
+    }
+
+    try {
+      const parsed = await callGeminiRecipeParser({
+        apiKey: geminiKey,
+        model: GEMINI_MODEL.value() || 'gemini-2.5-flash-lite',
+        content: contentForAi,
+        locale,
+      });
+      return parsed;
+    } catch (e) {
+      console.error('parseRecipe Gemini failed', e?.message);
+      throw fail('unavailable', 'ai-parse-failed', 'Could not parse recipe with AI');
+    }
+  },
+);
+
+async function isUserRateLimited(collectionName, keyPrefix, uid, maxPerHour) {
+  const limitRef = db.collection(collectionName).doc(sha256Hex(`${keyPrefix}:${uid}`));
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(limitRef);
+    const prev = snap.exists ? snap.data() : null;
+    const win = bumpWindow(prev?.windowStartMs, prev?.count, Date.now());
+    if (win.count > maxPerHour) {
+      return true;
+    }
+    tx.set(limitRef, {
+      windowStartMs: win.windowStart,
+      count: win.count,
+    });
+    return false;
+  });
+}
+
+function readOptionalSecret(secretParam) {
+  try {
+    const val = secretParam.value();
+    return typeof val === 'string' ? val.trim() : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+/**
+ * Шаг 4. Серверный поиск товара по штрихкоду через Kroger / Walmart API.
+ * Ключи OAuth2/Affiliate хранятся только в Firebase Secret Manager.
+ */
+exports.lookupStoreBarcode = onCall(
+  {
+    region: REGION,
+    secrets: [KROGER_CLIENT_ID, KROGER_CLIENT_SECRET, WALMART_API_KEY],
+    maxInstances: 10,
+    timeoutSeconds: 15,
+    // Управляется через ENFORCE_APP_CHECK (false = мониторинг, true = жёсткий отказ в guardAppCheck).
+    enforceAppCheck: false,
+  },
+  async (request) => {
+    guardAppCheck(request, 'lookupStoreBarcode');
+    const uid = request.auth?.uid;
+    if (!uid) {
+      throw fail('unauthenticated', 'auth-required', 'Authentication required');
+    }
+
+    const provider = typeof request.data?.provider === 'string'
+      ? request.data.provider.trim().toLowerCase()
+      : '';
+    if (provider !== 'kroger' && provider !== 'walmart') {
+      throw fail('invalid-argument', 'invalid-provider', 'Provider must be kroger or walmart');
+    }
+
+    const barcode = normalizeBarcode(request.data?.barcode);
+    if (!barcode) {
+      throw fail('invalid-argument', 'invalid-barcode', 'Invalid numeric barcode');
+    }
+
+    const limited = await isUserRateLimited(
+      'barcode_lookup_limits',
+      'barcode',
+      uid,
+      MAX_BARCODE_LOOKUPS_PER_HOUR,
+    );
+    if (limited) {
+      throw fail('resource-exhausted', 'too-many-requests', 'Barcode lookup rate limit reached');
+    }
+
+    const product = provider === 'kroger'
+      ? await lookupKrogerProduct({
+          barcode,
+          clientId: readOptionalSecret(KROGER_CLIENT_ID),
+          clientSecret: readOptionalSecret(KROGER_CLIENT_SECRET),
+        })
+      : await lookupWalmartProduct({
+          barcode,
+          apiKey: readOptionalSecret(WALMART_API_KEY),
+        });
+
+    return { product };
+  },
+);
+
+/**
+ * Шаг 5. Серверный разбор голосовой/текстовой диктовки товаров через Gemini AI.
+ */
+exports.parseVoiceItems = onCall(
+  {
+    region: REGION,
+    secrets: [GEMINI_API_KEY],
+    maxInstances: 10,
+    timeoutSeconds: 20,
+    // Управляется через ENFORCE_APP_CHECK (false = мониторинг, true = жёсткий отказ в guardAppCheck).
+    enforceAppCheck: false,
+  },
+  async (request) => {
+    guardAppCheck(request, 'parseVoiceItems');
+    const uid = request.auth?.uid;
+    if (!uid) {
+      throw fail('unauthenticated', 'auth-required', 'Authentication required');
+    }
+
+    const geminiKey = readOptionalSecret(GEMINI_API_KEY);
+    if (!geminiKey) {
+      throw fail('unavailable', 'ai-unavailable', 'Gemini API key is not configured');
+    }
+
+    const rawTranscript = typeof request.data?.transcript === 'string'
+      ? request.data.transcript.trim().slice(0, MAX_VOICE_TRANSCRIPT_CHARS)
+      : '';
+    const locale = request.data?.locale === 'ru' ? 'ru' : 'en';
+    if (!rawTranscript) {
+      throw fail('invalid-argument', 'empty-input', 'Provide voice transcript');
+    }
+
+    const limited = await isUserRateLimited(
+      'voice_parse_limits',
+      'voice',
+      uid,
+      MAX_VOICE_PARSES_PER_HOUR,
+    );
+    if (limited) {
+      throw fail('resource-exhausted', 'too-many-requests', 'Voice parsing rate limit reached');
+    }
+
+    try {
+      return await callGeminiVoiceParser({
+        apiKey: geminiKey,
+        model: GEMINI_MODEL.value() || 'gemini-2.5-flash-lite',
+        transcript: rawTranscript,
+        locale,
+      });
+    } catch (e) {
+      console.error('parseVoiceItems Gemini failed', e?.message);
+      throw fail('unavailable', 'ai-parse-failed', 'Could not parse voice items with AI');
+    }
   },
 );

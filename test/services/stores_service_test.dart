@@ -1,7 +1,13 @@
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:family_grocery_planner/features/stores/models/app_store.dart';
+import 'package:family_grocery_planner/features/stores/models/branded_store_spec.dart';
+import 'package:family_grocery_planner/features/stores/providers/stores_provider.dart';
 import 'package:family_grocery_planner/features/stores/services/stores_service.dart';
 import 'package:family_grocery_planner/models/family.dart';
 import 'package:family_grocery_planner/ui/components/fields/store_selector.dart';
@@ -43,11 +49,9 @@ void main() {
       service = StoresService();
     });
 
-    test('resolveAllStores возвращает стандартные магазины при пустом списке', () {
+    test('resolveAllStores возвращает пустой список при отсутствии магазинов', () {
       final stores = service.resolveAllStores();
-      expect(stores.length, 2);
-      expect(stores[0].name, 'Walmart');
-      expect(stores[1].name, 'Kroger');
+      expect(stores, isEmpty);
     });
 
     test('resolveAllStores объединяет магазины семьи и локальные магазины без дубликатов', () {
@@ -56,15 +60,15 @@ void main() {
         name: 'Family',
         ownerId: 'owner_1',
         inviteCode: 'ABC123',
-        customStores: ['Costco', 'Trader Joe\'s'],
+        customStores: ['Walmart', 'Costco', 'Trader Joe\'s'],
       );
 
       final stores = service.resolveAllStores(
         family: family,
-        localCustomStores: ['Costco', 'Target', 'ВкусВилл'],
+        localCustomStores: ['Kroger', 'Costco', 'Target', 'ВкусВилл'],
       );
 
-      expect(stores.length, 6); // 2 standard + 4 unique custom
+      expect(stores.length, 6);
       final names = stores.map((s) => s.name).toList();
       expect(names, containsAll(['Walmart', 'Kroger', 'Costco', 'Trader Joe\'s', 'Target', 'ВкусВилл']));
     });
@@ -81,7 +85,7 @@ void main() {
       expect(local, ['Costco']);
     });
 
-    test('addCustomStore не добавляет дубликаты и стандартные магазины', () async {
+    test('addCustomStore не добавляет дубликаты и зарезервированные имена, но разрешает Walmart и Kroger', () async {
       var list = await service.addCustomStore(
         'Costco',
         currentCustomStores: ['Costco'],
@@ -95,10 +99,97 @@ void main() {
       expect(list.length, 1);
 
       list = await service.addCustomStore(
-        'Walmart', // стандартный магазин
+        'other', // зарезервированный ключ
         currentCustomStores: ['Costco'],
       );
       expect(list.length, 1);
+
+      list = await service.addCustomStore(
+        'другой', // зарезервированный ключ
+        currentCustomStores: ['Costco'],
+      );
+      expect(list.length, 1);
+
+      list = await service.addCustomStore(
+        'Walmart',
+        currentCustomStores: ['Costco'],
+      );
+      expect(list, ['Costco', 'Walmart']);
+
+      list = await service.addCustomStore(
+        'Kroger',
+        currentCustomStores: list,
+      );
+      expect(list, ['Costco', 'Walmart', 'Kroger']);
+    });
+
+    test('buildDefaultStoreNames возвращает крупные сети в зависимости от локали (<= 8 символов)', () {
+      final enStores = StoresService.buildDefaultStoreNames(
+        locale: const Locale('en'),
+      );
+      expect(
+        enStores,
+        ['Walmart', 'Kroger', 'Target', 'Costco', 'Aldi', 'Publix', 'Safeway'],
+      );
+      for (final name in enStores) {
+        expect(name.length, lessThanOrEqualTo(8));
+      }
+
+      final ruStores = StoresService.buildDefaultStoreNames(
+        locale: const Locale('ru'),
+      );
+      expect(
+        ruStores,
+        ['Магнит', 'Лента', 'ВкусВилл', 'Ашан', 'Дикси', 'ОКЕЙ'],
+      );
+      for (final name in ruStores) {
+        expect(name.length, lessThanOrEqualTo(8));
+      }
+    });
+
+    test('BrandedStoreCatalog распознаёт все 13 брендовых сетей и имеет PNG-эмблемы на диске', () {
+      expect(BrandedStoreCatalog.all.length, 13);
+      for (final spec in BrandedStoreCatalog.all) {
+        expect(File(spec.assetPath).existsSync(), isTrue,
+            reason: 'Missing asset ${spec.assetPath}');
+        for (final alias in spec.matchNames) {
+          expect(BrandedStoreCatalog.findByName(alias), spec);
+        }
+      }
+      expect(BrandedStoreCatalog.findByName('Магнит')?.canonicalKey, 'magnit');
+      expect(BrandedStoreCatalog.findByName('АШАН')?.canonicalKey, 'auchan');
+      expect(BrandedStoreCatalog.findByName("О'КЕЙ")?.canonicalKey, 'okey');
+      expect(BrandedStoreCatalog.findByName('Target')?.canonicalKey, 'target');
+    });
+
+    test('seedDefaultStores и deleteCustomStore: удаление всех предустановленных магазинов не вызывает повторного засева', () async {
+      expect(await service.hasSeededDefaultStores(), isFalse);
+
+      final seededRu = await service.seedDefaultStores(locale: const Locale('ru'));
+      expect(
+        seededRu,
+        ['Магнит', 'Лента', 'ВкусВилл', 'Ашан', 'Дикси', 'ОКЕЙ'],
+      );
+      expect(await service.hasSeededDefaultStores(), isTrue);
+
+      var remaining = List<String>.from(seededRu);
+      for (final name in seededRu) {
+        remaining = await service.deleteCustomStore(
+          name,
+          currentCustomStores: remaining,
+        );
+      }
+      expect(remaining, isEmpty);
+      expect(await service.hasSeededDefaultStores(), isTrue);
+
+      // Новый ProviderContainer имитирует перезапуск: удалённые магазины не возвращаются
+      final restarted = ProviderContainer();
+      addTearDown(restarted.dispose);
+      restarted.read(customStoresProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(restarted.read(customStoresProvider), isEmpty);
+      expect(restarted.read(allStoresProvider), isEmpty);
     });
 
     test('deleteCustomStore удаляет магазин из списка', () async {

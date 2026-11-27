@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
+import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../../core/utils/string_utils.dart';
 import '../../../../features/items/utils/product_icon_resolver.dart';
 import '../../../components/buttons/springy_button.dart';
 import '../../../theme/app_colors.dart';
@@ -20,6 +22,7 @@ class ItemFormVoiceSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final currency = AppCurrencyScope.of(context);
     final isListening = controller.isListening;
     final localeCode = Localizations.localeOf(context).languageCode == 'ru'
         ? 'ru_RU'
@@ -69,17 +72,30 @@ class ItemFormVoiceSection extends StatelessWidget {
                 ),
               ),
               if (controller.voiceTextController.text.isNotEmpty)
-                TextButton(
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onPressed: controller.clearVoiceInput,
-                  child: Text(
-                    context.l10n.voiceClear,
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: AppColors.textTertiary,
+                Semantics(
+                  button: true,
+                  label: context.l10n.voiceClear,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        minimumSize: const Size(44, 44),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                      ),
+                      onPressed: controller.clearVoiceInput,
+                      child: Text(
+                        context.l10n.voiceClear,
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -89,11 +105,15 @@ class ItemFormVoiceSection extends StatelessWidget {
 
           // Анимированная кнопка микрофона в стиле Notion
           Center(
-            child: SpringyButton(
-              scaleDown: 0.94,
-              onTap: () => controller.toggleVoiceListening(
-                localeCode: localeCode,
-              ),
+            child: Semantics(
+              button: true,
+              toggled: isListening,
+              label: context.l10n.voiceInputTitle,
+              child: SpringyButton(
+                scaleDown: 0.94,
+                onTap: () => controller.toggleVoiceListening(
+                  localeCode: localeCode,
+                ),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 width: 56,
@@ -126,6 +146,7 @@ class ItemFormVoiceSection extends StatelessWidget {
                 ),
               ),
             ),
+          ),
           ),
           const SizedBox(height: 8),
 
@@ -281,7 +302,7 @@ class ItemFormVoiceSection extends StatelessWidget {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         Text(
-                                          '${item.quantity} ${item.unit ?? context.l10n.qtySuffix} • ${item.store.label}${item.estimatedPrice != null ? " • \$${item.estimatedPrice!.toStringAsFixed(2)}" : ""}',
+                                          '${item.quantity} ${item.unit ?? context.l10n.qtySuffix} • ${item.store.label}${item.estimatedPrice != null ? " • ${formatCurrencySmart(item.estimatedPrice!, currency: currency)}" : ""}',
                                           style: AppTextStyles.labelSmall
                                               .copyWith(
                                             color: AppColors.textSecondary,
@@ -297,8 +318,12 @@ class ItemFormVoiceSection extends StatelessWidget {
                                       size: 16,
                                       color: AppColors.textTertiary,
                                     ),
+                                    tooltip: context.l10n.delete,
                                     padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 44,
+                                      minHeight: 44,
+                                    ),
                                     onPressed: () =>
                                         controller.removeParsedVoiceItem(index),
                                   ),

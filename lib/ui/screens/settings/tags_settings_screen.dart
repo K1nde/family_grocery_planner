@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/tags/models/item_tag.dart';
 import '../../../features/tags/providers/tags_provider.dart';
+import '../../components/app_top_bar.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/cards/swipeable_settings_tile.dart';
 import '../../components/dialogs/confirm_dialog.dart';
@@ -207,18 +208,20 @@ class _TagsSettingsScreenState extends ConsumerState<TagsSettingsScreen> {
             child: Column(
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                controller: _scrollController,
-                physics: const SnappyBouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Информационная плашка Notion
-                    RepaintBoundary(
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
+              child: Stack(
+                children: [
+                  SingleChildScrollView(
+                    controller: _scrollController,
+                    physics: const SnappyBouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Информационная плашка Notion
+                        RepaintBoundary(
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
@@ -299,7 +302,15 @@ class _TagsSettingsScreenState extends ConsumerState<TagsSettingsScreen> {
                   ],
                 ),
               ),
-            ),
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: NotionHeaderBottomFade(),
+              ),
+            ],
+          ),
+        ),
 
             // Фиксированная нижняя панель с кнопкой добавления тега
             Container(

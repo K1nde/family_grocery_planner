@@ -1,18 +1,21 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/controllers/auth_controller.dart';
 import '../../features/auth/providers/auth_providers.dart';
 import '../../features/auth/providers/pending_invite_provider.dart';
+import '../../features/auth/providers/welcome_seen_provider.dart';
 import '../../models/family.dart';
 import '../../features/family/presentation/screens/create_family_screen.dart';
 import '../../features/family/presentation/screens/invite_screen.dart';
 import '../../ui/screens/auth/auth_screen.dart';
-import '../../ui/screens/auth/verify_email_code_screen.dart';
 import '../../ui/screens/family_setup/family_setup_screen.dart';
 import '../../ui/screens/settings/settings_screen.dart';
 import '../../ui/screens/shopping_list/shopping_list_screen.dart';
 import '../../ui/screens/splash/splash_screen.dart';
+import '../../ui/screens/welcome/welcome_screen.dart';
 import '../utils/invite_link_parser.dart';
 
 /// Простой ChangeNotifier, который уведомляет GoRouter
@@ -22,11 +25,31 @@ class _RouterRefreshNotifier extends ChangeNotifier {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
+  final navigatorKey = GlobalKey<NavigatorState>();
   // Notifier, который будет триггерить refresh роутера
   final refreshNotifier = _RouterRefreshNotifier();
 
-  // Подписываемся на изменения провайдера и уведомляем роутер
+  // При выходе из аккаунта сбрасываем возможные императивные экраны/диалоги поверх GoRouter.
+  ref.listen<AsyncValue<User?>>(authStateChangesProvider, (previous, next) {
+    if (previous?.value != null && next.value == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final nav = navigatorKey.currentState;
+        if (nav != null && nav.mounted) {
+          nav.popUntil((route) => route.settings is Page);
+        }
+      });
+    }
+    refreshNotifier.notify();
+  });
+
+  // Подписываемся на изменения профиля и статуса авторизации и уведомляем роутер.
   ref.listen<AsyncValue<dynamic>>(authStateProvider, (previous, next) {
+    refreshNotifier.notify();
+  });
+  ref.listen<AsyncValue<void>>(authControllerProvider, (previous, next) {
+    refreshNotifier.notify();
+  });
+  ref.listen<bool?>(welcomeSeenProvider, (previous, next) {
     refreshNotifier.notify();
   });
 
@@ -34,20 +57,24 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(() => refreshNotifier.dispose());
 
   return GoRouter(
+    navigatorKey: navigatorKey,
     initialLocation: '/splash',
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
+      final authUserAsync = ref.read(authStateChangesProvider);
       final userProfileAsync = ref.read(authStateProvider);
-      final isProfileLoading = userProfileAsync.isLoading;
+      final authActionAsync = ref.read(authControllerProvider);
+      final welcomeSeen = ref.read(welcomeSeenProvider);
       final currentPath = state.matchedLocation;
 
-      // 1. Грузится профиль → splash
-      if (isProfileLoading) {
-        return currentPath == '/splash' ? null : '/splash';
-      }
+      final authUser = authUserAsync.value;
+      final rawProfile = userProfileAsync.value;
+      final matchingProfile = (authUser != null &&
+              rawProfile != null &&
+              rawProfile.uid == authUser.uid)
+          ? rawProfile
+          : null;
 
-      final userProfile = userProfileAsync.value;
-      final loggedIn = userProfile != null;
       final incomingInviteCode = InviteLinkParser.extractInviteCode(state.uri);
 
       if (incomingInviteCode != null) {
@@ -61,9 +88,37 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
       }
 
-      // 2. Не авторизован → auth или verify-email
+      // 0. Пока на экране /auth выполняется вход/регистрация (или создаётся users/{uid}),
+      // остаёмся на /auth без мелькания /splash и старых экранов.
+      if (authActionAsync.isLoading && currentPath == '/auth') {
+        return null;
+      }
+
+      // 1. Ждём первичную проверку Firebase Auth или загрузку профиля вошедшего пользователя.
+      final waitingInitialAuth =
+          authUserAsync.isLoading && !authUserAsync.hasValue;
+      final waitingProfileForSignedInUser = authUser != null &&
+          userProfileAsync.isLoading &&
+          matchingProfile == null;
+      final waitingWelcomePref = authUser == null && welcomeSeen == null;
+
+      if (waitingInitialAuth ||
+          waitingProfileForSignedInUser ||
+          waitingWelcomePref) {
+        if (currentPath == '/auth' || currentPath == '/welcome') {
+          return null;
+        }
+        return currentPath == '/splash' ? null : '/splash';
+      }
+
+      final loggedIn = matchingProfile != null;
+
+      // 2. Не авторизован → welcome (если ещё не показан) или auth
       if (!loggedIn) {
-        if (currentPath == '/verify-email') return null;
+        final hasSeenWelcome = welcomeSeen ?? false;
+        if (!hasSeenWelcome) {
+          return currentPath == '/welcome' ? null : '/welcome';
+        }
         return currentPath == '/auth' ? null : '/auth';
       }
 
@@ -81,7 +136,8 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // 3. Авторизован, но семьи нет → family-setup
       final hasFamily =
-          userProfile.familyId != null && userProfile.familyId!.isNotEmpty;
+          matchingProfile.familyId != null &&
+          matchingProfile.familyId!.isNotEmpty;
 
       if (!hasFamily) {
         if (currentPath.startsWith('/family-setup') ||
@@ -94,9 +150,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/family-setup';
       }
 
+      // Если у пользователя уже есть семья и не открыта свежая invite-ссылка,
+      // очищаем устаревший отложенный код приглашения из SharedPreferences.
+      if (incomingInviteCode == null &&
+          ref.read(pendingInviteCodeProvider) != null) {
+        Future.microtask(
+          () => ref.read(pendingInviteCodeProvider.notifier).clear(),
+        );
+      }
+
       // 4. Авторизован и есть семья → shopping-list (но /invite оставляем доступным)
       if (currentPath == '/auth' ||
-          currentPath == '/verify-email' ||
+          currentPath == '/welcome' ||
           currentPath == '/splash' ||
           (currentPath == '/family-setup' && incomingInviteCode == null) ||
           currentPath.startsWith('/create-family') ||
@@ -109,24 +174,37 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/splash',
-        builder: (context, state) => const SplashScreen(),
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const SplashScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/welcome',
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const WelcomeScreen(),
+        ),
       ),
       GoRoute(
         path: '/auth',
-        builder: (context, state) => const AuthScreen(),
-      ),
-      GoRoute(
-        path: '/verify-email',
-        builder: (context, state) {
-          final email = state.extra as String?;
-          return VerifyEmailCodeScreen(initialEmail: email);
-        },
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const AuthScreen(),
+        ),
       ),
       GoRoute(
         path: '/family-setup',
-        builder: (context, state) => FamilySetupScreen(
-          initialInviteCode: InviteLinkParser.extractInviteCode(state.uri),
-        ),
+        pageBuilder: (context, state) {
+          final uid = ref.read(authStateChangesProvider).value?.uid ?? 'anon';
+          return NoTransitionPage<void>(
+            key: state.pageKey,
+            child: FamilySetupScreen(
+              key: ValueKey('family_setup_$uid'),
+              initialInviteCode: InviteLinkParser.extractInviteCode(state.uri),
+            ),
+          );
+        },
       ),
       GoRoute(
         path: '/join',
@@ -159,7 +237,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/shopping-list',
-        builder: (context, state) => const ShoppingListScreen(),
+        pageBuilder: (context, state) {
+          final uid = ref.read(authStateChangesProvider).value?.uid ?? 'anon';
+          final familyId =
+              ref.read(authStateProvider).value?.familyId ?? 'none';
+          return NoTransitionPage<void>(
+            key: state.pageKey,
+            child: ShoppingListScreen(
+              key: ValueKey('shopping_list_${uid}_$familyId'),
+            ),
+          );
+        },
       ),
       GoRoute(
         path: '/settings',

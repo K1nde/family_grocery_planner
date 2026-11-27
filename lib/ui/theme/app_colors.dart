@@ -10,11 +10,9 @@ abstract class AppColors {
   static const Color onPrimaryContainer = Color(0xFF0B3C25);
   static const Color primaryDark = Color(0xFF355E42);
   
-  // Custom CTA Brand Accent & Button Shadows
+  // Custom CTA Brand Accent & Dark Green Ink
   static const Color primaryAccent = Color(0xFF639A74);
   static const Color primaryShadow = Color(0xFF2C4C3B);
-  static const Color secondaryShadow = Color(0xFF2C557D);
-  static const Color errorShadow = Color(0xFF991B1B);
 
   // Secondary
   static const Color secondary = Color(0xFF3E6F9E);
@@ -57,14 +55,52 @@ abstract class AppColors {
   // Text
   static const Color textPrimary = Color(0xFF111111);
   static const Color textSecondary = Color(0xFF646464);
-  static const Color textTertiary = Color(0xFF6E6D6A); // WCAG AA 4.9:1 на #F8F8F6 (было #9B9A97, 2.65:1)
+  static const Color textTertiary = Color(0xFF686764); // WCAG AA >= 4.79:1..5.66:1 на всех светлых фонах (#FFFFFF/#FAFAFA/#F8F8F6/#F1F1EF/#EAECEF)
   static const Color textDark = Color(0xFF374151);
 
   // Borders & dividers
   static const Color divider = Color(0xFFEBEBEA);
   static const Color border = Color(0xFFD1D5DB);
 
+  // Notion Surfaces & Muted Elements
+  static const Color surfaceCompleted = Color(0xFFFAFAFA);
+  static const Color strikethrough = Color(0xFFB4B3AE);
+  static const Color notionWarmGrey = Color(0xFF787774);
+  static const Color notionWarmGreyBg = Color(0xFFF1F1EF);
+
+  // Notion Semantic Pastel Pairs (Foreground & Background)
+  static const Color notionGreen = Color(0xFF448361);
+  static const Color notionGreenBg = Color(0xFFEDF3EC);
+  static const Color notionBlue = Color(0xFF337EA9);
+  static const Color notionBlueBg = Color(0xFFE7F3F8);
+  static const Color notionPurple = Color(0xFF9065B0);
+  static const Color notionPurpleBg = Color(0xFFF4F0F7);
+  static const Color notionYellow = Color(0xFFCB912F);
+  static const Color notionYellowBg = Color(0xFFFBF3DB);
+  static const Color notionRed = Color(0xFFD44C47);
+  static const Color notionRedBg = Color(0xFFFDEBEC);
+  static const Color notionPink = Color(0xFFC14C8A);
+  static const Color notionPinkBg = Color(0xFFF9F0F5);
+  static const Color notionBrown = Color(0xFF9F6B53);
+  static const Color notionBrownBg = Color(0xFFF4EEEE);
+
   // States
   static const Color error = Color(0xFFDC2626); // WCAG AA 4.54:1 на #F8F8F6 (было #EF4444, 3.54:1)
   static const Color success = Color(0xFF10B981);
+
+  // Interactive Control States (Buttons & Inputs)
+  static const Color primaryHovered = Color(0xFF427050);
+  static const Color primaryPressed = Color(0xFF365E43);
+  static const Color obsidianHovered = Color(0xFF222221);
+  static const Color obsidianPressed = Color(0xFF30302E);
+  static const Color secondaryHovered = Color(0xFFD6E6F4);
+  static const Color secondaryPressed = Color(0xFFC5DCF0);
+  static const Color destructiveHovered = Color(0xFFC81E1E);
+  static const Color destructivePressed = Color(0xFFB91C1C);
+  static const Color textButtonHovered = Color(0x0D4A7C59);
+  static const Color textButtonPressed = Color(0x1A4A7C59);
+  static const Color disabledBorder = Color(0xFFE0E2E1);
+  static const Color disabledText = Color(0xFF8C918E);
+  static const Color errorHovered = Color(0xFFFCE5E3);
+  static const Color errorPressed = Color(0xFFFADBD8);
 }
