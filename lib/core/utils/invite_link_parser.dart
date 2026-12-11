@@ -3,9 +3,13 @@ class InviteLinkParser {
   InviteLinkParser._();
 
   static const String scheme = 'sambag';
+  static const String webHost = String.fromEnvironment(
+    'INVITE_WEB_HOST',
+    defaultValue: 'sambag.app',
+  );
   static final RegExp _codeRegex = RegExp(r'^[A-Za-z0-9]{6}$');
   static final RegExp _embeddedCodeRegex = RegExp(
-    r'(?:sambag://(?:join|invite)(?:/|\?code=)|[?&]code=|/(?:join|invite)/)([A-Za-z0-9]{6})\b',
+    r'(?:sambag://(?:join|invite)(?:/|\?code=)|https?://[^/\s]+/(?:join|invite)/|[?&]code=|/(?:join|invite)/)([A-Za-z0-9]{6})\b',
     caseSensitive: false,
   );
 
@@ -13,6 +17,12 @@ class InviteLinkParser {
   static String buildDeepLink(String inviteCode) {
     final normalized = inviteCode.trim().toUpperCase();
     return '$scheme://join?code=$normalized';
+  }
+
+  /// Формирует Universal Link / App Link вида `https://sambag.app/invite/XXXXXX`.
+  static String buildUniversalLink(String inviteCode) {
+    final normalized = inviteCode.trim().toUpperCase();
+    return 'https://$webHost/invite/$normalized';
   }
 
   /// Извлекает 6-символьный код приглашения из [Uri], если он присутствует и валиден.

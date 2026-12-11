@@ -1,8 +1,15 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/stream_extensions.dart';
 import '../../../../models/family.dart';
 import '../../data/family_repository.dart';
 import '../../../auth/providers/auth_providers.dart';
+
+/// Определяет, активна ли синхронизация с Firebase (переопределяется в тестах).
+final familySyncEnabledProvider = Provider<bool>((ref) {
+  return Firebase.apps.isNotEmpty;
+});
 
 /// Singleton-провайдер репозитория семьи.
 final familyRepositoryProvider = Provider<FamilyRepository>((ref) {
@@ -42,5 +49,9 @@ final familyMembersStreamProvider = StreamProvider<List<Map<String, dynamic>>>((
   return ref
       .watch(familyRepositoryProvider)
       .streamFamilyMembers(familyId)
-      .handleError((error, stackTrace) => <Map<String, dynamic>>[]);
+      .onErrorReturnValue(
+        const <Map<String, dynamic>>[],
+        logTag: 'FamilyProviders',
+        logMessage: 'streamFamilyMembers failed',
+      );
 });

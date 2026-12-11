@@ -262,5 +262,36 @@ void main() {
         expect(find.text('Select Tag'), findsNothing);
       },
     );
+
+    testWidgets(
+      'enforces maxLength 200 on inline quick-add TextField without rendering counter text',
+      (tester) async {
+        final controller = TextEditingController();
+        final focusNode = FocusNode();
+        addTearDown(() {
+          controller.dispose();
+          focusNode.dispose();
+        });
+
+        await tester.pumpWidget(
+          buildTestDock(
+            controller: controller,
+            focusNode: focusNode,
+            locale: const Locale('en'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final textField = tester.widget<TextField>(find.byType(TextField));
+        expect(textField.maxLength, 200);
+
+        final longInput = 'x' * 250;
+        await tester.enterText(find.byType(TextField), longInput);
+        await tester.pump();
+
+        expect(controller.text.length, 200);
+        expect(find.text('200/200'), findsNothing);
+      },
+    );
   });
 }

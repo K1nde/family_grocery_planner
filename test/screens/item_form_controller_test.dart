@@ -1,8 +1,22 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:family_grocery_planner/features/items/models/store_type.dart';
+import 'package:family_grocery_planner/features/items/services/item_image_storage_service.dart';
 import 'package:family_grocery_planner/features/tags/models/item_tag.dart';
 import 'package:family_grocery_planner/models/shopping_item.dart';
 import 'package:family_grocery_planner/ui/screens/item_form/controllers/item_form_controller.dart';
+
+class _MockSpeechToText extends Mock implements SpeechToText {}
+
+class _MockMobileScannerController extends Mock
+    implements MobileScannerController {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -207,6 +221,202 @@ void main() {
       expect(controller.selectedTag, tag);
 
       controller.dispose();
+    });
+
+    test('pickImage downsizes to 320x320@78, uploads thumbnail, and replaces selectedImageUrl with HTTPS URL', () async {
+      double? pickedWidth;
+      double? pickedHeight;
+      int? pickedQuality;
+
+      final storageService = ItemImageStorageService(
+        isStorageAvailable: () => true,
+        uploader: ({
+          required storagePath,
+          required bytes,
+          required contentType,
+          required cacheControl,
+        }) async {
+          return 'https://firebasestorage.googleapis.com/v0/b/test/o/item.jpg';
+        },
+      );
+
+      final controller = ItemFormController(
+        familyId: 'family_1',
+        imageStorageService: storageService,
+        imagePicker: (source, {maxWidth, maxHeight, imageQuality}) async {
+          pickedWidth = maxWidth;
+          pickedHeight = maxHeight;
+          pickedQuality = imageQuality;
+          return XFile.fromData(
+            Uint8List.fromList(<int>[1, 2, 3, 4]),
+            path: '/tmp/local_picked.jpg',
+          );
+        },
+      );
+
+      await controller.pickImage(ImageSource.gallery);
+
+      expect(pickedWidth, ItemImageStorageService.thumbnailMaxDimension);
+      expect(pickedHeight, ItemImageStorageService.thumbnailMaxDimension);
+      expect(pickedQuality, ItemImageStorageService.thumbnailQuality);
+      expect(
+        controller.selectedImageUrl,
+        'https://firebasestorage.googleapis.com/v0/b/test/o/item.jpg',
+      );
+      expect(controller.userCustomPhoto, isTrue);
+      expect(controller.isUploadingImage, isFalse);
+
+      controller.dispose();
+    });
+
+    test('pickImage ignores late upload result after clearImage() and falls back to local path on upload failure', () async {
+      final uploadCompleter = Completer<String>();
+      final controller = ItemFormController(
+        familyId: 'family_1',
+        imageStorageService: ItemImageStorageService(
+          isStorageAvailable: () => true,
+          uploader: ({
+            required storagePath,
+            required bytes,
+            required contentType,
+            required cacheControl,
+          }) => uploadCompleter.future,
+        ),
+        imagePicker: (source, {maxWidth, maxHeight, imageQuality}) async {
+          return XFile.fromData(
+            Uint8List.fromList(<int>[1, 2, 3, 4]),
+            path: '/tmp/local_picked.jpg',
+          );
+        },
+      );
+
+      final future = controller.pickImage(ImageSource.camera);
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.selectedImageUrl, '/tmp/local_picked.jpg');
+      expect(controller.isUploadingImage, isTrue);
+
+      controller.clearImage();
+      expect(controller.selectedImageUrl, isNull);
+      expect(controller.isUploadingImage, isFalse);
+
+      uploadCompleter.complete('https://firebasestorage.googleapis.com/stale.jpg');
+      await future;
+      expect(controller.selectedImageUrl, isNull);
+      controller.dispose();
+
+      final offlineController = ItemFormController(
+        familyId: 'family_1',
+        imageStorageService: ItemImageStorageService(
+          isStorageAvailable: () => false,
+        ),
+        imagePicker: (source, {maxWidth, maxHeight, imageQuality}) async {
+          return XFile.fromData(
+            Uint8List.fromList(<int>[5, 6, 7]),
+            path: '/tmp/offline_thumb.jpg',
+          );
+        },
+      );
+      await offlineController.pickImage(ImageSource.gallery);
+      expect(offlineController.selectedImageUrl, '/tmp/offline_thumb.jpg');
+      expect(offlineController.isUploadingImage, isFalse);
+      offlineController.dispose();
+    });
+
+    test('toggleVoiceListening sets permission error without simulating Russian phrases when mic denied',
+        () async {
+      final mockSpeech = _MockSpeechToText();
+      when(() => mockSpeech.isListening).thenReturn(false);
+      when(
+        () => mockSpeech.initialize(
+          onStatus: any(named: 'onStatus'),
+          onError: any(named: 'onError'),
+        ),
+      ).thenAnswer((_) async => false);
+      when(() => mockSpeech.hasPermission).thenAnswer((_) async => false);
+
+      final controller = ItemFormController(speechToText: mockSpeech);
+
+      await controller.toggleVoiceListening(
+        localeCode: 'en_US',
+        permissionDeniedMessage: 'Microphone permission denied',
+        unavailableMessage: 'Voice unavailable',
+      );
+
+      expect(controller.isListening, isFalse);
+      expect(controller.voiceTextController.text, isEmpty);
+      expect(controller.voicePermissionDenied, isTrue);
+      expect(controller.voiceErrorMessage, 'Microphone permission denied');
+
+      controller.dispose();
+    });
+
+    test('pickImage maps camera_access_denied PlatformException to permissionDeniedText',
+        () async {
+      String? reportedError;
+      final controller = ItemFormController(
+        imagePicker: (source, {maxWidth, maxHeight, imageQuality}) async {
+          throw PlatformException(code: 'camera_access_denied');
+        },
+      );
+
+      await controller.pickImage(
+        ImageSource.camera,
+        uploadErrorText: 'Upload failed',
+        permissionDeniedText: 'Photo access denied',
+        onError: (msg) => reportedError = msg,
+      );
+
+      expect(reportedError, 'Photo access denied');
+      controller.dispose();
+    });
+
+    test('scanner animation and camera lifecycle stay idle outside scan mode and stop on exit',
+        () {
+      final mockCamera = _MockMobileScannerController();
+      when(() => mockCamera.start()).thenAnswer((_) async {});
+      when(() => mockCamera.stop()).thenAnswer((_) async {});
+      when(() => mockCamera.dispose()).thenAnswer((_) async {});
+
+      var factoryCalls = 0;
+      final controller = ItemFormController(
+        vsync: const TestVSync(),
+        cameraControllerFactory: () {
+          factoryCalls++;
+          return mockCamera;
+        },
+      );
+
+      expect(controller.currentMode, ItemInputMode.manual);
+      expect(controller.scannerAnimController, isNotNull);
+      expect(controller.scannerAnimController!.isAnimating, isFalse);
+      expect(controller.cameraController, isNull);
+      expect(factoryCalls, 0);
+
+      controller.setMode(ItemInputMode.voice);
+      expect(controller.scannerAnimController!.isAnimating, isFalse);
+      expect(controller.cameraController, isNull);
+      expect(factoryCalls, 0);
+
+      controller.setMode(ItemInputMode.scan);
+      expect(controller.scannerAnimController!.isAnimating, isTrue);
+      expect(factoryCalls, 1);
+      expect(controller.cameraController, same(mockCamera));
+
+      controller.setMode(ItemInputMode.manual);
+      expect(controller.scannerAnimController!.isAnimating, isFalse);
+      verify(() => mockCamera.stop()).called(1);
+
+      controller.setMode(ItemInputMode.scan);
+      expect(controller.scannerAnimController!.isAnimating, isTrue);
+      expect(factoryCalls, 1);
+      verify(() => mockCamera.start()).called(1);
+
+      controller.setMode(ItemInputMode.voice);
+      expect(controller.scannerAnimController!.isAnimating, isFalse);
+      verify(() => mockCamera.stop()).called(1);
+
+      controller.dispose();
+      verify(() => mockCamera.dispose()).called(1);
     });
   });
 }

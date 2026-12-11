@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:family_grocery_planner/l10n/app_localizations.dart';
 import 'package:family_grocery_planner/models/shopping_item.dart';
 import 'package:family_grocery_planner/models/shopping_list.dart';
@@ -10,6 +9,9 @@ import 'package:family_grocery_planner/ui/components/cards/shopping_list_card.da
 import 'package:family_grocery_planner/ui/components/fields/store_selector.dart';
 import 'package:family_grocery_planner/ui/screens/shopping_list/widgets/group_header_delegate.dart';
 import 'package:family_grocery_planner/ui/screens/shopping_list/widgets/shopping_list_filter_bar.dart';
+import 'package:family_grocery_planner/ui/theme/app_theme.dart';
+
+import 'golden_font_loader.dart';
 
 Widget buildGoldenApp({
   required Widget child,
@@ -25,6 +27,7 @@ Widget buildGoldenApp({
       ),
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: locale,
@@ -43,9 +46,7 @@ Widget buildGoldenApp({
 }
 
 void main() {
-  setUpAll(() {
-    GoogleFonts.config.allowRuntimeFetching = false;
-  });
+  setUpAll(loadInterFont);
 
   testWidgets('Golden: ShoppingListCard with Russian locale and textScaleFactor 1.3',
       (tester) async {

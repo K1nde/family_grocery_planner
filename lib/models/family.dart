@@ -100,20 +100,43 @@ class Family {
         updatedAt,
       );
 
+  static List<String> _parseStringList(dynamic raw) {
+    if (raw is! Iterable) return const <String>[];
+    return raw
+        .map((e) => e?.toString().trim() ?? '')
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
+  static DateTime? _parseOptionalDate(dynamic value) {
+    if (value == null) return null;
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+    if (value is String) return DateTime.tryParse(value.trim());
+    return null;
+  }
+
   factory Family.fromMap(String id, Map<String, dynamic> data) {
     return Family(
       id: id,
-      name: data['name'] as String? ?? 'My Family',
-      ownerId: data['ownerId'] as String? ?? '',
-      memberIds: List<String>.from(data['memberIds'] as List? ?? []),
-      customStores: List<String>.from(data['customStores'] as List? ?? []),
-      customTags: List<String>.from(data['customTags'] as List? ?? []),
-      monthlyBudget: (data['monthlyBudget'] as num?)?.toDouble(),
-      currency: data['currency'] as String?,
-      inviteCode: data['inviteCode'] as String? ?? '',
-      shoppingListId: data['shoppingListId'] as String? ?? id,
-      createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
-      updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
+      name: data['name'] is String ? data['name'] as String : 'My Family',
+      ownerId: data['ownerId'] is String ? data['ownerId'] as String : '',
+      memberIds: _parseStringList(data['memberIds']),
+      customStores: _parseStringList(data['customStores']),
+      customTags: _parseStringList(data['customTags']),
+      monthlyBudget:
+          data['monthlyBudget'] is num
+              ? (data['monthlyBudget'] as num).toDouble()
+              : null,
+      currency: data['currency'] is String ? data['currency'] as String : null,
+      inviteCode:
+          data['inviteCode'] is String ? data['inviteCode'] as String : '',
+      shoppingListId: data['shoppingListId'] is String
+          ? data['shoppingListId'] as String
+          : id,
+      createdAt: _parseOptionalDate(data['createdAt']),
+      updatedAt: _parseOptionalDate(data['updatedAt']),
     );
   }
 

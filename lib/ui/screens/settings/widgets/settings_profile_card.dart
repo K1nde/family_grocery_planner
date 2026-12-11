@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../components/feedback/app_snackbar.dart';
+import '../../../components/media/app_cached_image.dart';
 import '../../../theme/app_avatars.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 import '../controllers/settings_controller.dart';
 import 'avatar_picker_sheet.dart';
 
@@ -18,6 +20,7 @@ class SettingsProfileCard extends StatefulWidget {
     required this.email,
     required this.isCreator,
     required this.userId,
+    this.onDeleteAccount,
   });
 
   final SettingsController controller;
@@ -25,6 +28,7 @@ class SettingsProfileCard extends StatefulWidget {
   final String email;
   final bool isCreator;
   final String userId;
+  final VoidCallback? onDeleteAccount;
 
   @override
   State<SettingsProfileCard> createState() => _SettingsProfileCardState();
@@ -102,6 +106,7 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
         showAppSnackBar(
           context,
           context.l10n.profileUpdateFailed,
+          isError: true,
         );
       }
     }
@@ -109,11 +114,55 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
+    final brightness = Theme.of(context).brightness;
     final controller = widget.controller;
-    final avatarColor =
-        AppAvatars.getAvatarColor(controller.selectedPresetAvatar);
-    final avatarBg =
-        AppAvatars.getAvatarBackgroundColor(controller.selectedPresetAvatar);
+    final avatarColor = AppAvatars.getAvatarColor(
+      controller.selectedPresetAvatar,
+      brightness: brightness,
+    );
+    final avatarBg = AppAvatars.getAvatarBackgroundColor(
+      controller.selectedPresetAvatar,
+      brightness: brightness,
+    );
+
+    Widget buildPresetGlyph() => Center(
+          child: AppAvatarGlyph(
+            avatarIndex: controller.selectedPresetAvatar,
+            size: 46,
+          ),
+        );
+
+    final customAvatarUrl = controller.customAvatarUrl;
+    final Widget avatarContent;
+    if (controller.customAvatarFile != null) {
+      avatarContent = ClipRRect(
+        borderRadius: BorderRadius.circular(11),
+        child: Image.file(
+          controller.customAvatarFile!,
+          fit: BoxFit.cover,
+          width: 58,
+          height: 58,
+          cacheWidth: 180,
+          cacheHeight: 180,
+          errorBuilder: (_, _, _) => buildPresetGlyph(),
+        ),
+      );
+    } else if (customAvatarUrl != null && customAvatarUrl.isNotEmpty) {
+      avatarContent = ClipRRect(
+        borderRadius: BorderRadius.circular(11),
+        child: AppCachedImage(
+          imageUrl: customAvatarUrl,
+          width: 58,
+          height: 58,
+          memCacheWidth: 180,
+          memCacheHeight: 180,
+          errorBuilder: (_) => buildPresetGlyph(),
+        ),
+      );
+    } else {
+      avatarContent = buildPresetGlyph();
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -126,7 +175,7 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
             style: AppTextStyles.labelSmall.copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
               letterSpacing: 0.5,
             ),
           ),
@@ -135,16 +184,20 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
         // Карточка профиля Notion
         Container(
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
+            color: colors.surface,
+            borderRadius: AppRadius.mediumBorder,
             border: Border.all(
-              color: AppColors.outlineVariant,
+              color: colors.outlineVariant,
               width: 1.0,
             ),
           ),
-          padding: const EdgeInsets.all(14),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
               // Аватар в стиле Notion (squircle с пастельной подложкой)
               InkWell(
                 splashColor: Colors.transparent,
@@ -169,22 +222,29 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                           width: 1.0,
                         ),
                       ),
-                      child: controller.customAvatarFile != null
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(11),
-                              child: Image.file(
-                                controller.customAvatarFile!,
-                                fit: BoxFit.cover,
-                                width: 58,
-                                height: 58,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          avatarContent,
+                          if (controller.isUploadingAvatar)
+                            Container(
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.28),
+                                borderRadius: BorderRadius.circular(11),
                               ),
-                            )
-                          : Center(
-                              child: AppAvatarGlyph(
-                                avatarIndex: controller.selectedPresetAvatar,
-                                size: 46,
+                              child: const Center(
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                ),
                               ),
                             ),
+                        ],
+                      ),
                     ),
 
                     // Микро-иконка смены аватара
@@ -195,17 +255,17 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                         width: 20,
                         height: 20,
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(6),
+                          color: colors.surface,
+                          borderRadius: AppRadius.xsBorder,
                           border: Border.all(
-                            color: AppColors.outlineVariant,
+                            color: colors.outlineVariant,
                             width: 1.0,
                           ),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.camera_alt_outlined,
                           size: 11,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ),
@@ -220,8 +280,8 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      height: 24,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 24),
                       child: _isEditingDisplayName
                           ? Row(
                               key: const ValueKey('display_name_editing_row'),
@@ -234,7 +294,7 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                                     maxLines: 1,
                                     maxLength:
                                         SettingsController.maxDisplayNameLength,
-                                    cursorColor: AppColors.primary,
+                                    cursorColor: colors.primary,
                                     textCapitalization:
                                         TextCapitalization.words,
                                     inputFormatters: [
@@ -249,13 +309,13 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                                     style: AppTextStyles.titleMedium.copyWith(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 16,
-                                      color: AppColors.textPrimary,
+                                      color: colors.textPrimary,
                                     ),
                                     decoration: InputDecoration(
                                       hintText: context.l10n.displayNameHint,
                                       hintStyle:
                                           AppTextStyles.bodySecondary.copyWith(
-                                        color: AppColors.textTertiary,
+                                        color: colors.textTertiary,
                                         fontSize: 15,
                                       ),
                                       isCollapsed: true,
@@ -275,20 +335,26 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                                 ),
                                 const SizedBox(width: 4),
                                 TextFieldTapRegion(
-                                  child: InkWell(
-                                    key: const ValueKey(
-                                      'display_name_save_button',
-                                    ),
-                                    splashColor: Colors.transparent,
-                                    highlightColor: Colors.transparent,
-                                    borderRadius: BorderRadius.circular(4),
-                                    onTap: _saveEditedDisplayName,
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(3),
-                                      child: Icon(
-                                        Icons.check_rounded,
-                                        size: 16,
-                                        color: AppColors.primary,
+                                  child: Tooltip(
+                                    message: context.l10n.saveAction,
+                                    child: InkWell(
+                                      key: const ValueKey(
+                                        'display_name_save_button',
+                                      ),
+                                      splashColor: Colors.transparent,
+                                      highlightColor: Colors.transparent,
+                                      borderRadius: BorderRadius.circular(4),
+                                      onTap: _saveEditedDisplayName,
+                                      child: SizedBox(
+                                        width: 44,
+                                        height: 44,
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.check_rounded,
+                                            size: 16,
+                                            color: colors.primary,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -308,7 +374,7 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                                       style: AppTextStyles.titleMedium.copyWith(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 16,
-                                        color: AppColors.textPrimary,
+                                        color: colors.textPrimary,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -317,20 +383,26 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                                 ),
                                 if (widget.userId.isNotEmpty) ...[
                                   const SizedBox(width: 4),
-                                  InkWell(
-                                    key: const ValueKey(
-                                      'display_name_edit_button',
-                                    ),
-                                    splashColor: Colors.transparent,
-                                    highlightColor: Colors.transparent,
-                                    borderRadius: BorderRadius.circular(4),
-                                    onTap: _startEditingDisplayName,
-                                    child: const Padding(
-                                      padding: EdgeInsets.all(3),
-                                      child: Icon(
-                                        Icons.edit_outlined,
-                                        size: 13,
-                                        color: AppColors.textTertiary,
+                                  Tooltip(
+                                    message: context.l10n.editItemTitle,
+                                    child: InkWell(
+                                      key: const ValueKey(
+                                        'display_name_edit_button',
+                                      ),
+                                      splashColor: Colors.transparent,
+                                      highlightColor: Colors.transparent,
+                                      borderRadius: BorderRadius.circular(4),
+                                      onTap: _startEditingDisplayName,
+                                      child: SizedBox(
+                                        width: 44,
+                                        height: 44,
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.edit_outlined,
+                                            size: 13,
+                                            color: colors.textTertiary,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -344,7 +416,7 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                         widget.email,
                         style: AppTextStyles.bodySecondary.copyWith(
                           fontSize: 12,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -363,14 +435,13 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                           ),
                           decoration: BoxDecoration(
                             color: widget.isCreator
-                                ? const Color(0xFFEEF2FF)
-                                : const Color(0xFFF3F2EE),
-                            borderRadius: BorderRadius.circular(6),
+                                ? colors.notionPurpleBg
+                                : colors.notionWarmGreyBg,
+                            borderRadius: AppRadius.xsBorder,
                             border: Border.all(
                               color: widget.isCreator
-                                  ? const Color(0xFF4F46E5)
-                                      .withValues(alpha: 0.22)
-                                  : AppColors.outlineVariant,
+                                  ? colors.notionPurple.withValues(alpha: 0.22)
+                                  : colors.outlineVariant,
                               width: 1.0,
                             ),
                           ),
@@ -382,46 +453,9 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color: widget.isCreator
-                                  ? const Color(0xFF4338CA)
-                                  : const Color(0xFF57534E),
+                                  ? colors.notionPurple
+                                  : colors.notionWarmGrey,
                             ),
-                          ),
-                        ),
-
-                        const SizedBox(width: 6),
-
-                        // Тариф Pro
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.25),
-                              width: 1.0,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 12,
-                                color: AppColors.primary,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                context.l10n.planBadgePro,
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
                           ),
                         ),
                       ],
@@ -429,6 +463,71 @@ class _SettingsProfileCardState extends State<SettingsProfileCard> {
                   ],
                 ),
               ),
+            ],
+          ),
+        ),
+              if (widget.onDeleteAccount != null) ...[
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: colors.divider,
+                ),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    splashColor: Colors.transparent,
+                    highlightColor: colors.notionRedBg.withValues(alpha: 0.45),
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(11),
+                    ),
+                    onTap: widget.onDeleteAccount,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: colors.notionRedBg,
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.xs + 1),
+                              border: colors.adaptIconBorder(),
+                            ),
+                            child: Icon(
+                              Icons.delete_forever_outlined,
+                              size: 16,
+                              color: colors.notionRed,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              context.l10n.deleteAccountButton,
+                              style: AppTextStyles.bodyPrimary.copyWith(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: colors.notionRed,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 18,
+                            color: colors.textTertiary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

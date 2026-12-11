@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_theme.dart';
 
 class AppCard extends StatelessWidget {
   const AppCard({
@@ -18,11 +18,11 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final decoration = BoxDecoration(
-      color: AppColors.background,
+      color: colors.background,
       borderRadius: AppRadius.largeBorder,
-      border: Border.all(color: AppColors.divider),
-      
+      border: Border.all(color: colors.divider),
     );
 
     if (onTap == null) {

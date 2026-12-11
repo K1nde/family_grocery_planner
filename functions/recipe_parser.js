@@ -1,7 +1,10 @@
 'use strict';
 
 const dns = require('node:dns').promises;
+const http = require('node:http');
+const https = require('node:https');
 const net = require('node:net');
+const { Readable } = require('node:stream');
 
 const MAX_RECIPE_PARSES_PER_HOUR = 30;
 const MAX_INPUT_CHARS = 12000;
@@ -69,11 +72,42 @@ function isPrivateIp(rawIp) {
 }
 
 /**
- * Проверяет URL на безопасность от SSRF перед серверным запросом.
- * По умолчанию допускает только `https://`; `http://` разрешается только для
- * явно заданных хостов в `allowedInsecureHttpHosts`.
+ * Возвращает Node DNS `lookup`-функцию, закреплённую за уже проверенными IP,
+ * исключая повторное разрешение DNS (TOCTOU DNS rebinding).
  */
-async function assertSafePublicUrl(
+function createPinnedLookup(pinnedAddresses) {
+  const normalized = (Array.isArray(pinnedAddresses) ? pinnedAddresses : [pinnedAddresses])
+    .filter((entry) => entry && entry.address)
+    .map((entry) => ({
+      address: String(entry.address),
+      family: entry.family === 6 || net.isIPv6(String(entry.address)) ? 6 : 4,
+    }));
+
+  if (normalized.length === 0) {
+    throw new Error('At least one pinned IP address is required');
+  }
+
+  return function pinnedLookup(_hostname, options, callback) {
+    let opts = options;
+    let cb = callback;
+    if (typeof opts === 'function') {
+      cb = opts;
+      opts = {};
+    }
+    if (opts && opts.all) {
+      cb(null, normalized.map((entry) => ({ ...entry })));
+      return;
+    }
+    const primary = normalized[0];
+    cb(null, primary.address, primary.family);
+  };
+}
+
+/**
+ * Проверяет URL на безопасность от SSRF перед серверным запросом
+ * и возвращает валидированные IP-адреса для DNS pinning.
+ */
+async function resolveSafePublicUrl(
   rawUrl,
   dnsLookupFn = dns.lookup,
   { allowedInsecureHttpHosts = new Set() } = {},
@@ -116,11 +150,16 @@ async function assertSafePublicUrl(
     }
   }
 
-  if (net.isIP(cleanHost)) {
+  const ipFamily = net.isIP(cleanHost);
+  if (ipFamily) {
     if (isPrivateIp(cleanHost)) {
       throw new Error('Private IP host is not allowed');
     }
-    return parsed.toString();
+    return {
+      url: parsed.toString(),
+      hostname: cleanHost,
+      addresses: [{ address: cleanHost, family: ipFamily }],
+    };
   }
 
   const records = await dnsLookupFn(cleanHost, { all: true });
@@ -128,13 +167,32 @@ async function assertSafePublicUrl(
   if (list.length === 0) {
     throw new Error('DNS lookup returned no addresses');
   }
+  const validatedAddresses = [];
   for (const entry of list) {
     if (!entry?.address || isPrivateIp(entry.address)) {
       throw new Error('Host resolves to private IP address');
     }
+    const family = entry.family === 6 || net.isIPv6(entry.address) ? 6 : 4;
+    validatedAddresses.push({ address: entry.address, family });
   }
 
-  return parsed.toString();
+  return {
+    url: parsed.toString(),
+    hostname: cleanHost,
+    addresses: validatedAddresses,
+  };
+}
+
+/** Обратно совместимая обёртка над [resolveSafePublicUrl], возвращающая строку URL. */
+async function assertSafePublicUrl(
+  rawUrl,
+  dnsLookupFn = dns.lookup,
+  { allowedInsecureHttpHosts = new Set() } = {},
+) {
+  const resolved = await resolveSafePublicUrl(rawUrl, dnsLookupFn, {
+    allowedInsecureHttpHosts,
+  });
+  return resolved.url;
 }
 
 function decodeHtmlBuffer(bytes, contentType = '') {
@@ -151,21 +209,137 @@ function decodeHtmlBuffer(bytes, contentType = '') {
   return decoder.decode(bytes);
 }
 
-/** Загружает HTML публичной страницы с ручной проверкой всех редиректов от SSRF. */
+/**
+ * Выполняет HTTP/HTTPS-запрос с жёстко закреплённым IP из [pinnedAddresses],
+ * сохраняя TLS SNI и проверку сертификата по исходному hostname.
+ */
+function pinnedHttpFetch(
+  targetUrl,
+  init = {},
+  pinnedAddresses = [],
+  { httpModule = http, httpsModule = https } = {},
+) {
+  const parsed = new URL(targetUrl);
+  const isHttps = parsed.protocol === 'https:';
+  const transport = isHttps ? httpsModule : httpModule;
+  const cleanHost = parsed.hostname.replace(/^\[|\]$/g, '');
+  const lookup = createPinnedLookup(pinnedAddresses);
+
+  return new Promise((resolve, reject) => {
+    const signal = init.signal;
+    if (signal?.aborted) {
+      reject(signal.reason || new Error('Aborted'));
+      return;
+    }
+
+    const requestOptions = {
+      protocol: parsed.protocol,
+      hostname: cleanHost,
+      port: parsed.port || (isHttps ? 443 : 80),
+      path: `${parsed.pathname}${parsed.search}`,
+      method: init.method || 'GET',
+      headers: init.headers || {},
+      lookup,
+      ...(isHttps && !net.isIP(cleanHost) ? { servername: cleanHost } : {}),
+    };
+
+    let activeRes = null;
+    let settled = false;
+
+    const onAbort = () => {
+      const reason = signal?.reason || new Error('Request aborted');
+      req.destroy(reason);
+      if (activeRes && !activeRes.destroyed) {
+        activeRes.destroy(reason);
+      }
+      if (!settled) {
+        settled = true;
+        reject(reason);
+      }
+    };
+
+    const cleanupAbortListener = () => {
+      if (signal && typeof signal.removeEventListener === 'function') {
+        signal.removeEventListener('abort', onAbort);
+      }
+    };
+
+    const req = transport.request(requestOptions, (res) => {
+      if (signal?.aborted) {
+        const reason = signal.reason || new Error('Request aborted');
+        res.destroy(reason);
+        cleanupAbortListener();
+        if (!settled) {
+          settled = true;
+          reject(reason);
+        }
+        return;
+      }
+
+      activeRes = res;
+      res.once('end', cleanupAbortListener);
+      res.once('close', cleanupAbortListener);
+      res.once('error', cleanupAbortListener);
+
+      const status = res.statusCode || 0;
+      const headers = new Headers();
+      for (const [key, val] of Object.entries(res.headers || {})) {
+        if (Array.isArray(val)) {
+          for (const item of val) {
+            headers.append(key, String(item));
+          }
+        } else if (val !== undefined) {
+          headers.set(key, String(val));
+        }
+      }
+      const webBody = Readable.toWeb(res);
+      settled = true;
+      resolve({
+        ok: status >= 200 && status < 300,
+        status,
+        headers,
+        body: webBody,
+        async text() {
+          const chunks = [];
+          for await (const chunk of res) {
+            chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+          }
+          return Buffer.concat(chunks).toString('utf8');
+        },
+      });
+    });
+
+    if (signal && typeof signal.addEventListener === 'function') {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    req.on('error', (err) => {
+      cleanupAbortListener();
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
+
+    req.end();
+  });
+}
+
+/** Загружает HTML публичной страницы с ручной проверкой всех редиректов от SSRF и DNS pinning. */
 async function fetchSafeUrlHtml(
   rawUrl,
   {
-    fetchFn = fetch,
+    fetchFn,
     dnsLookupFn = dns.lookup,
     maxRedirects = 3,
     allowedInsecureHttpHosts = new Set(),
   } = {},
 ) {
   const urlPolicy = { allowedInsecureHttpHosts };
-  let currentUrl = await assertSafePublicUrl(rawUrl, dnsLookupFn, urlPolicy);
+  let resolved = await resolveSafePublicUrl(rawUrl, dnsLookupFn, urlPolicy);
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
-    const resp = await fetchFn(currentUrl, {
+    const requestInit = {
       method: 'GET',
       redirect: 'manual',
       signal: AbortSignal.timeout(10000),
@@ -175,19 +349,28 @@ async function fetchSafeUrlHtml(
         Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7',
       },
-    });
+    };
+    const resp = typeof fetchFn === 'function'
+      ? await fetchFn(resolved.url, {
+          ...requestInit,
+          pinnedAddress: resolved.addresses[0]?.address,
+          pinnedAddresses: resolved.addresses,
+        })
+      : await pinnedHttpFetch(resolved.url, requestInit, resolved.addresses);
 
     if (resp.status >= 300 && resp.status < 400) {
+      await resp.body?.cancel?.().catch(() => {});
       const location = resp.headers?.get?.('location');
       if (!location || hop === maxRedirects) {
         throw new Error('Too many redirects');
       }
-      const nextUrl = new URL(location, currentUrl).toString();
-      currentUrl = await assertSafePublicUrl(nextUrl, dnsLookupFn, urlPolicy);
+      const nextUrl = new URL(location, resolved.url).toString();
+      resolved = await resolveSafePublicUrl(nextUrl, dnsLookupFn, urlPolicy);
       continue;
     }
 
     if (!resp.ok) {
+      await resp.body?.cancel?.().catch(() => {});
       const err = new Error(`HTTP ${resp.status}`);
       err.httpStatus = resp.status;
       if (BLOCKED_HTTP_STATUSES.has(resp.status)) {
@@ -476,7 +659,10 @@ module.exports = {
   BLOCKED_HTTP_STATUSES,
   ALLOWED_LIST_ICONS,
   isPrivateIp,
+  createPinnedLookup,
+  resolveSafePublicUrl,
   assertSafePublicUrl,
+  pinnedHttpFetch,
   decodeHtmlBuffer,
   fetchSafeUrlHtml,
   extractJsonLdRecipe,

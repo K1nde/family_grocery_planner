@@ -1,9 +1,9 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../core/logging/app_logger.dart';
 import '../../items/utils/list_icon_resolver.dart';
 import '../models/parsed_recipe.dart';
 import 'local_recipe_parser.dart';
@@ -110,14 +110,26 @@ class RecipeImportService {
             e.message ?? 'site-blocked',
           );
         }
-        debugPrint('Cloud parseRecipe fallback to local parser: $e');
+        AppLogger.warning(
+          'Cloud parseRecipe fallback to local parser',
+          tag: 'RecipeImport',
+          error: e,
+        );
       } on RecipeImportException catch (e) {
         if (e.kind == RecipeImportErrorKind.siteBlocked) {
           cloudBlockedError = e;
         }
-        debugPrint('Cloud parseRecipe fallback to local parser: $e');
+        AppLogger.warning(
+          'Cloud parseRecipe fallback to local parser',
+          tag: 'RecipeImport',
+          error: e,
+        );
       } catch (e) {
-        debugPrint('Cloud parseRecipe fallback to local parser: $e');
+        AppLogger.warning(
+          'Cloud parseRecipe fallback to local parser',
+          tag: 'RecipeImport',
+          error: e,
+        );
       }
     }
 
@@ -130,7 +142,7 @@ class RecipeImportService {
               client: _httpClient,
               fallbackTitle: fallbackTitle,
             )
-          : _localParser.parseText(
+          : await _localParser.parseTextAsync(
               trimmed,
               fallbackTitle: fallbackTitle,
             );

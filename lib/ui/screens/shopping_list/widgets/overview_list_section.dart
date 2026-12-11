@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
-import '../../../../core/utils/author_resolver.dart';
-import '../../../../models/shopping_item.dart';
 import '../../../../models/shopping_list.dart';
-import '../../../../models/user_profile.dart';
 import '../../../components/cards/swipeable_shopping_list_card.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
+import '../providers/shopping_list_providers.dart';
 
 /// Инлайн-строка быстрого добавления нового списка в потоке документа (Notion style).
 class OverviewNewListRow extends StatelessWidget {
@@ -21,6 +20,7 @@ class OverviewNewListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenPadding,
@@ -31,9 +31,9 @@ class OverviewNewListRow extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadius.mediumBorder,
           splashColor: Colors.transparent,
-          highlightColor: AppColors.outlineVariant.withValues(alpha: 0.35),
+          highlightColor: colors.outlineVariant.withValues(alpha: 0.35),
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(
@@ -41,10 +41,10 @@ class OverviewNewListRow extends StatelessWidget {
               vertical: 11,
             ),
             decoration: BoxDecoration(
-              color: AppColors.surface.withValues(alpha: 0.65),
-              borderRadius: BorderRadius.circular(12),
+              color: colors.surface.withValues(alpha: 0.65),
+              borderRadius: AppRadius.mediumBorder,
               border: Border.all(
-                color: AppColors.outlineVariant,
+                color: colors.outlineVariant,
                 width: 1.0,
               ),
             ),
@@ -54,14 +54,14 @@ class OverviewNewListRow extends StatelessWidget {
                   width: 30,
                   height: 30,
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceVariant,
-                    borderRadius: BorderRadius.circular(8),
+                    color: colors.surfaceVariant,
+                    borderRadius: AppRadius.smallBorder,
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Icon(
                       Icons.add_rounded,
                       size: 18,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
                 ),
@@ -72,7 +72,7 @@ class OverviewNewListRow extends StatelessWidget {
                     style: AppTextStyles.bodyPrimary.copyWith(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
                 ),
@@ -90,9 +90,7 @@ class OverviewListsSliver extends StatelessWidget {
   const OverviewListsSliver({
     super.key,
     required this.lists,
-    required this.itemsByListId,
-    required this.currentUser,
-    required this.familyMembers,
+    required this.summariesByListId,
     required this.isDone,
     required this.topPadding,
     required this.bottomPadding,
@@ -104,9 +102,7 @@ class OverviewListsSliver extends StatelessWidget {
   });
 
   final List<ShoppingList> lists;
-  final Map<String, List<ShoppingItem>> itemsByListId;
-  final UserProfile? currentUser;
-  final List<Map<String, dynamic>> familyMembers;
+  final Map<String, ShoppingListCardSummary> summariesByListId;
   final bool isDone;
   final double topPadding;
   final double bottomPadding;
@@ -129,33 +125,17 @@ class OverviewListsSliver extends StatelessWidget {
         delegate: SliverChildBuilderDelegate(
           (context, index) {
             final list = lists[index];
-            final listItems =
-                itemsByListId[list.id] ?? const <ShoppingItem>[];
-            final totalItems = listItems.length;
-            final purchasedItems = listItems.where((i) => i.isDone).length;
-            double totalCost = 0.0;
-            for (final item in listItems) {
-              totalCost += item.estimatedTotal;
-            }
-            final authorAvatars = listItems
-                .map(
-                  (item) => resolveItemAuthorAvatarIndex(
-                    item: item,
-                    currentUser: currentUser,
-                    familyMembers: familyMembers,
-                  ),
-                )
-                .toSet()
-                .toList();
+            final summary =
+                summariesByListId[list.id] ?? ShoppingListCardSummary.empty;
 
             return RepaintBoundary(
               child: SwipeableShoppingListCard(
                 key: ValueKey(list.id),
                 list: list,
-                totalItems: totalItems,
-                purchasedItems: purchasedItems,
-                totalCost: totalCost,
-                authorAvatarIndices: authorAvatars,
+                totalItems: summary.totalItems,
+                purchasedItems: summary.purchasedItems,
+                totalCost: summary.totalCost,
+                authorAvatarIndices: summary.authorAvatarIndices,
                 isDone: isDone,
                 isFirst: index == 0,
                 isLast: index == lists.length - 1,
@@ -188,6 +168,7 @@ class OverviewArchiveBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenPadding,
@@ -196,7 +177,7 @@ class OverviewArchiveBanner extends StatelessWidget {
         24,
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AppRadius.buttonBorder,
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(
@@ -204,19 +185,19 @@ class OverviewArchiveBanner extends StatelessWidget {
             vertical: 11,
           ),
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(10),
+            color: colors.surface,
+            borderRadius: AppRadius.buttonBorder,
             border: Border.all(
-              color: AppColors.outlineVariant,
+              color: colors.outlineVariant,
               width: 1.0,
             ),
           ),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.archive_outlined,
                 size: 18,
-                color: AppColors.textSecondary,
+                color: colors.textSecondary,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -225,14 +206,14 @@ class OverviewArchiveBanner extends StatelessWidget {
                   style: AppTextStyles.bodyPrimary.copyWith(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
                 size: 18,
-                color: AppColors.textTertiary,
+                color: colors.textTertiary,
               ),
             ],
           ),

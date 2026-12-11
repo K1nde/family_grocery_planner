@@ -6,19 +6,23 @@ import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
 import '../../../features/auth/data/auth_service.dart';
 import '../../../features/auth/providers/pending_invite_provider.dart';
+import '../../components/buttons/app_button.dart';
 import '../../components/buttons/social_auth_button.dart';
-import '../../components/buttons/springy_button.dart';
 import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/app_text_field.dart';
 import '../../components/illustrations/mascot_illustration.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 import 'verify_email_code_screen.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({super.key, this.enableAppleSignIn});
+
+  @visibleForTesting
+  final bool? enableAppleSignIn;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -33,6 +37,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
+  final _emailFocusNode = FocusNode();
+  final _passwordFocusNode = FocusNode();
+  final _nameFocusNode = FocusNode();
 
   bool _obscurePassword = true;
   bool _isLogin = true;
@@ -40,6 +47,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   void dispose() {
+    _emailFocusNode.dispose();
+    _passwordFocusNode.dispose();
+    _nameFocusNode.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _nameController.dispose();
@@ -87,7 +97,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final message = controller.getLocalizedErrorMessage(context.l10n);
     if (message == null) return;
 
-    showAppSnackBar(context, message);
     setState(() => _serverError = message);
   }
 
@@ -119,7 +128,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final message = controller.getLocalizedErrorMessage(context.l10n);
     if (message == null) return;
 
-    showAppSnackBar(context, message);
     setState(() => _serverError = message);
   }
 
@@ -137,7 +145,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     final email = _emailController.text.trim();
     if (email.isEmpty || !_emailRegExp.hasMatch(email)) {
       final msg = context.l10n.enterValidEmail;
-      showAppSnackBar(context, msg);
       setState(() => _serverError = msg);
       return;
     }
@@ -163,12 +170,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
     final message = controller.getLocalizedErrorMessage(context.l10n);
     if (message == null) return;
-    showAppSnackBar(context, message);
     setState(() => _serverError = message);
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final isLoading = ref.watch(authControllerProvider).isLoading;
     final pendingInvite = ref.watch(pendingInviteCodeProvider);
     final screenSize = MediaQuery.sizeOf(context);
@@ -181,14 +188,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         ? 136.0
         : (screenHeight < 700 ? 196.0 : 224.0);
     const topPadding = 12.0;
-    final bottomPadding = bottomInset > 0 ? bottomInset + 16.0 : 20.0;
-    final verticalPad = topPadding + bottomPadding;
+    const bottomPadding = 20.0;
+    const verticalPad = topPadding + bottomPadding;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: colors.background,
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -246,7 +253,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                           fontSize: 21,
                                           fontWeight: FontWeight.w700,
                                           letterSpacing: -0.4,
-                                          color: AppColors.textPrimary,
+                                          color: colors.textPrimary,
                                         ),
                                       ),
                                       const SizedBox(height: 4),
@@ -256,7 +263,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                         style:
                                             AppTextStyles.authSubtitle.copyWith(
                                           fontSize: 13,
-                                          color: AppColors.textSecondary,
+                                          color: colors.textSecondary,
                                           height: 1.4,
                                         ),
                                       ),
@@ -272,20 +279,20 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                   padding:
                                       const EdgeInsets.fromLTRB(12, 7, 4, 7),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFE7F3F8),
-                                    borderRadius: BorderRadius.circular(8),
+                                    color: colors.notionBlueBg,
+                                    borderRadius: AppRadius.smallBorder,
                                     border: Border.all(
-                                      color: const Color(0xFF337EA9)
+                                      color: colors.notionBlue
                                           .withValues(alpha: 0.25),
                                       width: 1.0,
                                     ),
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(
+                                      Icon(
                                         Icons.card_giftcard_outlined,
                                         size: 16,
-                                        color: Color(0xFF337EA9),
+                                        color: colors.notionBlue,
                                       ),
                                       const SizedBox(width: 8),
                                       Expanded(
@@ -298,7 +305,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                             style: AppTextStyles.bodySecondary
                                                 .copyWith(
                                               fontSize: 12.5,
-                                              color: const Color(0xFF205D80),
+                                              color: colors.notionBlue,
                                               fontWeight: FontWeight.w500,
                                             ),
                                           ),
@@ -322,10 +329,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                               )
                                               .clear();
                                         },
-                                        icon: const Icon(
+                                        icon: Icon(
                                           Icons.close_rounded,
                                           size: 16,
-                                          color: Color(0xFF205D80),
+                                          color: colors.notionBlue,
                                         ),
                                       ),
                                     ],
@@ -344,12 +351,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     AppTextField(
                                       key: const ValueKey('auth_email_field'),
                                       controller: _emailController,
+                                      focusNode: _emailFocusNode,
                                       enabled: !isLoading,
                                       keyboardType: TextInputType.emailAddress,
                                       autofillHints: const [
                                         AutofillHints.email,
                                       ],
                                       textInputAction: TextInputAction.next,
+                                      onFieldSubmitted: (_) =>
+                                          _passwordFocusNode.requestFocus(),
                                       hintText: context.l10n.emailHint,
                                       prefixIcon: Icons.mail_outline_rounded,
                                       validator: (value) {
@@ -366,6 +376,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     // Поле Password
                                     AppTextField(
                                       controller: _passwordController,
+                                      focusNode: _passwordFocusNode,
                                       enabled: !isLoading,
                                       obscureText: _obscurePassword,
                                       autofillHints: _isLogin
@@ -374,34 +385,39 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                       textInputAction: _isLogin
                                           ? TextInputAction.done
                                           : TextInputAction.next,
-                                      onFieldSubmitted:
-                                          _isLogin ? (_) => _submit() : null,
+                                      onFieldSubmitted: _isLogin
+                                          ? (_) => _submit()
+                                          : (_) => _nameFocusNode.requestFocus(),
                                       hintText: context.l10n.passwordHint,
                                       prefixIcon: Icons.lock_outline_rounded,
-                                      suffixIcon: IconButton(
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 44,
-                                          minHeight: 44,
-                                        ),
-                                        splashColor: Colors.transparent,
-                                        highlightColor: Colors.transparent,
-                                        tooltip: _obscurePassword
-                                            ? context.l10n.showPasswordTooltip
-                                            : context
-                                                .l10n.hidePasswordTooltip,
-                                        onPressed: () {
-                                          setState(
-                                            () => _obscurePassword =
-                                                !_obscurePassword,
-                                          );
-                                        },
-                                        icon: Icon(
-                                          _obscurePassword
-                                              ? Icons.visibility_outlined
-                                              : Icons.visibility_off_outlined,
-                                          color: AppColors.textTertiary,
-                                          size: 18,
+                                      suffixIcon: Focus(
+                                        canRequestFocus: false,
+                                        descendantsAreFocusable: false,
+                                        child: IconButton(
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(
+                                            minWidth: 44,
+                                            minHeight: 44,
+                                          ),
+                                          splashColor: Colors.transparent,
+                                          highlightColor: Colors.transparent,
+                                          tooltip: _obscurePassword
+                                              ? context.l10n.showPasswordTooltip
+                                              : context
+                                                  .l10n.hidePasswordTooltip,
+                                          onPressed: () {
+                                            setState(
+                                              () => _obscurePassword =
+                                                  !_obscurePassword,
+                                            );
+                                          },
+                                          icon: Icon(
+                                            _obscurePassword
+                                                ? Icons.visibility_outlined
+                                                : Icons.visibility_off_outlined,
+                                            color: colors.textTertiary,
+                                            size: 18,
+                                          ),
                                         ),
                                       ),
                                       validator: (value) {
@@ -455,8 +471,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                                       .copyWith(
                                                     fontSize: 12,
                                                     fontWeight: FontWeight.w500,
-                                                    color:
-                                                        AppColors.textSecondary,
+                                                    color: colors.textSecondary,
                                                   ),
                                                 ),
                                               ),
@@ -478,6 +493,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                               ),
                                               child: AppTextField(
                                                 controller: _nameController,
+                                                focusNode: _nameFocusNode,
                                                 enabled: !isLoading,
                                                 autofillHints: const [
                                                   AutofillHints.name,
@@ -503,7 +519,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 Text(
                                   _serverError!,
                                   textAlign: TextAlign.center,
-                                  style: AppTextStyles.authError,
+                                  style: AppTextStyles.authError.copyWith(
+                                    color: colors.error,
+                                  ),
                                 ),
                                 if (!_isLogin &&
                                     ref
@@ -512,19 +530,32 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                             .errorCode ==
                                         AuthErrorCode.emailAlreadyInUse) ...[
                                   const SizedBox(height: 6),
-                                  GestureDetector(
-                                    onTap: _toggleMode,
-                                    child: Text(
-                                      context.l10n.signInLink,
-                                      textAlign: TextAlign.center,
-                                      style:
-                                          AppTextStyles.bodySecondary.copyWith(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textPrimary,
-                                        decoration: TextDecoration.underline,
-                                        decorationColor: AppColors.textPrimary
-                                            .withValues(alpha: 0.35),
+                                  Semantics(
+                                    button: true,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: _toggleMode,
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minWidth: 44,
+                                          minHeight: 44,
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            context.l10n.signInLink,
+                                            textAlign: TextAlign.center,
+                                            style: AppTextStyles.bodySecondary
+                                                .copyWith(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: colors.textPrimary,
+                                              decoration:
+                                                  TextDecoration.underline,
+                                              decorationColor: colors.textPrimary
+                                                  .withValues(alpha: 0.35),
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -534,54 +565,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               const SizedBox(height: 14),
 
                               // Фирменная Notion-кнопка CTA (Obsidian)
-                              SpringyButton(
-                                scaleDown: 0.97,
-                                onTap: isLoading ? null : _submit,
-                                child: Container(
-                                  height: 42,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.textPrimary,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Center(
-                                    child: isLoading
-                                        ? const SizedBox(
-                                            height: 18,
-                                            width: 18,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              valueColor:
-                                                  AlwaysStoppedAnimation<Color>(
-                                                Colors.white,
-                                              ),
-                                            ),
-                                          )
-                                        : Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Text(
-                                                _isLogin
-                                                    ? context.l10n.signInButton
-                                                    : context.l10n.signUpButton,
-                                                style: AppTextStyles
-                                                    .authButtonLabel
-                                                    .copyWith(
-                                                  color: Colors.white,
-                                                  fontWeight: FontWeight.w600,
-                                                  fontSize: 14,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              const Icon(
-                                                Icons.arrow_forward_rounded,
-                                                color: Colors.white,
-                                                size: 16,
-                                              ),
-                                            ],
-                                          ),
-                                  ),
-                                ),
+                              AppButton(
+                                label: _isLogin
+                                    ? context.l10n.signInButton
+                                    : context.l10n.signUpButton,
+                                icon: Icons.arrow_forward_rounded,
+                                variant: AppButtonVariant.obsidian,
+                                isLoading: isLoading,
+                                expand: true,
+                                onPressed: isLoading ? null : _submit,
                               ),
 
                               const SizedBox(height: 12),
@@ -597,23 +589,42 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                         : context.l10n.alreadyHaveAccountPrompt,
                                     style: AppTextStyles.bodySecondary.copyWith(
                                       fontSize: 13,
-                                      color: AppColors.textSecondary,
+                                      color: colors.textSecondary,
                                     ),
                                   ),
-                                  GestureDetector(
-                                    onTap: _toggleMode,
-                                    child: Text(
-                                      _isLogin
-                                          ? context.l10n.signUpLink
-                                          : context.l10n.signInLink,
-                                      style:
-                                          AppTextStyles.bodySecondary.copyWith(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textPrimary,
-                                        decoration: TextDecoration.underline,
-                                        decorationColor: AppColors.textPrimary
-                                            .withValues(alpha: 0.35),
+                                  Semantics(
+                                    button: true,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: _toggleMode,
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minWidth: 44,
+                                          minHeight: 44,
+                                        ),
+                                        child: Center(
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                            ),
+                                            child: Text(
+                                              _isLogin
+                                                  ? context.l10n.signUpLink
+                                                  : context.l10n.signInLink,
+                                              style: AppTextStyles.bodySecondary
+                                                  .copyWith(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: colors.textPrimary,
+                                                decoration:
+                                                    TextDecoration.underline,
+                                                decorationColor: colors
+                                                    .textPrimary
+                                                    .withValues(alpha: 0.35),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -625,9 +636,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               // Разделитель «ИЛИ ЧЕРЕЗ»
                               Row(
                                 children: [
-                                  const Expanded(
+                                  Expanded(
                                     child: Divider(
-                                      color: AppColors.outlineVariant,
+                                      color: colors.outlineVariant,
                                       height: 1,
                                     ),
                                   ),
@@ -638,14 +649,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     child: Text(
                                       context.l10n.orDivider,
                                       style: AppTextStyles.authDivider.copyWith(
+                                        color: colors.textTertiary,
                                         fontSize: 10.5,
                                         letterSpacing: 0.6,
                                       ),
                                     ),
                                   ),
-                                  const Expanded(
+                                  Expanded(
                                     child: Divider(
-                                      color: AppColors.outlineVariant,
+                                      color: colors.outlineVariant,
                                       height: 1,
                                     ),
                                   ),
@@ -664,14 +676,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                       onTap: _handleGoogleSignIn,
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: SocialAuthButton(
-                                      icon: Icons.apple,
-                                      label: context.l10n.socialProviderApple,
-                                      onTap: _handleAppleSignIn,
+                                  if (widget.enableAppleSignIn ??
+                                      AuthService.isAppleSignInEnabled) ...[
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: SocialAuthButton(
+                                        icon: Icons.apple,
+                                        label: context.l10n.socialProviderApple,
+                                        onTap: _handleAppleSignIn,
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ],
                               ),
 
@@ -686,6 +701,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                     context.l10n.termsFooter,
                                     textAlign: TextAlign.center,
                                     style: AppTextStyles.authFooter.copyWith(
+                                      color: colors.textTertiary,
                                       fontSize: 11,
                                       height: 1.38,
                                       letterSpacing: 0,

@@ -10,8 +10,9 @@
     "serve": "firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
-    "test": "node --test test/helpers.test.js test/recipe_parser.test.js test/barcode_lookup.test.js test/voice_parser.test.js",
-    "test:rules": "node --test test/firestore.rules.test.mjs"
+    "test": "node --test test/helpers.test.js test/email_verification.test.js test/recipe_parser.test.js test/barcode_lookup.test.js test/voice_parser.test.js test/receipt_ocr.test.js test/family_invite.test.js test/notifications.test.js test/account_deletion.test.js test/handlers.test.js",
+    "test:rules": "node --test test/firestore.rules.test.mjs",
+    "test:storage-rules": "node --test test/storage.rules.test.mjs"
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",

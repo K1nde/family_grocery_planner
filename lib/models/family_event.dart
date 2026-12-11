@@ -47,6 +47,7 @@ class FamilyEvent {
     required this.authorName,
     this.authorAvatarIndex = 0,
     required this.type,
+    this.listId,
     this.itemId,
     this.itemTitle,
     this.details,
@@ -59,12 +60,14 @@ class FamilyEvent {
   final String authorName;
   final int authorAvatarIndex;
   final FamilyEventType type;
+  final String? listId;
   final String? itemId;
   final String? itemTitle;
   final String? details;
   final DateTime createdAt;
 
   Map<String, dynamic> toMap() {
+    final trimmedListId = listId?.trim();
     return {
       'id': id,
       'familyId': familyId,
@@ -72,6 +75,8 @@ class FamilyEvent {
       'authorName': authorName,
       'authorAvatarIndex': authorAvatarIndex,
       'type': type.value,
+      if (trimmedListId != null && trimmedListId.isNotEmpty)
+        'listId': trimmedListId,
       if (itemId != null) 'itemId': itemId,
       if (itemTitle != null) 'itemTitle': itemTitle,
       if (details != null) 'details': details,
@@ -87,10 +92,43 @@ class FamilyEvent {
       authorName: map['authorName'] as String? ?? 'User',
       authorAvatarIndex: (map['authorAvatarIndex'] as num?)?.toInt() ?? 0,
       type: FamilyEventType.fromString(map['type'] as String?),
+      listId: map['listId'] as String?,
       itemId: map['itemId'] as String?,
       itemTitle: map['itemTitle'] as String?,
       details: map['details'] as String?,
       createdAt: parseFirestoreDate(map['createdAt']),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FamilyEvent &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          familyId == other.familyId &&
+          authorId == other.authorId &&
+          authorName == other.authorName &&
+          authorAvatarIndex == other.authorAvatarIndex &&
+          type == other.type &&
+          listId == other.listId &&
+          itemId == other.itemId &&
+          itemTitle == other.itemTitle &&
+          details == other.details &&
+          createdAt == other.createdAt;
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        familyId,
+        authorId,
+        authorName,
+        authorAvatarIndex,
+        type,
+        listId,
+        itemId,
+        itemTitle,
+        details,
+        createdAt,
+      );
 }

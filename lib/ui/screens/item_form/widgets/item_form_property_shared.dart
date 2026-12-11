@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
-/// Форматтер для удобного ввода цены с поддержкой запятой/точки и максимум 2 знаков центов.
+/// Форматтер для удобного ввода цены с поддержкой запятой/точки и ограничением знаков после запятой.
 class DecimalTextInputFormatter extends TextInputFormatter {
   DecimalTextInputFormatter({this.decimalRange = 2})
-      : assert(decimalRange > 0);
+      : assert(decimalRange >= 0),
+        _pattern = decimalRange == 0
+            ? RegExp(r'^\d+$')
+            : RegExp('^\\d*\\.?\\d{0,$decimalRange}\$');
 
   final int decimalRange;
+  final RegExp _pattern;
 
   @override
   TextEditingValue formatEditUpdate(
@@ -22,17 +26,7 @@ class DecimalTextInputFormatter extends TextInputFormatter {
       return newValue.copyWith(text: '');
     }
 
-    if (newText.contains('.')) {
-      final parts = newText.split('.');
-      if (parts.length > 2) {
-        return oldValue;
-      }
-      if (parts[1].length > decimalRange) {
-        return oldValue;
-      }
-    }
-
-    if (double.tryParse(newText) == null) {
+    if (!_pattern.hasMatch(newText)) {
       return oldValue;
     }
 
@@ -55,6 +49,7 @@ class ItemFormPropertyRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Container(
       constraints: const BoxConstraints(minHeight: 44),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -66,13 +61,13 @@ class ItemFormPropertyRow extends StatelessWidget {
             width: 125,
             child: Row(
               children: [
-                Icon(icon, size: 16, color: AppColors.textTertiary),
+                Icon(icon, size: 16, color: colors.textTertiary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     label,
                     style: AppTextStyles.bodySecondary.copyWith(
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       height: 1.15,

@@ -5,8 +5,9 @@ import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../features/items/utils/list_icon_resolver.dart';
 import '../../../../features/recipes/models/parsed_recipe.dart';
 import '../../../../models/shopping_list.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 /// Вкладка «Из рецепта» на экране создания нового списка покупок (Notion style).
 class RecipeImportSection extends StatelessWidget {
@@ -61,6 +62,7 @@ class RecipeImportSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final hasPreview = parsedRecipe != null && ingredients.isNotEmpty;
     final selectedCount = ingredients.where((i) => i.selected).length;
     final allSelected =
@@ -74,7 +76,7 @@ class RecipeImportSection extends StatelessWidget {
           style: AppTextStyles.labelSmall.copyWith(
             fontSize: 11,
             fontWeight: FontWeight.w700,
-            color: AppColors.textSecondary,
+            color: colors.textSecondary,
             letterSpacing: 0.5,
           ),
         ),
@@ -83,10 +85,10 @@ class RecipeImportSection extends StatelessWidget {
         // Карточка ввода ссылки или текста рецепта
         Container(
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
+            color: colors.surface,
+            borderRadius: AppRadius.mediumBorder,
             border: Border.all(
-              color: AppColors.outlineVariant,
+              color: colors.outlineVariant,
               width: 1.0,
             ),
           ),
@@ -105,12 +107,12 @@ class RecipeImportSection extends StatelessWidget {
                   style: AppTextStyles.bodyPrimary.copyWith(
                     fontSize: 14,
                     height: 1.4,
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                   decoration: InputDecoration(
                     hintText: context.l10n.recipeInputHint,
                     hintStyle: AppTextStyles.bodySecondary.copyWith(
-                      color: AppColors.textTertiary,
+                      color: colors.textTertiary,
                       fontSize: 13.5,
                       height: 1.35,
                     ),
@@ -127,10 +129,10 @@ class RecipeImportSection extends StatelessWidget {
                   ),
                 ),
               ),
-              const Divider(
+              Divider(
                 height: 1,
                 thickness: 1,
-                color: AppColors.outlineVariant,
+                color: colors.outlineVariant,
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -166,18 +168,18 @@ class RecipeImportSection extends StatelessWidget {
                                   width: 30,
                                   height: 30,
                                   decoration: BoxDecoration(
-                                    color: AppColors.background,
-                                    borderRadius: BorderRadius.circular(8),
+                                    color: colors.background,
+                                    borderRadius: AppRadius.smallBorder,
                                     border: Border.all(
-                                      color: AppColors.outlineVariant,
+                                      color: colors.outlineVariant,
                                       width: 1.0,
                                     ),
                                   ),
-                                  child: const Center(
+                                  child: Center(
                                     child: Icon(
                                       Icons.close_rounded,
                                       size: 15,
-                                      color: AppColors.textSecondary,
+                                      color: colors.textSecondary,
                                     ),
                                   ),
                                 ),
@@ -194,7 +196,7 @@ class RecipeImportSection extends StatelessWidget {
                         child: InkWell(
                           splashColor: Colors.transparent,
                           highlightColor: Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: AppRadius.smallBorder,
                           onTap: isParsing ? null : onExtract,
                           child: Container(
                             constraints: const BoxConstraints(minHeight: 32),
@@ -203,8 +205,8 @@ class RecipeImportSection extends StatelessWidget {
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.textPrimary,
-                              borderRadius: BorderRadius.circular(8),
+                              color: colors.textPrimary,
+                              borderRadius: AppRadius.smallBorder,
                             ),
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
@@ -212,39 +214,39 @@ class RecipeImportSection extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   if (isParsing) ...[
-                                    const SizedBox(
+                                    SizedBox(
                                       width: 13,
                                       height: 13,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 1.8,
                                         valueColor:
                                             AlwaysStoppedAnimation<Color>(
-                                          Colors.white,
+                                          colors.surface,
                                         ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
                                       context.l10n.recipeParsingStatus,
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: AppTextStyles.labelMedium.copyWith(
+                                        color: colors.surface,
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ] else ...[
-                                    const Icon(
+                                    Icon(
                                       Icons.auto_awesome_rounded,
                                       size: 14,
-                                      color: Colors.white,
+                                      color: colors.surface,
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
                                       hasPreview
                                           ? context.l10n.recipeReextractButton
                                           : context.l10n.recipeExtractButton,
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: AppTextStyles.labelMedium.copyWith(
+                                        color: colors.surface,
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -269,22 +271,22 @@ class RecipeImportSection extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: AppColors.errorContainer,
-              borderRadius: BorderRadius.circular(10),
+              color: colors.errorContainer,
+              borderRadius: AppRadius.buttonBorder,
               border: Border.all(
-                color: AppColors.error.withValues(alpha: 0.35),
+                color: colors.error.withValues(alpha: 0.35),
                 width: 1.0,
               ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 1),
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
                   child: Icon(
                     Icons.info_outline_rounded,
                     size: 16,
-                    color: AppColors.onErrorContainer,
+                    color: colors.onErrorContainer,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -293,7 +295,7 @@ class RecipeImportSection extends StatelessWidget {
                     errorMessage!,
                     style: AppTextStyles.bodySecondary.copyWith(
                       fontSize: 12.5,
-                      color: AppColors.onErrorContainer,
+                      color: colors.onErrorContainer,
                       height: 1.35,
                     ),
                   ),
@@ -320,7 +322,7 @@ class RecipeImportSection extends StatelessWidget {
                   style: AppTextStyles.labelSmall.copyWith(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -339,7 +341,7 @@ class RecipeImportSection extends StatelessWidget {
                     child: InkWell(
                       splashColor: Colors.transparent,
                       highlightColor: Colors.transparent,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: AppRadius.xsBorder,
                       onTap: onToggleSelectAll,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -353,7 +355,7 @@ class RecipeImportSection extends StatelessWidget {
                           style: AppTextStyles.labelSmall.copyWith(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
+                            color: colors.primary,
                           ),
                         ),
                       ),
@@ -368,10 +370,10 @@ class RecipeImportSection extends StatelessWidget {
           // Карточка предпросмотра ингредиентов в стиле чеклиста Notion
           Container(
             decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
+              color: colors.surface,
+              borderRadius: AppRadius.mediumBorder,
               border: Border.all(
-                color: AppColors.outlineVariant,
+                color: colors.outlineVariant,
                 width: 1.0,
               ),
             ),
@@ -380,10 +382,10 @@ class RecipeImportSection extends StatelessWidget {
               children: [
                 for (var i = 0; i < ingredients.length; i++) ...[
                   if (i > 0)
-                    const Divider(
+                    Divider(
                       height: 1,
                       thickness: 1,
-                      color: AppColors.outlineVariant,
+                      color: colors.outlineVariant,
                     ),
                   _IngredientChecklistRow(
                     ingredient: ingredients[i],
@@ -393,10 +395,10 @@ class RecipeImportSection extends StatelessWidget {
                     onRemove: () => onRemoveIngredient(i),
                   ),
                 ],
-                const Divider(
+                Divider(
                   height: 1,
                   thickness: 1,
-                  color: AppColors.outlineVariant,
+                  color: colors.outlineVariant,
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -413,13 +415,13 @@ class RecipeImportSection extends StatelessWidget {
                           onSubmitted: (_) => onAddCustomIngredient(),
                           style: AppTextStyles.bodyPrimary.copyWith(
                             fontSize: 13.5,
-                            color: AppColors.textPrimary,
+                            color: colors.textPrimary,
                           ),
                           decoration: InputDecoration(
                             hintText: context.l10n.recipeAddCustomIngredientHint,
                             hintStyle: AppTextStyles.bodySecondary.copyWith(
                               fontSize: 13,
-                              color: AppColors.textTertiary,
+                              color: colors.textTertiary,
                             ),
                             filled: false,
                             fillColor: Colors.transparent,
@@ -456,18 +458,18 @@ class RecipeImportSection extends StatelessWidget {
                                   width: 30,
                                   height: 30,
                                   decoration: BoxDecoration(
-                                    color: AppColors.background,
-                                    borderRadius: BorderRadius.circular(8),
+                                    color: colors.background,
+                                    borderRadius: AppRadius.smallBorder,
                                     border: Border.all(
-                                      color: AppColors.outlineVariant,
+                                      color: colors.outlineVariant,
                                       width: 1.0,
                                     ),
                                   ),
-                                  child: const Center(
+                                  child: Center(
                                     child: Icon(
                                       Icons.add_rounded,
                                       size: 17,
-                                      color: AppColors.textPrimary,
+                                      color: colors.textPrimary,
                                     ),
                                   ),
                                 ),
@@ -488,8 +490,11 @@ class RecipeImportSection extends StatelessWidget {
   }
 
   Widget _buildPreviewHeader(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final bgColor = ListIconResolver.resolveBackgroundColor(selectedIcon);
     final iconColor = ListIconResolver.resolveColor(selectedIcon);
+    final effectiveBg = colors.adaptIconBackground(bgColor, iconColor);
+    final effectiveFg = colors.adaptIconColor(iconColor);
     final isAi = parsedRecipe?.source == RecipeParseSource.ai;
 
     return Column(
@@ -502,16 +507,16 @@ class RecipeImportSection extends StatelessWidget {
               key: iconAnchorKey,
               splashColor: Colors.transparent,
               highlightColor: Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: AppRadius.buttonBorder,
               onTap: onPickIcon,
               child: Container(
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: bgColor,
-                  borderRadius: BorderRadius.circular(10),
+                  color: effectiveBg,
+                  borderRadius: AppRadius.buttonBorder,
                   border: Border.all(
-                    color: iconColor.withValues(alpha: 0.28),
+                    color: effectiveFg.withValues(alpha: 0.28),
                     width: 1.0,
                   ),
                 ),
@@ -519,7 +524,7 @@ class RecipeImportSection extends StatelessWidget {
                   child: Icon(
                     ListIconResolver.resolve(selectedIcon),
                     size: 23,
-                    color: iconColor,
+                    color: effectiveFg,
                   ),
                 ),
               ),
@@ -543,11 +548,11 @@ class RecipeImportSection extends StatelessWidget {
                   hintStyle: AppTextStyles.titleMedium.copyWith(
                     fontWeight: FontWeight.w700,
                     fontSize: 17,
-                    color: AppColors.textTertiary,
+                    color: colors.textTertiary,
                   ),
                   errorText: titleError,
                   errorStyle: AppTextStyles.bodySecondary.copyWith(
-                    color: AppColors.error,
+                    color: colors.error,
                     fontSize: 11,
                   ),
                   filled: false,
@@ -572,14 +577,12 @@ class RecipeImportSection extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
-            color: isAi
-                ? AppColors.notionGreenBg
-                : AppColors.notionWarmGreyBg,
-            borderRadius: BorderRadius.circular(8),
+            color: isAi ? colors.notionGreenBg : colors.notionWarmGreyBg,
+            borderRadius: AppRadius.smallBorder,
             border: Border.all(
               color: isAi
-                  ? AppColors.notionGreen.withValues(alpha: 0.25)
-                  : AppColors.outlineVariant,
+                  ? colors.notionGreen.withValues(alpha: 0.25)
+                  : colors.outlineVariant,
               width: 1.0,
             ),
           ),
@@ -589,9 +592,7 @@ class RecipeImportSection extends StatelessWidget {
               Icon(
                 isAi ? Icons.auto_awesome_rounded : Icons.bolt_rounded,
                 size: 12,
-                color: isAi
-                    ? AppColors.notionGreen
-                    : AppColors.textSecondary,
+                color: isAi ? colors.notionGreen : colors.textSecondary,
               ),
               const SizedBox(width: 4),
               Text(
@@ -601,9 +602,7 @@ class RecipeImportSection extends StatelessWidget {
                 style: AppTextStyles.labelSmall.copyWith(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: isAi
-                      ? AppColors.notionGreen
-                      : AppColors.textSecondary,
+                  color: isAi ? colors.notionGreen : colors.textSecondary,
                 ),
               ),
             ],
@@ -627,33 +626,34 @@ class _NotionMiniAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return InkWell(
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: AppRadius.smallBorder,
       onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minHeight: 30),
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(8),
+          color: colors.background,
+          borderRadius: AppRadius.smallBorder,
           border: Border.all(
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
             width: 1.0,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: AppColors.textSecondary),
+            Icon(icon, size: 14, color: colors.textSecondary),
             const SizedBox(width: 5),
             Text(
               label,
               style: AppTextStyles.labelSmall.copyWith(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
           ],
@@ -680,6 +680,7 @@ class _IngredientChecklistRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final isSelected = ingredient.selected;
     final semanticsLabel = ingredient.note != null &&
             ingredient.note!.isNotEmpty
@@ -701,7 +702,7 @@ class _IngredientChecklistRow extends StatelessWidget {
               child: InkWell(
                 splashColor: Colors.transparent,
                 highlightColor: Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: AppRadius.xsBorder,
                 onTap: onToggle,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
@@ -716,22 +717,22 @@ class _IngredientChecklistRow extends StatelessWidget {
                           height: 18,
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppColors.primary
+                                ? colors.primary
                                 : Colors.transparent,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: AppRadius.checkboxBorder,
                             border: Border.all(
                               color: isSelected
-                                  ? AppColors.primary
-                                  : AppColors.outline,
+                                  ? colors.primary
+                                  : colors.textTertiary,
                               width: 1.3,
                             ),
                           ),
                           child: isSelected
-                              ? const Center(
+                              ? Center(
                                   child: Icon(
                                     Icons.check_rounded,
                                     size: 13,
-                                    color: Colors.white,
+                                    color: colors.onPrimary,
                                   ),
                                 )
                               : null,
@@ -752,12 +753,12 @@ class _IngredientChecklistRow extends StatelessWidget {
                                       ? FontWeight.w500
                                       : FontWeight.w400,
                                   color: isSelected
-                                      ? AppColors.textPrimary
-                                      : AppColors.textTertiary,
+                                      ? colors.textPrimary
+                                      : colors.textTertiary,
                                   decoration: isSelected
                                       ? null
                                       : TextDecoration.lineThrough,
-                                  decorationColor: AppColors.textTertiary,
+                                  decorationColor: colors.textTertiary,
                                 ),
                               ),
                               if (ingredient.note != null &&
@@ -769,7 +770,7 @@ class _IngredientChecklistRow extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: AppTextStyles.bodySecondary.copyWith(
                                     fontSize: 11.5,
-                                    color: AppColors.textTertiary,
+                                    color: colors.textTertiary,
                                   ),
                                 ),
                               ],
@@ -795,10 +796,10 @@ class _IngredientChecklistRow extends StatelessWidget {
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(8),
+                        color: colors.background,
+                        borderRadius: AppRadius.smallBorder,
                         border: Border.all(
-                          color: AppColors.outlineVariant,
+                          color: colors.outlineVariant,
                           width: 1.0,
                         ),
                       ),
@@ -827,8 +828,8 @@ class _IngredientChecklistRow extends StatelessWidget {
                               Icons.remove_rounded,
                               size: 14,
                               color: ingredient.quantity > 1
-                                  ? AppColors.textPrimary
-                                  : AppColors.textTertiary.withValues(alpha: 0.45),
+                                  ? colors.textPrimary
+                                  : colors.textTertiary.withValues(alpha: 0.45),
                             ),
                           ),
                         ),
@@ -844,8 +845,8 @@ class _IngredientChecklistRow extends StatelessWidget {
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: isSelected
-                              ? AppColors.textPrimary
-                              : AppColors.textTertiary,
+                              ? colors.textPrimary
+                              : colors.textTertiary,
                         ),
                       ),
                     ),
@@ -868,8 +869,8 @@ class _IngredientChecklistRow extends StatelessWidget {
                               Icons.add_rounded,
                               size: 14,
                               color: ingredient.quantity < 999
-                                  ? AppColors.textPrimary
-                                  : AppColors.textTertiary.withValues(alpha: 0.45),
+                                  ? colors.textPrimary
+                                  : colors.textTertiary.withValues(alpha: 0.45),
                             ),
                           ),
                         ),
@@ -896,11 +897,11 @@ class _IngredientChecklistRow extends StatelessWidget {
                     minWidth: 44,
                     minHeight: 44,
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Icon(
                       Icons.close_rounded,
                       size: 15,
-                      color: AppColors.textTertiary,
+                      color: colors.textTertiary,
                     ),
                   ),
                 ),

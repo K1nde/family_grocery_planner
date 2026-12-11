@@ -125,6 +125,21 @@ function evaluateAppCheck(request, enforce) {
   };
 }
 
+/**
+ * Проверяет наличие аутентификации и подтверждённого email в токене Firebase Auth.
+ * Возвращает { ok, reason, uid }, где reason: null | 'auth-required' | 'email-not-verified'.
+ */
+function evaluateVerifiedAuth(request) {
+  const uid = request?.auth?.uid;
+  if (typeof uid !== 'string' || uid.trim().length === 0) {
+    return { ok: false, reason: 'auth-required', uid: null };
+  }
+  if (request?.auth?.token?.email_verified !== true) {
+    return { ok: false, reason: 'email-not-verified', uid };
+  }
+  return { ok: true, reason: null, uid };
+}
+
 module.exports = {
   CODE_TTL_MS,
   MAX_ATTEMPTS,
@@ -145,4 +160,5 @@ module.exports = {
   bumpWindow,
   evaluateAttempt,
   evaluateAppCheck,
+  evaluateVerifiedAuth,
 };

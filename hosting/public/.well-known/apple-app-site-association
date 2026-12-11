@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "DF3YHJX86A.com.sambask.app",
+        "paths": [
+          "/invite/*",
+          "/join",
+          "/join/*"
+        ]
+      }
+    ]
+  }
+}

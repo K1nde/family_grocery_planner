@@ -12,16 +12,20 @@ import '../../../../features/tags/providers/tags_provider.dart';
 import '../../../components/buttons/springy_button.dart';
 import '../../../components/fields/store_selector.dart';
 import '../../../components/fields/tag_selector.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_scroll_physics.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 import '../../item_form/controllers/item_form_controller.dart';
 
 /// Нижний плавающий умный док быстрого добавления товаров в стиле Notion.
 class SmartActionDock extends ConsumerStatefulWidget {
+  static const double defaultPillHeight = 48.0;
+
   const SmartActionDock({
     super.key,
+    this.contentKey,
     required this.controller,
     required this.focusNode,
     required this.hasInlineText,
@@ -35,8 +39,11 @@ class SmartActionDock extends ConsumerStatefulWidget {
     this.onResetAll,
     required this.onQuickAdd,
     required this.onOpenFullForm,
+    this.onOpenVoice,
+    this.onOpenScanner,
   });
 
+  final Key? contentKey;
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool hasInlineText;
@@ -50,6 +57,8 @@ class SmartActionDock extends ConsumerStatefulWidget {
   final VoidCallback? onResetAll;
   final ValueChanged<String> onQuickAdd;
   final VoidCallback onOpenFullForm;
+  final VoidCallback? onOpenVoice;
+  final VoidCallback? onOpenScanner;
 
   @override
   ConsumerState<SmartActionDock> createState() => _SmartActionDockState();
@@ -62,6 +71,7 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final bottomPadding = MediaQuery.of(context).viewPadding.bottom;
     final showQuickChips = widget.isInlineAddFocused ||
@@ -84,9 +94,9 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              AppColors.background.withValues(alpha: 0.0),
-              AppColors.background.withValues(alpha: 0.85),
-              AppColors.background,
+              colors.background.withValues(alpha: 0.0),
+              colors.background.withValues(alpha: 0.85),
+              colors.background,
             ],
             stops: const [0.0, 0.45, 1.0],
           ),
@@ -107,6 +117,7 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
               maxWidth: AppSpacing.maxContentWidth,
             ),
             child: Column(
+              key: widget.contentKey,
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -129,10 +140,10 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                 maxHeight: 120,
               ),
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(14),
+                color: colors.surface,
+                borderRadius: AppRadius.largeBorder,
                 border: Border.all(
-                  color: AppColors.outlineVariant,
+                  color: colors.outlineVariant,
                   width: 1.0,
                 ),
                 boxShadow: [
@@ -153,21 +164,29 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   // Левый индикатор строки (+) - строго отцентрирован по вертикали
-                  GestureDetector(
-                    onTap: () => widget.focusNode.requestFocus(),
-                    child: const SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: Center(
-                        child: Icon(
-                          Icons.add_rounded,
-                          size: 20,
-                          color: AppColors.textTertiary,
+                  Tooltip(
+                    message: context.l10n.addItemButton,
+                    child: Semantics(
+                      button: true,
+                      label: context.l10n.addItemButton,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => widget.focusNode.requestFocus(),
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Center(
+                            child: Icon(
+                              Icons.add_rounded,
+                              size: 20,
+                              color: colors.textTertiary,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
 
                   // Поле ввода: динамически масштабируется при наборе большого текста
                   Expanded(
@@ -180,25 +199,30 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                         onTapOutside: (_) => widget.focusNode.unfocus(),
                         textInputAction: TextInputAction.done,
                         keyboardType: TextInputType.text,
+                        maxLength: 200,
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(200),
+                        ],
                         minLines: 1,
                         maxLines: 4,
                         textAlignVertical: TextAlignVertical.center,
                         cursorHeight: 19,
                         cursorWidth: 1.8,
                         cursorRadius: const Radius.circular(1),
-                        cursorColor: AppColors.textPrimary,
+                        cursorColor: colors.textPrimary,
                         style: AppTextStyles.bodyPrimary.copyWith(
                           fontSize: 15.0,
-                          color: AppColors.textPrimary,
+                          color: colors.textPrimary,
                           height: 1.3,
                         ),
                         decoration: InputDecoration(
                           isDense: true,
+                          counterText: '',
                           contentPadding:
                               const EdgeInsets.symmetric(vertical: 4),
                           hintText: context.l10n.addItemButton,
                           hintStyle: AppTextStyles.bodySecondary.copyWith(
-                            color: AppColors.textTertiary,
+                            color: colors.textTertiary,
                             fontSize: 15.0,
                             height: 1.3,
                           ),
@@ -230,33 +254,40 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                         const SizedBox(width: 4),
 
                         // Кнопка быстрого добавления в спокойном Notion-стиле (темный круг)
-                        SpringyButton(
-                          scaleDown: 0.90,
-                          onTap: () {
-                            final text = widget.controller.text.trim();
-                            if (text.isNotEmpty) {
-                              unawaited(HapticFeedback.mediumImpact());
-                              widget.onQuickAdd(text);
-                              widget.controller.clear();
-                              widget.focusNode.requestFocus();
-                            }
-                          },
-                          child: SizedBox(
-                            width: 32,
-                            height: 32,
-                            child: Center(
-                              child: Container(
-                                width: 28,
-                                height: 28,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.textPrimary,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.arrow_upward_rounded,
-                                    size: 16,
-                                    color: Colors.white,
+                        Tooltip(
+                          message: context.l10n.addToListButton,
+                          child: Semantics(
+                            button: true,
+                            label: context.l10n.addToListButton,
+                            child: SpringyButton(
+                              scaleDown: 0.90,
+                              onTap: () {
+                                final text = widget.controller.text.trim();
+                                if (text.isNotEmpty) {
+                                  unawaited(HapticFeedback.mediumImpact());
+                                  widget.onQuickAdd(text);
+                                  widget.controller.clear();
+                                  widget.focusNode.requestFocus();
+                                }
+                              },
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Center(
+                                  child: Container(
+                                    width: 28,
+                                    height: 28,
+                                    decoration: BoxDecoration(
+                                      color: colors.textPrimary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.arrow_upward_rounded,
+                                        size: 16,
+                                        color: colors.surface,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -264,6 +295,18 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                           ),
                         ),
                       ] else ...[
+                        if (widget.onOpenVoice != null)
+                          _buildActionIconButton(
+                            icon: Icons.mic_none_rounded,
+                            tooltip: context.l10n.inputModeVoice,
+                            onTap: widget.onOpenVoice!,
+                          ),
+                        if (widget.onOpenScanner != null)
+                          _buildActionIconButton(
+                            icon: Icons.qr_code_scanner_rounded,
+                            tooltip: context.l10n.inputModeScan,
+                            onTap: widget.onOpenScanner!,
+                          ),
                         // Полная форма добавления товара в стиле Notion
                         _buildActionIconButton(
                           icon: Icons.open_in_full_rounded,
@@ -287,6 +330,7 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
   }
 
   Widget _buildQuickAttributeChips(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final quickQuantity = widget.quickQuantity;
     final quickStoreName = widget.quickStoreName;
     final quickTag = widget.quickTag;
@@ -298,48 +342,59 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
         children: [
           // 1. Чип количества [ -  N шт  + ]
           Container(
-            height: 28,
+            constraints: const BoxConstraints(minHeight: 44),
             decoration: BoxDecoration(
               color: quickQuantity > 1
                   ? Color.alphaBlend(
-                      AppColors.primary.withValues(alpha: 0.12),
-                      AppColors.surface,
+                      colors.primary.withValues(alpha: 0.12),
+                      colors.surface,
                     )
-                  : AppColors.surface,
-              borderRadius: BorderRadius.circular(8),
+                  : colors.surface,
+              borderRadius: AppRadius.smallBorder,
               border: Border.all(
                 color: quickQuantity > 1
-                    ? AppColors.primary
-                    : AppColors.outlineVariant,
+                    ? colors.primary
+                    : colors.outlineVariant,
                 width: 1.0,
               ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SpringyButton(
-                  scaleDown: 0.85,
-                  onTap: quickQuantity > 1
-                      ? () {
-                          HapticFeedback.selectionClick();
-                          widget.onQuantityChanged(quickQuantity - 1);
-                        }
-                      : null,
-                  child: Container(
-                    width: 26,
-                    height: 28,
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.remove_rounded,
-                      size: 14,
-                      color: quickQuantity > 1
-                          ? AppColors.textPrimary
-                          : AppColors.textTertiary,
+                Tooltip(
+                  message: context.l10n.decreaseQuantityTooltip,
+                  child: SpringyButton(
+                    semanticLabel: context.l10n.decreaseQuantityTooltip,
+                    scaleDown: 0.85,
+                    onTap: quickQuantity > 1
+                        ? () {
+                            HapticFeedback.selectionClick();
+                            widget.onQuantityChanged(quickQuantity - 1);
+                          }
+                        : null,
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                      alignment: Alignment.center,
+                      child: ExcludeSemantics(
+                        child: Icon(
+                          Icons.remove_rounded,
+                          size: 15,
+                          color: quickQuantity > 1
+                              ? colors.textPrimary
+                              : colors.textTertiary,
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 2,
+                    vertical: 4,
+                  ),
                   child: Text(
                     '$quickQuantity ${context.l10n.qtySuffix}',
                     style: AppTextStyles.bodySecondary.copyWith(
@@ -347,25 +402,33 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                       fontWeight:
                           quickQuantity > 1 ? FontWeight.w700 : FontWeight.w500,
                       color: quickQuantity > 1
-                          ? AppColors.primary
-                          : AppColors.textPrimary,
+                          ? colors.primaryText
+                          : colors.textPrimary,
                     ),
                   ),
                 ),
-                SpringyButton(
-                  scaleDown: 0.85,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    widget.onQuantityChanged(quickQuantity + 1);
-                  },
-                  child: Container(
-                    width: 26,
-                    height: 28,
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.add_rounded,
-                      size: 14,
-                      color: AppColors.textPrimary,
+                Tooltip(
+                  message: context.l10n.increaseQuantityTooltip,
+                  child: SpringyButton(
+                    semanticLabel: context.l10n.increaseQuantityTooltip,
+                    scaleDown: 0.85,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      widget.onQuantityChanged(quickQuantity + 1);
+                    },
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                      alignment: Alignment.center,
+                      child: ExcludeSemantics(
+                        child: Icon(
+                          Icons.add_rounded,
+                          size: 15,
+                          color: colors.textPrimary,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -402,20 +465,23 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
             },
             child: Container(
               key: _storeChipKey,
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: EdgeInsets.only(
+                left: 10,
+                right: quickStoreName != null ? 0 : 10,
+              ),
               decoration: BoxDecoration(
                 color: quickStoreName != null
                     ? Color.alphaBlend(
-                        AppColors.primary.withValues(alpha: 0.12),
-                        AppColors.surface,
+                        colors.primary.withValues(alpha: 0.12),
+                        colors.surface,
                       )
-                    : AppColors.surface,
-                borderRadius: BorderRadius.circular(8),
+                    : colors.surface,
+                borderRadius: AppRadius.smallBorder,
                 border: Border.all(
                   color: quickStoreName != null
-                      ? AppColors.primary
-                      : AppColors.outlineVariant,
+                      ? colors.primary
+                      : colors.outlineVariant,
                   width: 1.0,
                 ),
               ),
@@ -426,8 +492,8 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                     Icons.storefront_outlined,
                     size: 14,
                     color: quickStoreName != null
-                        ? AppColors.primary
-                        : AppColors.textSecondary,
+                        ? colors.primary
+                        : colors.textSecondary,
                   ),
                   const SizedBox(width: 5),
                   Text(
@@ -438,33 +504,47 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                           ? FontWeight.w600
                           : FontWeight.w500,
                       color: quickStoreName != null
-                          ? AppColors.primary
-                          : AppColors.textSecondary,
+                          ? colors.primary
+                          : colors.textSecondary,
                     ),
                   ),
-                  const SizedBox(width: 4),
                   if (quickStoreName != null)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        widget.onStoreChanged(null);
-                      },
-                      child: const Padding(
-                        padding: EdgeInsets.only(left: 2),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 13,
-                          color: AppColors.primary,
+                    Semantics(
+                      button: true,
+                      label: context.l10n.clearStoreTooltip,
+                      excludeSemantics: true,
+                      child: Tooltip(
+                        message: context.l10n.clearStoreTooltip,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            widget.onStoreChanged(null);
+                          },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 44,
+                              minHeight: 44,
+                            ),
+                            child: Center(
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 15,
+                                color: colors.primary,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     )
-                  else
-                    const Icon(
+                  else ...[
+                    const SizedBox(width: 4),
+                    Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 14,
-                      color: AppColors.textTertiary,
+                      color: colors.textTertiary,
                     ),
+                  ],
                 ],
               ),
             ),
@@ -492,72 +572,88 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                 widget.focusNode.requestFocus();
               }
             },
-            child: Container(
-              key: _tagChipKey,
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color: quickTag != null
-                    ? Color.alphaBlend(
-                        quickTag.color.withValues(alpha: 0.14),
-                        AppColors.surface,
-                      )
-                    : AppColors.surface,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: quickTag != null
-                      ? quickTag.color
-                      : AppColors.outlineVariant,
-                  width: 1.0,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (quickTag == null) ...[
-                    const Icon(
-                      Icons.label_off_outlined,
-                      size: 13.5,
-                      color: AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 5),
-                  ],
-                  Text(
-                    quickTag?.name ?? context.l10n.tagLabel,
-                    style: AppTextStyles.bodySecondary.copyWith(
-                      fontSize: 12.0,
-                      fontWeight:
-                          quickTag != null ? FontWeight.w600 : FontWeight.w500,
-                      color: quickTag != null
-                          ? quickTag.color
-                          : AppColors.textSecondary,
+            child: Builder(
+              builder: (context) {
+                final tagPalette = quickTag != null
+                    ? colors.resolveTagColors(quickTag.color, isSelected: true)
+                    : null;
+                return Container(
+                  key: _tagChipKey,
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: EdgeInsets.only(
+                    left: 10,
+                    right: quickTag != null ? 0 : 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tagPalette?.background ?? colors.surface,
+                    borderRadius: AppRadius.smallBorder,
+                    border: Border.all(
+                      color: tagPalette?.border ?? colors.outlineVariant,
+                      width: 1.0,
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  if (quickTag != null)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        widget.onTagChanged(null);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 2),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 13,
-                          color: quickTag.color,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (quickTag == null) ...[
+                        Icon(
+                          Icons.label_off_outlined,
+                          size: 13.5,
+                          color: colors.textSecondary,
+                        ),
+                        const SizedBox(width: 5),
+                      ],
+                      Text(
+                        quickTag?.name ?? context.l10n.tagLabel,
+                        style: AppTextStyles.bodySecondary.copyWith(
+                          fontSize: 12.0,
+                          fontWeight: quickTag != null
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: tagPalette?.foreground ?? colors.textSecondary,
                         ),
                       ),
-                    )
-                  else
-                    const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 14,
-                      color: AppColors.textTertiary,
-                    ),
-                ],
-              ),
+                      if (quickTag != null)
+                        Semantics(
+                          button: true,
+                          label: context.l10n.clearTagTooltip,
+                          excludeSemantics: true,
+                          child: Tooltip(
+                            message: context.l10n.clearTagTooltip,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                widget.onTagChanged(null);
+                              },
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                ),
+                                child: Center(
+                                  child: Icon(
+                                    Icons.close_rounded,
+                                    size: 15,
+                                    color: tagPalette!.foreground,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      else ...[
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 14,
+                          color: colors.textTertiary,
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
             ),
           ),
 
@@ -569,26 +665,27 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
               widget.onResetAll != null) ...[
             const SizedBox(width: 8),
             SpringyButton(
+              semanticLabel: context.l10n.resetAll,
               scaleDown: 0.90,
               onTap: widget.onResetAll,
               child: Container(
-                height: 28,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppColors.error.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(8),
+                  color: colors.error.withValues(alpha: 0.08),
+                  borderRadius: AppRadius.smallBorder,
                   border: Border.all(
-                    color: AppColors.error.withValues(alpha: 0.25),
+                    color: colors.error.withValues(alpha: 0.25),
                     width: 0.8,
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.close_rounded,
                       size: 13,
-                      color: AppColors.error,
+                      color: colors.error,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -596,7 +693,7 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
                       style: AppTextStyles.bodySecondary.copyWith(
                         fontSize: 12.0,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.error,
+                        color: colors.error,
                       ),
                     ),
                   ],
@@ -614,17 +711,22 @@ class _SmartActionDockState extends ConsumerState<SmartActionDock> {
     required String tooltip,
     required VoidCallback onTap,
   }) {
-    return SpringyButton(
-      scaleDown: 0.88,
-      onTap: onTap,
-      child: SizedBox(
-        width: 32,
-        height: 32,
-        child: Center(
-          child: Icon(
-            icon,
-            size: 19,
-            color: AppColors.textSecondary,
+    final colors = AppThemeColors.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: SpringyButton(
+        semanticLabel: tooltip,
+        scaleDown: 0.88,
+        onTap: onTap,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(
+            child: Icon(
+              icon,
+              size: 19,
+              color: colors.textSecondary,
+            ),
           ),
         ),
       ),

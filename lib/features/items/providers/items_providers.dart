@@ -8,15 +8,35 @@ import '../../family/presentation/providers/family_providers.dart';
 import '../data/items_repository.dart';
 import '../data/shopping_lists_repository.dart';
 import '../services/barcode_catalog_service.dart';
+import '../services/item_image_storage_service.dart';
+import '../services/pending_item_image_queue.dart';
 
 /// Singleton-провайдер каталога и онлайн-поиска штрихкодов.
 final barcodeCatalogServiceProvider = Provider<BarcodeCatalogService>((ref) {
   return BarcodeCatalogService();
 });
 
+/// Singleton-провайдер сервиса хранения и очистки миниатюр товаров.
+final itemImageStorageServiceProvider =
+    Provider<ItemImageStorageService>((ref) {
+  return ItemImageStorageService();
+});
+
+/// Singleton-провайдер офлайн-очереди загрузки фото товаров.
+final pendingItemImageQueueProvider = Provider<PendingItemImageQueue>((ref) {
+  final syncEnabled = ref.watch(familySyncEnabledProvider);
+  return PendingItemImageQueue(
+    storageService: ref.watch(itemImageStorageServiceProvider),
+    firestore: syncEnabled ? ref.watch(firestoreProvider) : null,
+  );
+});
+
 /// Singleton-репозиторий товаров.
 final itemsRepositoryProvider = Provider<ItemsRepository>((ref) {
-  final repo = ItemsRepository(firestore: ref.watch(firestoreProvider));
+  final repo = ItemsRepository(
+    firestore: ref.watch(firestoreProvider),
+    imageStorageService: ref.watch(itemImageStorageServiceProvider),
+  );
   ref.onDispose(repo.dispose);
   return repo;
 });
@@ -31,27 +51,61 @@ final shoppingListsRepositoryProvider = Provider<ShoppingListsRepository>((ref) 
   return repo;
 });
 
-/// Стрим всех списков конкретной семьи.
+/// Стрим списков конкретной семьи (ограничен [ShoppingListsRepository.defaultListsLimit]).
 final shoppingListsStreamProvider =
     StreamProvider.autoDispose.family<List<ShoppingList>, String>((ref, familyId) {
   final repo = ref.watch(shoppingListsRepositoryProvider);
-  return repo.streamLists(familyId);
+  return repo.streamLists(
+    familyId,
+    limit: ShoppingListsRepository.defaultListsLimit,
+  );
 });
 
-/// Стрим всех товаров семьи (для подсчета общего бейджа/статистики).
+/// Пагинированный стрим архивных списков конкретной семьи.
+final archivedListsStreamProvider = StreamProvider.autoDispose
+    .family<List<ShoppingList>, ({String familyId, int limit})>((ref, arg) {
+  final repo = ref.watch(shoppingListsRepositoryProvider);
+  return repo.streamArchivedLists(arg.familyId, limit: arg.limit);
+});
+
+/// Стрим недавних товаров семьи (ограничен [ItemsRepository.defaultFamilyItemsLimit]).
 final familyAllItemsStreamProvider =
     StreamProvider.autoDispose.family<List<ShoppingItem>, String>((ref, familyId) {
   final repo = ref.watch(itemsRepositoryProvider);
-  return repo.streamItemsByFamilyId(familyId);
+  return repo.streamItemsByFamilyId(
+    familyId,
+    limit: ItemsRepository.defaultFamilyItemsLimit,
+  );
 });
 
-/// Стрим товаров конкретного списка семьи.
+/// Ограниченный стрим последних товаров семьи для вычисления подсказок («Частые покупки»).
+final familyRecentItemsStreamProvider =
+    StreamProvider.autoDispose.family<List<ShoppingItem>, String>((ref, familyId) {
+  final repo = ref.watch(itemsRepositoryProvider);
+  return repo.streamItemsByFamilyId(
+    familyId,
+    limit: ItemsRepository.defaultSuggestionsItemsLimit,
+  );
+});
+
+/// Ограниченный стрим некупленных товаров семьи (для расчёта запланированных трат).
+final familyPendingItemsStreamProvider =
+    StreamProvider.autoDispose.family<List<ShoppingItem>, String>((ref, familyId) {
+  final repo = ref.watch(itemsRepositoryProvider);
+  return repo.streamPendingItemsByFamilyId(
+    familyId,
+    limit: ItemsRepository.defaultFamilyItemsLimit,
+  );
+});
+
+/// Стрим товаров конкретного списка семьи (ограничен [ItemsRepository.defaultListItemsLimit]).
 final itemsByListStreamProvider = StreamProvider.autoDispose
     .family<List<ShoppingItem>, ({String familyId, String listId})>((ref, arg) {
   final repo = ref.watch(itemsRepositoryProvider);
   return repo.streamItemsByList(
     familyId: arg.familyId,
     listId: arg.listId,
+    limit: ItemsRepository.defaultListItemsLimit,
   );
 });
 

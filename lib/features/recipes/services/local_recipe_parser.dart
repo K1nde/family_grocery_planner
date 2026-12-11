@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../../../models/shopping_list.dart';
@@ -16,18 +18,106 @@ class LocalRecipeParser {
     int maxRedirects = _defaultMaxRedirects,
     int maxHtmlBytes = _defaultMaxHtmlBytes,
     Set<String> allowedInsecureHttpHosts = const <String>{},
+    bool useIsolate = true,
   })  : _httpClient = httpClient,
         _maxRedirects = maxRedirects,
         _maxHtmlBytes = maxHtmlBytes,
         _allowedInsecureHttpHosts = allowedInsecureHttpHosts
             .map((h) => h.trim().toLowerCase())
             .where((h) => h.isNotEmpty)
-            .toSet();
+            .toSet(),
+        _useIsolate = useIsolate;
 
   final http.Client? _httpClient;
   final int _maxRedirects;
   final int _maxHtmlBytes;
   final Set<String> _allowedInsecureHttpHosts;
+  final bool _useIsolate;
+
+  static ParsedRecipe _decodeAndParseHtmlSync(
+    ({
+      List<int> bytes,
+      String? contentType,
+      String? sourceUrl,
+      String fallbackTitle,
+    }) args,
+  ) {
+    final parser = LocalRecipeParser(useIsolate: false);
+    final html = parser.decodeHtmlBytes(
+      args.bytes,
+      contentType: args.contentType,
+    );
+    return parser.parseHtml(
+      html,
+      sourceUrl: args.sourceUrl,
+      fallbackTitle: args.fallbackTitle,
+    );
+  }
+
+  static ParsedRecipe _parseHtmlSync(
+    ({String html, String? sourceUrl, String fallbackTitle}) args,
+  ) {
+    return LocalRecipeParser(useIsolate: false).parseHtml(
+      args.html,
+      sourceUrl: args.sourceUrl,
+      fallbackTitle: args.fallbackTitle,
+    );
+  }
+
+  static ParsedRecipe _parseTextSync(
+    ({String rawText, String fallbackTitle, String? explicitTitle}) args,
+  ) {
+    return LocalRecipeParser(useIsolate: false).parseText(
+      args.rawText,
+      fallbackTitle: args.fallbackTitle,
+      explicitTitle: args.explicitTitle,
+    );
+  }
+
+  /// Асинхронно разбирает HTML-страницу рецепта в отдельном изоляте (`Isolate.run`),
+  /// чтобы не блокировать главный UI-поток при больших документах.
+  Future<ParsedRecipe> parseHtmlAsync(
+    String html, {
+    String? sourceUrl,
+    required String fallbackTitle,
+  }) async {
+    if (!_useIsolate || kIsWeb) {
+      return parseHtml(
+        html,
+        sourceUrl: sourceUrl,
+        fallbackTitle: fallbackTitle,
+      );
+    }
+    return Isolate.run(
+      () => _parseHtmlSync((
+        html: html,
+        sourceUrl: sourceUrl,
+        fallbackTitle: fallbackTitle,
+      )),
+    );
+  }
+
+  /// Асинхронно разбирает произвольный текст рецепта в отдельном изоляте (`Isolate.run`).
+  Future<ParsedRecipe> parseTextAsync(
+    String rawText, {
+    required String fallbackTitle,
+    String? explicitTitle,
+  }) async {
+    if (!_useIsolate || kIsWeb) {
+      return parseText(
+        rawText,
+        fallbackTitle: fallbackTitle,
+        explicitTitle: explicitTitle,
+      );
+    }
+    return Isolate.run(
+      () => _parseTextSync((
+        rawText: rawText,
+        fallbackTitle: fallbackTitle,
+        explicitTitle: explicitTitle,
+      )),
+    );
+  }
 
   static const int _defaultMaxHtmlBytes = 2 * 1024 * 1024;
   static const int _defaultMaxRedirects = 3;
@@ -44,6 +134,205 @@ class LocalRecipeParser {
   static final RegExp _nonNumberedBulletRegex = RegExp(
     r'^(?:[•·◦▪▫■□▢▣▤▥▦▧▨▩◻◼◽◾⬜⬛☐☑☒✓✔✕✖❏❐❑❒●○▸▹►▻➤➢➣➔➜➝➞→*—–-]|\[\s*[xX✓✔]?\s*\])\s*',
   );
+  static final RegExp _singleWhitespaceCharRegex = RegExp(r'\s');
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
+  static final RegExp _ipv4Regex = RegExp(
+    r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$',
+  );
+  static final RegExp _cp1251CharsetRegex = RegExp(
+    r'charset\s*=\s*["\x27]?(?:windows-1251|cp1251)\b',
+  );
+  static final RegExp _hexEntityRegex = RegExp(r'&#x([0-9a-fA-F]{1,6});');
+  static final RegExp _decEntityRegex = RegExp(r'&#(\d{1,7});');
+  static final RegExp _jsonLdScriptRegex = RegExp(
+    r'''<script[^>]*type\s*=\s*["']application/ld\+json["'][^>]*>([\s\S]*?)</script>''',
+    caseSensitive: false,
+  );
+  static final RegExp _microdataMetaRegex = RegExp(
+    r'''<[^>]*itemprop\s*=\s*["'](?:recipeIngredient|ingredients)["'][^>]*\bcontent\s*=\s*["']([^"']+)["'][^>]*>''',
+    caseSensitive: false,
+  );
+  static final RegExp _microdataTagRegex = RegExp(
+    r'''<(?:li|span|p|div|dd|td)\b[^>]*\bitemprop\s*=\s*["'](?:recipeIngredient|ingredients)["'][^>]*>([\s\S]*?)</(?:li|span|p|div|dd|td)>''',
+    caseSensitive: false,
+  );
+  static final RegExp _microdataNameRegex = RegExp(
+    r'''<(?:h1|h2|span|div|meta)\b[^>]*\bitemprop\s*=\s*["']name["'][^>]*(?:\bcontent\s*=\s*["']([^"']+)["']|>([\s\S]*?)</(?:h1|h2|span|div)>)''',
+    caseSensitive: false,
+  );
+  static final RegExp _ogTitleRegex = RegExp(
+    r'''<meta[^>]*property\s*=\s*["']og:title["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*>|<meta[^>]*content\s*=\s*["']([^"']+)["'][^>]*property\s*=\s*["']og:title["'][^>]*>''',
+    caseSensitive: false,
+  );
+  static final RegExp _h1TagRegex = RegExp(
+    r'<h1\b[^>]*>([\s\S]*?)</h1>',
+    caseSensitive: false,
+  );
+  static final RegExp _titleTagRegex = RegExp(
+    r'<title\b[^>]*>([\s\S]*?)</title>',
+    caseSensitive: false,
+  );
+  static final RegExp _ignoredHtmlBlocksRegex = RegExp(
+    r'<(script|style|noscript|nav|header|footer|aside)\b[^>]*>[\s\S]*?</\1>',
+    caseSensitive: false,
+  );
+  static final RegExp _brTagRegex = RegExp(r'<br\s*/?>', caseSensitive: false);
+  static final RegExp _closingBlockTagRegex = RegExp(
+    r'</(?:li|p|tr|div|h[1-6]|dt|dd|section|article)>',
+    caseSensitive: false,
+  );
+  static final RegExp _htmlTagRegex = RegExp(r'<[^>]+>');
+  static final RegExp _commaOrSemicolonRegex = RegExp(r'[,;]');
+  static final RegExp _headerLeadingPunctRegex = RegExp(r'^[\s#*•—–-]+');
+  static final RegExp _ingredientsHeaderRegex = RegExp(
+    r'^(?:ингредиенты|продукты|состав|нам\s+понадобится|понадобится|ingredients|what\s+you(?:\x27|’)ll\s+need|what\s+you\s+need)(?=$|\s|:|\(|—|–|-|,|;)[^.!]{0,30}:?$',
+    caseSensitive: false,
+  );
+  static final RegExp _ingredientsColonHeaderRegex = RegExp(
+    r'^(?:ингредиенты|продукты|ingredients)\s*:',
+    caseSensitive: false,
+  );
+  static final RegExp _instructionsHeaderRegex = RegExp(
+    r'^(?:приготовление|способ\s+приготовления|рецепт\s+приготовления|пошагов(?:ый|ое)\s+(?:рецепт|приготовление)|инструкци[яи]|шаг\s*1(?=$|\s|:|\(|—|–|-|\.|!|,|;)|directions|instructions|preparation|method|steps|how\s+to\s+make)(?=$|\s|:|\(|—|–|-|\.|!|,|;)[^a-zа-яё0-9]{0,2}:?',
+    caseSensitive: false,
+  );
+  static final RegExp _metaLineRegex = RegExp(
+    r'^(?:порци[йяи]|время|prep\s+time|cook\s+time|total\s+time|servings|yield|калорийность|ккал)(?=$|\s|:|\(|—|–|-|\.|!|,|;)',
+    caseSensitive: false,
+  );
+  static final RegExp _numberedStepPrefixRegex = RegExp(r'^\d{1,2}[.)]\s+');
+  static final RegExp _leadingMeasureStartRegex = RegExp(
+    r'^\d+(?:\s+\d+/\d+|/\d+|[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?(?:\s*(?:кг|гр?|мл|л|kg|ml|g|l|oz|lbs?|шт|cups?|tbsp|tsp|tablespoons?|teaspoons?|ст\.?\s*л|ч\.?\s*л)|\s+[a-zA-Zа-яА-ЯёЁ(])',
+    caseSensitive: false,
+  );
+  static final RegExp _digitRegex = RegExp(r'\d');
+  static final RegExp _inlineTastePhraseRegex = RegExp(
+    r'(?:^|\s|[,(])(?:по\s+вкусу|to\s+taste|optional|as\s+needed)(?=$|\s|:|\(|—|–|-|\.|!|,|;|\))',
+    caseSensitive: false,
+  );
+  static final RegExp _dashSeparatorRegex = RegExp(r'\s+[—–-]\s+');
+  static final RegExp _cookingVerbRegex = RegExp(
+    r'(?:нарежьте|обжарьте|порежьте|перемешайте|варите|тушите|выпекайте|разогрейте|подавайте|добавьте|залейте|доведите\s+до\s+кипения|chop|dice|saut[eé]|simmer|preheat|bake|stir|whisk|boil|serve\s+warm|drain)',
+    caseSensitive: false,
+  );
+  static final RegExp _nonAlnumKeyRegex = RegExp(r'[^a-zа-я0-9]+');
+  static final RegExp _hasLetterRegex = RegExp(r'[a-zA-Zа-яА-ЯёЁ]');
+  static final RegExp _leadingParenSepRegex = RegExp(r'^\s*[,;:—–-]');
+  static final RegExp _leadingPunctRegex = RegExp(r'^[\s,:;—–-]+');
+  static final RegExp _trailingPunctRegex = RegExp(r'[\s,;—–-]+$');
+  static final RegExp _dashColonSplitRegex = RegExp(
+    r'^(.+?)\s*(?:\s+[—–-]\s+|:\s+)(.+)$',
+  );
+  static final RegExp _closingParenDotsRegex = RegExp(r'\)\.+$');
+  static final RegExp _trailingDotsRegex = RegExp(r'\.+$');
+  static final RegExp _trailingSpaceCommaSemiRegex = RegExp(r'[\s,;]+$');
+  static final RegExp _editorialPrepNoteRegex = RegExp(
+    r'(?:^|\s|,)(?:note\s*\d*|substitute|pictured|feel\s+free|store[-\s]?bought|about\s+\d|approx|divided|torn|minced|chopped|diced|sliced|grated|crushed|melted|softened|beaten|peeled|seeded|trimmed|rinsed|drained|thawed|cooked|toasted|roasted|packed|heaped|level|room\s+temperature|комнатной\s+температуры|at\s+room\s+temp|long\s+or\s+short|for\s+slight|optional|plus\s+more|or\s+more|for\s+(?:pasta|cooking|frying|tossing|garnish|dusting|greasing|baking)|для\s+(?:жарки|варки|посыпки|смазывания|украшения|пасты|соуса|подачи|запекания)|мелко|крупно|нарез|натер|измельч|очищ|промыт|растоп|взбит|размягч|просе[яй])',
+    caseSensitive: false,
+  );
+  static final RegExp _trailingDashCommentRegex = RegExp(
+    r'^(?:long\s+or\s+short|or\s+|note\s*\d*)',
+    caseSensitive: false,
+  );
+  static final RegExp _approxPrefixRegex = RegExp(
+    r'^(?:about|approx\.?|approximately|around|roughly|ок\.?|около|~|≈)\s+',
+    caseSensitive: false,
+  );
+  static final RegExp _approxSuffixRegex = RegExp(
+    r'\s+(?:each|total|net|drained|approx\.?|примерно|кажд[а-яё]*)$',
+    caseSensitive: false,
+  );
+  static final RegExp _parenMeasureSlashRegex = RegExp(
+    r'\s+/\s+|(?<=[a-zA-Zа-яА-ЯёЁ.])\s*/\s*',
+  );
+  static final RegExp _parenMeasureRegex = RegExp(
+    r'^(\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)\s*-?\s*([a-zA-Zа-яА-ЯёЁ.]{1,20}(?:\s+[a-zA-Zа-яА-ЯёЁ.]{1,12})?)$',
+  );
+  static final RegExp _trailingCommaSemiRegex = RegExp(r'[,;]+$');
+  static final RegExp _amountSpecRegex = RegExp(
+    r'^(\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)\s*(.*)$',
+  );
+  static final RegExp _leadingNumPrefixRegex = RegExp(
+    r'^(\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)\s+(.+)$',
+  );
+  static final RegExp _gluedLeadingMeasureRegex = RegExp(
+    r'^(\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)\s*(кг|гр?|мл|л|kg|ml|g|l|oz|lbs?|шт)\.?(?=\s|/|\(|$)(.*)$',
+    caseSensitive: false,
+  );
+  static final RegExp _packingModifierRegex = RegExp(
+    r'^(?:tightly\s+packed|loosely\s+packed|lightly\s+packed|firmly\s+packed|packed|heaped|heaping|scant|level|generous|rounded|с\s+горкой|без\s+горки)(?=\s|$|,|\()\s*,?\s*(?:of\s+)?',
+    caseSensitive: false,
+  );
+  static final RegExp _slashAltMeasureRegex = RegExp(
+    r'^/\s*(\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)\s*(.+)$',
+  );
+  static final RegExp _leadingSizeAdjectiveRegex = RegExp(
+    r'^(?:large|medium|small|extra[\s-]+large|fresh|крупн[а-яё]*|средн[а-яё]*|небольш[а-яё]*|маленьк[а-яё]*|больш[а-яё]*|свеж[а-яё]*)\s+',
+    caseSensitive: false,
+  );
+  static final RegExp _leadingOfWordRegex = RegExp(
+    r'^of(?=\s|$)\s*',
+    caseSensitive: false,
+  );
+  static final RegExp _trailingTasteAmountRegex = RegExp(
+    r'^(.+?)(?:[\s,;—–-]+)(по\s+вкусу|по\s+желанию|для\s+подачи|to\s+taste|optional|as\s+needed|for\s+serving)\.?$',
+    caseSensitive: false,
+  );
+  static final RegExp _trailingAmountUnitRegex = RegExp(
+    r'^(.+?)\s+(\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?|\d+\s+\d+/\d+|\d+/\d+)\s*([a-zA-Zа-яА-ЯёЁ.]{1,14}(?:\s+[a-zA-Zа-яА-ЯёЁ.]{1,10})?)\.?$',
+  );
+  static final RegExp _plainPieceUnitRegex = RegExp(
+    r'^(?:шт\.?|штук[а-яё]*|pcs?\.?|pieces?)$',
+    caseSensitive: false,
+  );
+  static final RegExp _leadingUnitRegex = RegExp(
+    r'^(ст\.?\s*л\.?|ч\.?\s*л\.?|столов[а-яё]*\s+лож[а-яё]*|чайн[а-яё]*\s+лож[а-яё]*|десертн[а-яё]*\s+лож[а-яё]*|стакан[а-яё]*|щепот[а-яё]*|горст[а-яё]*|кг|гр?|грамм[а-яё]*|мл|л|литр[а-яё]*|шт\.?|штук[а-яё]*|зубч[а-яё]*|голов[а-яё]*|пуч[а-яё]*|пачк[а-яё]*|упаков[а-яё]*|уп\.?|банк[а-яё]*|бутыл[а-яё]*|ломт[а-яё]*|кусоч[а-яё]*|туш[а-яё]*|tablespoons?|tbsp\.?|teaspoons?|tsp\.?|cups?|ounces?|oz\.?|pounds?|lbs?\.?|grams?|g|kg|ml|l|pinch(?:es)?|cloves?|bunches?|bunch|cans?|bottles?|packs?|packages?|slices?|pieces?|pcs?\.?|sprigs?|stalks?)(?=\s|$|\.|,|/|\()\s*(?:of\s+)?',
+    caseSensitive: false,
+  );
+  static final RegExp _trailingDotsOrCommasRegex = RegExp(r'[.,]+$');
+  static final RegExp _knownUnitRegex = RegExp(
+    r'^(?:г|гр|грамм[а-яё]*|кг|мл|л|литр[а-яё]*|ст\.?\s*л\.?|ч\.?\s*л\.?|стакан[а-яё]*|щепот[а-яё]*|шт|штук[а-яё]*|зубч[а-яё]*|голов[а-яё]*|пуч[а-яё]*|пачк[а-яё]*|уп|упаков[а-яё]*|банк[а-яё]*|бутыл[а-яё]*|ломт[а-яё]*|g|kg|ml|l|oz|lbs?|cups?|tbsp|tsp|tablespoons?|teaspoons?|pinch|pcs?|pieces?|cloves?|bunches?|bunch|cans?|packs?|slices?)$',
+    caseSensitive: false,
+  );
+  static final RegExp _countableUnitRegex = RegExp(
+    r'^(?:шт|штук[а-яё]*|pcs?|pieces?|зубч[а-яё]*|cloves?|голов[а-яё]*|пуч[а-яё]*|bunches?|bunch|пачк[а-яё]*|уп|упаков[а-яё]*|packs?|packages?|банк[а-яё]*|cans?|бутыл[а-яё]*|bottles?|ломт[а-яё]*|кусоч[а-яё]*|slices?|sprigs?|stalks?|кочан[а-яё]*)$',
+    caseSensitive: false,
+  );
+  static final RegExp _tastePhraseRegex = RegExp(
+    r'^(?:по\s+вкусу|по\s+желанию|для\s+подачи|to\s+taste|optional|as\s+needed|for\s+serving)$',
+    caseSensitive: false,
+  );
+  static final RegExp _rangeDashSplitRegex = RegExp(r'[-–—]');
+  static final RegExp _mixedFractionRegex = RegExp(r'^(\d+)\s+(\d+)/(\d+)$');
+  static final RegExp _simpleFractionRegex = RegExp(r'^(\d+)/(\d+)$');
+  static final RegExp _titleSiteSuffixSplitRegex = RegExp(r'\s+[|—–]\s+');
+  static final RegExp _titleRecipePrefixRegex = RegExp(
+    r'^(?:рецепт|recipe)\s*[:—–-]?\s+',
+    caseSensitive: false,
+  );
+  static final RegExp _titleStepByStepSuffixRegex = RegExp(
+    r',?\s*пошаговый\s+рецепт.*$',
+    caseSensitive: false,
+  );
+  static final RegExp _titleTrailingPunctRegex = RegExp(r'[:;—–-]+$');
+  static final RegExp _iconCakeRegex = RegExp(
+    r'(торт|пирож|кекс|десерт|торт|чизкейк|cake|cookie|pie|brownie|dessert)',
+  );
+  static final RegExp _iconBreadRegex = RegExp(
+    r'(хлеб|бул|выпечк|круассан|пирог|блин|оладь|сырник|bread|bakery|pancake|waffle|dough|muffin)',
+  );
+  static final RegExp _iconBbqRegex = RegExp(
+    r'(шашлык|гриль|барбекю|мангал|стейк|bbq|grill|steak)',
+  );
+  static final RegExp _iconDrinksRegex = RegExp(
+    r'(коктейл|лимонад|напит|смузи|глинтвейн|drink|smoothie|cocktail|punch)',
+  );
+  static final RegExp _iconCoffeeRegex = RegExp(
+    r'(кофе|латте|капучино|чай|matcha|coffee|latte|tea)',
+  );
+  static final RegExp _iconEcoRegex = RegExp(
+    r'(салат|овощ|веган|смузи|боул|salad|vegan|veggie|vegetable|bowl|soup)',
+  );
 
   /// Проверяет, похожа ли введённая строка на одиночный URL.
   bool isLikelyUrl(String input) {
@@ -51,7 +340,7 @@ class LocalRecipeParser {
     if (trimmed.isEmpty || trimmed.contains('\n') || trimmed.contains('\r')) {
       return false;
     }
-    if (RegExp(r'\s').hasMatch(trimmed)) return false;
+    if (_singleWhitespaceCharRegex.hasMatch(trimmed)) return false;
 
     final lower = trimmed.toLowerCase();
     if (lower.startsWith('http://') || lower.startsWith('https://')) {
@@ -139,8 +428,7 @@ class LocalRecipeParser {
       return true;
     }
 
-    final ipv4Match =
-        RegExp(r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$').firstMatch(host);
+    final ipv4Match = _ipv4Regex.firstMatch(host);
     if (ipv4Match != null) {
       final a = int.parse(ipv4Match.group(1)!);
       final b = int.parse(ipv4Match.group(2)!);
@@ -251,13 +539,22 @@ class LocalRecipeParser {
           maxBytes: effectiveMaxHtmlBytes,
           timeout: _networkTimeout,
         );
-        final html = decodeHtmlBytes(
-          bytes,
-          contentType: streamed.headers['content-type'],
-        );
+        final contentType = streamed.headers['content-type'];
+        final sourceUrl = currentUri.toString();
+        if (_useIsolate && !kIsWeb) {
+          return await Isolate.run(
+            () => _decodeAndParseHtmlSync((
+              bytes: bytes,
+              contentType: contentType,
+              sourceUrl: sourceUrl,
+              fallbackTitle: fallbackTitle,
+            )),
+          );
+        }
+        final html = decodeHtmlBytes(bytes, contentType: contentType);
         return parseHtml(
           html,
-          sourceUrl: currentUri.toString(),
+          sourceUrl: sourceUrl,
           fallbackTitle: fallbackTitle,
         );
       }
@@ -346,8 +643,7 @@ class LocalRecipeParser {
 
     final isCp1251 = headerLower.contains('windows-1251') ||
         headerLower.contains('cp1251') ||
-        RegExp(r'charset\s*=\s*["\x27]?(?:windows-1251|cp1251)\b')
-            .hasMatch(headLatin);
+        _cp1251CharsetRegex.hasMatch(headLatin);
 
     if (isCp1251) {
       final buffer = StringBuffer();
@@ -393,7 +689,7 @@ class LocalRecipeParser {
         .replaceAll('&frac23;', '2/3');
 
     out = out.replaceAllMapped(
-      RegExp(r'&#x([0-9a-fA-F]{1,6});'),
+      _hexEntityRegex,
       (m) {
         final code = int.tryParse(m.group(1)!, radix: 16);
         if (code == null || code <= 0 || code > 0x10FFFF) {
@@ -404,7 +700,7 @@ class LocalRecipeParser {
     );
 
     out = out.replaceAllMapped(
-      RegExp(r'&#(\d{1,7});'),
+      _decEntityRegex,
       (m) {
         final code = int.tryParse(m.group(1)!);
         if (code == null || code <= 0 || code > 0x10FFFF) {
@@ -467,12 +763,7 @@ class LocalRecipeParser {
     String? sourceUrl,
     required String fallbackTitle,
   }) {
-    final scriptRegex = RegExp(
-      r'''<script[^>]*type\s*=\s*["']application/ld\+json["'][^>]*>([\s\S]*?)</script>''',
-      caseSensitive: false,
-    );
-
-    for (final match in scriptRegex.allMatches(html)) {
+    for (final match in _jsonLdScriptRegex.allMatches(html)) {
       final rawJson = match.group(1)?.trim();
       if (rawJson == null || rawJson.isEmpty) continue;
 
@@ -570,23 +861,15 @@ class LocalRecipeParser {
     final lines = <String>[];
 
     // <meta itemprop="recipeIngredient" content="..."> или любой тег с content=
-    final metaRegex = RegExp(
-      r'''<[^>]*itemprop\s*=\s*["'](?:recipeIngredient|ingredients)["'][^>]*\bcontent\s*=\s*["']([^"']+)["'][^>]*>''',
-      caseSensitive: false,
-    );
-    for (final m in metaRegex.allMatches(html)) {
+    for (final m in _microdataMetaRegex.allMatches(html)) {
       final text = decodeHtmlEntities(m.group(1) ?? '').trim();
       if (text.isNotEmpty) lines.add(text);
     }
 
     // Контейнерные теги <li/span/p/div itemprop="recipeIngredient">...</...>
-    final tagRegex = RegExp(
-      r'''<(?:li|span|p|div|dd|td)\b[^>]*\bitemprop\s*=\s*["'](?:recipeIngredient|ingredients)["'][^>]*>([\s\S]*?)</(?:li|span|p|div|dd|td)>''',
-      caseSensitive: false,
-    );
-    for (final m in tagRegex.allMatches(html)) {
+    for (final m in _microdataTagRegex.allMatches(html)) {
       final inner = decodeHtmlEntities(_stripTags(m.group(1) ?? ''))
-          .replaceAll(RegExp(r'\s+'), ' ')
+          .replaceAll(_whitespaceRegex, ' ')
           .trim();
       if (inner.isNotEmpty) lines.add(inner);
     }
@@ -595,10 +878,7 @@ class LocalRecipeParser {
     final ingredients = _buildIngredientsFromLines(lines);
     if (ingredients.isEmpty) return null;
 
-    final microNameMatch = RegExp(
-      r'''<(?:h1|h2|span|div|meta)\b[^>]*\bitemprop\s*=\s*["']name["'][^>]*(?:\bcontent\s*=\s*["']([^"']+)["']|>([\s\S]*?)</(?:h1|h2|span|div)>)''',
-      caseSensitive: false,
-    ).firstMatch(html);
+    final microNameMatch = _microdataNameRegex.firstMatch(html);
     final rawMicroTitle =
         microNameMatch?.group(1) ?? microNameMatch?.group(2);
     final rawTitle = rawMicroTitle != null
@@ -616,33 +896,24 @@ class LocalRecipeParser {
   }
 
   String? _extractHtmlTitle(String html) {
-    final ogMatch = RegExp(
-      r'''<meta[^>]*property\s*=\s*["']og:title["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*>|<meta[^>]*content\s*=\s*["']([^"']+)["'][^>]*property\s*=\s*["']og:title["'][^>]*>''',
-      caseSensitive: false,
-    ).firstMatch(html);
+    final ogMatch = _ogTitleRegex.firstMatch(html);
     final og = ogMatch?.group(1) ?? ogMatch?.group(2);
     if (og != null && og.trim().isNotEmpty) {
       return decodeHtmlEntities(og.trim());
     }
 
-    final h1Match = RegExp(
-      r'<h1\b[^>]*>([\s\S]*?)</h1>',
-      caseSensitive: false,
-    ).firstMatch(html);
+    final h1Match = _h1TagRegex.firstMatch(html);
     if (h1Match != null) {
       final h1 = decodeHtmlEntities(_stripTags(h1Match.group(1)!))
-          .replaceAll(RegExp(r'\s+'), ' ')
+          .replaceAll(_whitespaceRegex, ' ')
           .trim();
       if (h1.isNotEmpty) return h1;
     }
 
-    final titleMatch = RegExp(
-      r'<title\b[^>]*>([\s\S]*?)</title>',
-      caseSensitive: false,
-    ).firstMatch(html);
+    final titleMatch = _titleTagRegex.firstMatch(html);
     if (titleMatch != null) {
       final t = decodeHtmlEntities(_stripTags(titleMatch.group(1)!))
-          .replaceAll(RegExp(r'\s+'), ' ')
+          .replaceAll(_whitespaceRegex, ' ')
           .trim();
       if (t.isNotEmpty) return t;
     }
@@ -652,24 +923,16 @@ class LocalRecipeParser {
 
   String _htmlToVisibleText(String html) {
     var cleaned = html
-        .replaceAll(
-          RegExp(r'<(script|style|noscript|nav|header|footer|aside)\b[^>]*>[\s\S]*?</\1>',
-              caseSensitive: false),
-          '\n',
-        )
-        .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
-        .replaceAll(
-          RegExp(r'</(?:li|p|tr|div|h[1-6]|dt|dd|section|article)>',
-              caseSensitive: false),
-          '\n',
-        );
+        .replaceAll(_ignoredHtmlBlocksRegex, '\n')
+        .replaceAll(_brTagRegex, '\n')
+        .replaceAll(_closingBlockTagRegex, '\n');
     cleaned = _stripTags(cleaned);
     cleaned = decodeHtmlEntities(cleaned);
     return cleaned;
   }
 
   String _stripTags(String html) {
-    return html.replaceAll(RegExp(r'<[^>]+>'), ' ');
+    return html.replaceAll(_htmlTagRegex, ' ');
   }
 
   /// Разбирает произвольный текст рецепта на русском или английском языке.
@@ -689,7 +952,7 @@ class LocalRecipeParser {
 
     var rawLines = normalized
         .split('\n')
-        .map((l) => l.replaceAll(RegExp(r'\s+'), ' ').trim())
+        .map((l) => l.replaceAll(_whitespaceRegex, ' ').trim())
         .where((l) => l.isNotEmpty)
         .toList();
 
@@ -797,7 +1060,7 @@ class LocalRecipeParser {
     if (tail.isEmpty) return null;
     if (tail.contains(',') || tail.contains(';')) {
       return tail
-          .split(RegExp(r'[,;]'))
+          .split(_commaOrSemicolonRegex)
           .map((e) => e.trim())
           .where((e) => e.isNotEmpty)
           .toList();
@@ -806,31 +1069,19 @@ class LocalRecipeParser {
   }
 
   bool _isIngredientsHeader(String line) {
-    final clean = line.replaceAll(RegExp(r'^[\s#*•—–-]+'), '').trim();
-    return RegExp(
-          r'^(?:ингредиенты|продукты|состав|нам\s+понадобится|понадобится|ingredients|what\s+you(?:\x27|’)ll\s+need|what\s+you\s+need)(?=$|\s|:|\(|—|–|-|,|;)[^.!]{0,30}:?$',
-          caseSensitive: false,
-        ).hasMatch(clean) ||
-        RegExp(
-          r'^(?:ингредиенты|продукты|ingredients)\s*:',
-          caseSensitive: false,
-        ).hasMatch(clean);
+    final clean = line.replaceAll(_headerLeadingPunctRegex, '').trim();
+    return _ingredientsHeaderRegex.hasMatch(clean) ||
+        _ingredientsColonHeaderRegex.hasMatch(clean);
   }
 
   bool _isInstructionsHeader(String line) {
-    final clean = line.replaceAll(RegExp(r'^[\s#*•—–-]+'), '').trim();
-    return RegExp(
-      r'^(?:приготовление|способ\s+приготовления|рецепт\s+приготовления|пошагов(?:ый|ое)\s+(?:рецепт|приготовление)|инструкци[яи]|шаг\s*1(?=$|\s|:|\(|—|–|-|\.|!|,|;)|directions|instructions|preparation|method|steps|how\s+to\s+make)(?=$|\s|:|\(|—|–|-|\.|!|,|;)[^a-zа-яё0-9]{0,2}:?',
-      caseSensitive: false,
-    ).hasMatch(clean);
+    final clean = line.replaceAll(_headerLeadingPunctRegex, '').trim();
+    return _instructionsHeaderRegex.hasMatch(clean);
   }
 
   bool _isMetaLine(String line) {
     final clean = line.toLowerCase();
-    return RegExp(
-      r'^(?:порци[йяи]|время|prep\s+time|cook\s+time|total\s+time|servings|yield|калорийность|ккал)(?=$|\s|:|\(|—|–|-|\.|!|,|;)',
-      caseSensitive: false,
-    ).hasMatch(clean);
+    return _metaLineRegex.hasMatch(clean);
   }
 
   bool _hasBulletPrefix(String line) {
@@ -841,28 +1092,19 @@ class LocalRecipeParser {
     final trimmed = line.trim();
     if (_nonNumberedBulletRegex.hasMatch(trimmed)) return true;
     // Нумерованный шаг ("1. Порежьте...", "2) Mix...") не считаем строкой ингредиента.
-    if (RegExp(r'^\d{1,2}[.)]\s+').hasMatch(trimmed)) return false;
-    return RegExp(
-      r'^\d+(?:\s+\d+/\d+|/\d+|[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?(?:\s*(?:кг|гр?|мл|л|kg|ml|g|l|oz|lbs?|шт|cups?|tbsp|tsp|tablespoons?|teaspoons?|ст\.?\s*л|ч\.?\s*л)|\s+[a-zA-Zа-яА-ЯёЁ(])',
-      caseSensitive: false,
-    ).hasMatch(trimmed);
+    if (_numberedStepPrefixRegex.hasMatch(trimmed)) return false;
+    return _leadingMeasureStartRegex.hasMatch(trimmed);
   }
 
   bool _looksLikeMeasuredLine(String line) {
-    final hasDigitOrFraction = RegExp(r'\d').hasMatch(line);
-    final hasTastePhrase = RegExp(
-      r'(?:^|\s|[,(])(?:по\s+вкусу|to\s+taste|optional|as\s+needed)(?=$|\s|:|\(|—|–|-|\.|!|,|;|\))',
-      caseSensitive: false,
-    ).hasMatch(line);
-    final hasDashSep = RegExp(r'\s+[—–-]\s+').hasMatch(line);
+    final hasDigitOrFraction = _digitRegex.hasMatch(line);
+    final hasTastePhrase = _inlineTastePhraseRegex.hasMatch(line);
+    final hasDashSep = _dashSeparatorRegex.hasMatch(line);
     return hasDigitOrFraction || hasTastePhrase || hasDashSep;
   }
 
   bool _hasCookingVerb(String line) {
-    return RegExp(
-      r'(?:нарежьте|обжарьте|порежьте|перемешайте|варите|тушите|выпекайте|разогрейте|подавайте|добавьте|залейте|доведите\s+до\s+кипения|chop|dice|saut[eé]|simmer|preheat|bake|stir|whisk|boil|serve\s+warm|drain)',
-      caseSensitive: false,
-    ).hasMatch(line);
+    return _cookingVerbRegex.hasMatch(line);
   }
 
   bool _shouldSkipSectionLine(String line) {
@@ -873,7 +1115,7 @@ class LocalRecipeParser {
     if (_isMetaLine(trimmed)) return true;
 
     // Нумерованные шаги готовки (например "1. Порежьте лук и обжарьте...")
-    if (RegExp(r'^\d{1,2}[.)]\s+').hasMatch(trimmed) &&
+    if (_numberedStepPrefixRegex.hasMatch(trimmed) &&
         trimmed.length > 55 &&
         _hasCookingVerb(trimmed)) {
       return true;
@@ -929,7 +1171,7 @@ class LocalRecipeParser {
     return name
         .toLowerCase()
         .replaceAll('ё', 'е')
-        .replaceAll(RegExp(r'[^a-zа-я0-9]+'), ' ')
+        .replaceAll(_nonAlnumKeyRegex, ' ')
         .trim();
   }
 
@@ -948,9 +1190,9 @@ class LocalRecipeParser {
 
     // Убираем маркеры списка: буллеты, чекбоксы (▢, ☐ и др.), нумерацию "1. ", "2) "
     line = line.replaceFirst(_leadingBulletStripRegex, '');
-    line = line.replaceAll(RegExp(r'\s+'), ' ').trim();
+    line = line.replaceAll(_whitespaceRegex, ' ').trim();
     if (line.isEmpty || line.length < 2) return null;
-    if (!RegExp(r'[a-zA-Zа-яА-ЯёЁ]').hasMatch(line)) return null;
+    if (!_hasLetterRegex.hasMatch(line)) return null;
 
     final extracted = _extractBalancedTrailingParentheticals(line);
     final baseLine = extracted.base;
@@ -959,11 +1201,11 @@ class LocalRecipeParser {
     String? trailingTasteNote;
 
     for (final rawParen in extracted.parens) {
-      final hadLeadingSeparator = RegExp(r'^\s*[,;:—–-]').hasMatch(rawParen);
+      final hadLeadingSeparator = _leadingParenSepRegex.hasMatch(rawParen);
       final cleanInner = rawParen
-          .replaceFirst(RegExp(r'^[\s,:;—–-]+'), '')
-          .replaceFirst(RegExp(r'[\s,;—–-]+$'), '')
-          .replaceAll(RegExp(r'\s+'), ' ')
+          .replaceFirst(_leadingPunctRegex, '')
+          .replaceFirst(_trailingPunctRegex, '')
+          .replaceAll(_whitespaceRegex, ' ')
           .trim();
       if (cleanInner.isEmpty) continue;
 
@@ -989,8 +1231,7 @@ class LocalRecipeParser {
     var hasParsedAmount = false;
 
     // Паттерн 1: Явный разделитель тире или двоеточие ("Говядина — 500 г", "Яйца - 3 шт")
-    final dashMatch =
-        RegExp(r'^(.+?)\s*(?:\s+[—–-]\s+|:\s+)(.+)$').firstMatch(baseLine);
+    final dashMatch = _dashColonSplitRegex.firstMatch(baseLine);
     if (dashMatch != null) {
       final left = dashMatch.group(1)!.trim();
       final right = dashMatch.group(2)!.trim();
@@ -1081,9 +1322,9 @@ class LocalRecipeParser {
     var current = input.trim();
     final parens = <String>[];
 
-    while (current.endsWith(')') || RegExp(r'\)\.+$').hasMatch(current)) {
+    while (current.endsWith(')') || _closingParenDotsRegex.hasMatch(current)) {
       if (!current.endsWith(')')) {
-        current = current.replaceFirst(RegExp(r'\.+$'), '').trim();
+        current = current.replaceFirst(_trailingDotsRegex, '').trim();
       }
       var depth = 0;
       var openIdx = -1;
@@ -1104,7 +1345,7 @@ class LocalRecipeParser {
       if (before.isEmpty) break;
       final innerRaw = current.substring(openIdx + 1, current.length - 1);
       parens.insert(0, innerRaw);
-      current = before.replaceFirst(RegExp(r'[\s,;]+$'), '').trim();
+      current = before.replaceFirst(_trailingSpaceCommaSemiRegex, '').trim();
     }
 
     return (base: current, parens: parens);
@@ -1149,14 +1390,11 @@ class LocalRecipeParser {
         buffer.writeCharCode(text.codeUnitAt(i));
       }
     }
-    return buffer.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+    return buffer.toString().replaceAll(_whitespaceRegex, ' ').trim();
   }
 
   bool _looksLikeEditorialOrPrepNote(String text) {
-    return RegExp(
-      r'(?:^|\s|,)(?:note\s*\d*|substitute|pictured|feel\s+free|store[-\s]?bought|about\s+\d|approx|divided|torn|minced|chopped|diced|sliced|grated|crushed|melted|softened|beaten|peeled|seeded|trimmed|rinsed|drained|thawed|cooked|toasted|roasted|packed|heaped|level|room\s+temperature|комнатной\s+температуры|at\s+room\s+temp|long\s+or\s+short|for\s+slight|optional|plus\s+more|or\s+more|for\s+(?:pasta|cooking|frying|tossing|garnish|dusting|greasing|baking)|для\s+(?:жарки|варки|посыпки|смазывания|украшения|пасты|соуса|подачи|запекания)|мелко|крупно|нарез|натер|измельч|очищ|промыт|растоп|взбит|размягч|просе[яй])',
-      caseSensitive: false,
-    ).hasMatch(text);
+    return _editorialPrepNoteRegex.hasMatch(text);
   }
 
   ({String name, String? extraNote}) _stripTrailingInlineCommentary(
@@ -1200,18 +1438,15 @@ class LocalRecipeParser {
       final left = current.substring(0, dashStart).trim();
       final right = current.substring(dashEnd).trim();
       if (left.length >= 2 &&
-          RegExp(r'[a-zA-Zа-яА-ЯёЁ]').hasMatch(left) &&
+          _hasLetterRegex.hasMatch(left) &&
           right.isNotEmpty) {
         final shouldStrip = _isTastePhrase(right) ||
             _looksLikeEditorialOrPrepNote(right) ||
             right.length > 15 ||
             right.contains(',') ||
             right.contains('(') ||
-            right.split(RegExp(r'\s+')).length >= 3 ||
-            RegExp(
-              r'^(?:long\s+or\s+short|or\s+|note\s*\d*)',
-              caseSensitive: false,
-            ).hasMatch(right);
+            right.split(_whitespaceRegex).length >= 3 ||
+            _trailingDashCommentRegex.hasMatch(right);
         if (shouldStrip) {
           if (_isTastePhrase(right)) {
             extraNote = right;
@@ -1242,7 +1477,7 @@ class LocalRecipeParser {
       final left = current.substring(0, commaIdx).trim();
       final right = current.substring(commaIdx + 1).trim();
       if (left.length >= 2 &&
-          RegExp(r'[a-zA-Zа-яА-ЯёЁ]').hasMatch(left) &&
+          _hasLetterRegex.hasMatch(left) &&
           right.isNotEmpty) {
         if (_isTastePhrase(right)) {
           extraNote = _combineNotes(extraNote, right);
@@ -1251,7 +1486,7 @@ class LocalRecipeParser {
             _looksLikeEditorialOrPrepNote(right) ||
             right.length > 24 ||
             right.contains('(') ||
-            right.split(RegExp(r'\s+')).length >= 4) {
+            right.split(_whitespaceRegex).length >= 4) {
           current = left;
         }
       }
@@ -1263,20 +1498,8 @@ class LocalRecipeParser {
   String _stripMeasureApprox(String text) {
     return text
         .trim()
-        .replaceFirst(
-          RegExp(
-            r'^(?:about|approx\.?|approximately|around|roughly|ок\.?|около|~|≈)\s+',
-            caseSensitive: false,
-          ),
-          '',
-        )
-        .replaceFirst(
-          RegExp(
-            r'\s+(?:each|total|net|drained|approx\.?|примерно|кажд[а-яё]*)$',
-            caseSensitive: false,
-          ),
-          '',
-        )
+        .replaceFirst(_approxPrefixRegex, '')
+        .replaceFirst(_approxSuffixRegex, '')
         .trim();
   }
 
@@ -1284,15 +1507,11 @@ class LocalRecipeParser {
     final cleaned = _stripMeasureApprox(inner);
     if (cleaned.isEmpty) return false;
 
-    final segments = cleaned.split(
-      RegExp(r'\s+/\s+|(?<=[a-zA-Zа-яА-ЯёЁ.])\s*/\s*'),
-    );
+    final segments = cleaned.split(_parenMeasureSlashRegex);
     for (final rawSeg in segments) {
       final seg = _stripMeasureApprox(rawSeg);
       if (seg.isEmpty) return false;
-      final match = RegExp(
-        r'^(\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)\s*-?\s*([a-zA-Zа-яА-ЯёЁ.]{1,20}(?:\s+[a-zA-Zа-яА-ЯёЁ.]{1,12})?)$',
-      ).firstMatch(seg);
+      final match = _parenMeasureRegex.firstMatch(seg);
       if (match == null) return false;
       final unit = match.group(2)!.trim();
       if (!_isKnownUnit(unit)) return false;
@@ -1301,7 +1520,7 @@ class LocalRecipeParser {
   }
 
   ({int quantity, String? note})? _parseAmountSpec(String text) {
-    final clean = text.trim().replaceFirst(RegExp(r'[,;]+$'), '').trim();
+    final clean = text.trim().replaceFirst(_trailingCommaSemiRegex, '').trim();
     if (clean.isEmpty) return null;
 
     if (_isTastePhrase(clean)) {
@@ -1309,16 +1528,14 @@ class LocalRecipeParser {
     }
 
     // Диапазон "2-3 шт." или "2-3 зубчика" или "200-250 г"
-    final match = RegExp(
-      r'^(\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)\s*(.*)$',
-    ).firstMatch(clean);
+    final match = _amountSpecRegex.firstMatch(clean);
     if (match == null) return null;
 
     final numToken = match.group(1)!.trim();
     final rest = match.group(2)!.trim();
 
     // Предотвращаем ложное срабатывание, если "правая" часть содержит длинное описание (не единицу)
-    if (rest.split(RegExp(r'\s+')).length > 4) return null;
+    if (rest.split(_whitespaceRegex).length > 4) return null;
 
     final classified = _classifyQuantityAndUnit(numToken, rest);
     return classified;
@@ -1332,9 +1549,7 @@ class LocalRecipeParser {
     String? primaryUnit;
     var usedGluedForm = false;
 
-    final numPrefixMatch = RegExp(
-      r'^(\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)\s+(.+)$',
-    ).firstMatch(line);
+    final numPrefixMatch = _leadingNumPrefixRegex.firstMatch(line);
 
     if (numPrefixMatch != null) {
       numToken = numPrefixMatch.group(1)!.trim();
@@ -1351,10 +1566,7 @@ class LocalRecipeParser {
       }
     } else {
       // Случай склеенных цифр и единицы ("500г муки", "500g / 1 lb pasta of choice", "2л молока")
-      final gluedMatch = RegExp(
-        r'^(\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)\s*(кг|гр?|мл|л|kg|ml|g|l|oz|lbs?|шт)\.?(?=\s|/|\(|$)(.*)$',
-        caseSensitive: false,
-      ).firstMatch(line);
+      final gluedMatch = _gluedLeadingMeasureRegex.firstMatch(line);
       if (gluedMatch == null) return null;
 
       numToken = gluedMatch.group(1)!.trim();
@@ -1381,10 +1593,7 @@ class LocalRecipeParser {
       }
 
       if (!progressed && primaryUnit != null) {
-        final packingMatch = RegExp(
-          r'^(?:tightly\s+packed|loosely\s+packed|lightly\s+packed|firmly\s+packed|packed|heaped|heaping|scant|level|generous|rounded|с\s+горкой|без\s+горки)(?=\s|$|,|\()\s*,?\s*(?:of\s+)?',
-          caseSensitive: false,
-        ).firstMatch(remaining);
+        final packingMatch = _packingModifierRegex.firstMatch(remaining);
         if (packingMatch != null) {
           final afterPacking = remaining.substring(packingMatch.end).trim();
           if (afterPacking.isNotEmpty) {
@@ -1395,9 +1604,7 @@ class LocalRecipeParser {
       }
 
       if (!progressed && remaining.startsWith('/')) {
-        final slashMatch = RegExp(
-          r'^/\s*(\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)\s*(.+)$',
-        ).firstMatch(remaining);
+        final slashMatch = _slashAltMeasureRegex.firstMatch(remaining);
         if (slashMatch != null) {
           final altNum = slashMatch.group(1)!.trim();
           final altTail = slashMatch.group(2)!.trim();
@@ -1439,13 +1646,7 @@ class LocalRecipeParser {
     }
 
     // Без единицы ("3 яйца", "3 large eggs", "1/2 avocado")
-    final sizeStripped = remaining.replaceFirst(
-      RegExp(
-        r'^(?:large|medium|small|extra[\s-]+large|fresh|крупн[а-яё]*|средн[а-яё]*|небольш[а-яё]*|маленьк[а-яё]*|больш[а-яё]*|свеж[а-яё]*)\s+',
-        caseSensitive: false,
-      ),
-      '',
-    );
+    final sizeStripped = remaining.replaceFirst(_leadingSizeAdjectiveRegex, '');
     final finalName = sizeStripped.isNotEmpty ? sizeStripped : remaining;
     final parsedNum = _parseUpperBoundNumber(numToken);
     final isIntegerQty = _isWholeNumber(parsedNum) && !numToken.contains('/');
@@ -1494,7 +1695,7 @@ class LocalRecipeParser {
     final remainder = text
         .substring(closeIdx + 1)
         .trim()
-        .replaceFirst(RegExp(r'^of(?=\s|$)\s*', caseSensitive: false), '')
+        .replaceFirst(_leadingOfWordRegex, '')
         .trim();
     if (remainder.isEmpty) return null;
 
@@ -1512,10 +1713,7 @@ class LocalRecipeParser {
     String line,
   ) {
     // Вкус без чисел в конце ("Соль по вкусу", "Black pepper to taste")
-    final tasteMatch = RegExp(
-      r'^(.+?)(?:[\s,;—–-]+)(по\s+вкусу|по\s+желанию|для\s+подачи|to\s+taste|optional|as\s+needed|for\s+serving)\.?$',
-      caseSensitive: false,
-    ).firstMatch(line);
+    final tasteMatch = _trailingTasteAmountRegex.firstMatch(line);
     if (tasteMatch != null) {
       final name = tasteMatch.group(1)!.trim();
       final taste = tasteMatch.group(2)!.trim();
@@ -1525,9 +1723,7 @@ class LocalRecipeParser {
     }
 
     // Число + единица в конце ("Молоко 250 мл", "Картофель 4 шт.")
-    final trailingMatch = RegExp(
-      r'^(.+?)\s+(\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?|\d+\s+\d+/\d+|\d+/\d+)\s*([a-zA-Zа-яА-ЯёЁ.]{1,14}(?:\s+[a-zA-Zа-яА-ЯёЁ.]{1,10})?)\.?$',
-    ).firstMatch(line);
+    final trailingMatch = _trailingAmountUnitRegex.firstMatch(line);
     if (trailingMatch != null) {
       final name = trailingMatch.group(1)!.trim();
       final numToken = trailingMatch.group(2)!.trim();
@@ -1549,7 +1745,7 @@ class LocalRecipeParser {
     String numToken,
     String rawUnit,
   ) {
-    final unitClean = rawUnit.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final unitClean = rawUnit.trim().replaceAll(_whitespaceRegex, ' ');
     final parsedNum = _parseUpperBoundNumber(numToken);
     final compactSpec = unitClean.isEmpty ? numToken : '$numToken $unitClean';
 
@@ -1558,9 +1754,7 @@ class LocalRecipeParser {
           ? parsedNum.round()
           : 1;
       final isPlainPieceUnit = unitClean.isEmpty ||
-          RegExp(r'^(?:шт\.?|штук[а-яё]*|pcs?\.?|pieces?)$',
-                  caseSensitive: false)
-              .hasMatch(unitClean);
+          _plainPieceUnitRegex.hasMatch(unitClean);
       final hasRange =
           numToken.contains('-') || numToken.contains('–') || numToken.contains('—');
       final note = (!isPlainPieceUnit || hasRange || !_isWholeNumber(parsedNum))
@@ -1573,39 +1767,25 @@ class LocalRecipeParser {
     return (quantity: 1, note: compactSpec);
   }
 
-  static final RegExp _leadingUnitRegex = RegExp(
-    r'^(ст\.?\s*л\.?|ч\.?\s*л\.?|столов[а-яё]*\s+лож[а-яё]*|чайн[а-яё]*\s+лож[а-яё]*|десертн[а-яё]*\s+лож[а-яё]*|стакан[а-яё]*|щепот[а-яё]*|горст[а-яё]*|кг|гр?|грамм[а-яё]*|мл|л|литр[а-яё]*|шт\.?|штук[а-яё]*|зубч[а-яё]*|голов[а-яё]*|пуч[а-яё]*|пачк[а-яё]*|упаков[а-яё]*|уп\.?|банк[а-яё]*|бутыл[а-яё]*|ломт[а-яё]*|кусоч[а-яё]*|туш[а-яё]*|tablespoons?|tbsp\.?|teaspoons?|tsp\.?|cups?|ounces?|oz\.?|pounds?|lbs?\.?|grams?|g|kg|ml|l|pinch(?:es)?|cloves?|bunches?|bunch|cans?|bottles?|packs?|packages?|slices?|pieces?|pcs?\.?|sprigs?|stalks?)(?=\s|$|\.|,|/|\()\s*(?:of\s+)?',
-    caseSensitive: false,
-  );
-
   bool _isKnownUnit(String unit) {
-    final clean = unit.trim().toLowerCase().replaceAll(RegExp(r'[.,]+$'), '');
-    return RegExp(
-      r'^(?:г|гр|грамм[а-яё]*|кг|мл|л|литр[а-яё]*|ст\.?\s*л\.?|ч\.?\s*л\.?|стакан[а-яё]*|щепот[а-яё]*|шт|штук[а-яё]*|зубч[а-яё]*|голов[а-яё]*|пуч[а-яё]*|пачк[а-яё]*|уп|упаков[а-яё]*|банк[а-яё]*|бутыл[а-яё]*|ломт[а-яё]*|g|kg|ml|l|oz|lbs?|cups?|tbsp|tsp|tablespoons?|teaspoons?|pinch|pcs?|pieces?|cloves?|bunches?|bunch|cans?|packs?|slices?)$',
-      caseSensitive: false,
-    ).hasMatch(clean);
+    final clean = unit.trim().toLowerCase().replaceAll(_trailingDotsOrCommasRegex, '');
+    return _knownUnitRegex.hasMatch(clean);
   }
 
   bool _isCountableUnit(String unit) {
-    final clean = unit.trim().toLowerCase().replaceAll(RegExp(r'[.,]+$'), '');
-    return RegExp(
-      r'^(?:шт|штук[а-яё]*|pcs?|pieces?|зубч[а-яё]*|cloves?|голов[а-яё]*|пуч[а-яё]*|bunches?|bunch|пачк[а-яё]*|уп|упаков[а-яё]*|packs?|packages?|банк[а-яё]*|cans?|бутыл[а-яё]*|bottles?|ломт[а-яё]*|кусоч[а-яё]*|slices?|sprigs?|stalks?|кочан[а-яё]*)$',
-      caseSensitive: false,
-    ).hasMatch(clean);
+    final clean = unit.trim().toLowerCase().replaceAll(_trailingDotsOrCommasRegex, '');
+    return _countableUnitRegex.hasMatch(clean);
   }
 
   bool _isTastePhrase(String text) {
-    return RegExp(
-      r'^(?:по\s+вкусу|по\s+желанию|для\s+подачи|to\s+taste|optional|as\s+needed|for\s+serving)$',
-      caseSensitive: false,
-    ).hasMatch(text.trim());
+    return _tastePhraseRegex.hasMatch(text.trim());
   }
 
   double _parseUpperBoundNumber(String token) {
-    final parts = token.split(RegExp(r'[-–—]'));
+    final parts = token.split(_rangeDashSplitRegex);
     final last = parts.last.trim();
     // Смешанная дробь "1 1/2"
-    final mixed = RegExp(r'^(\d+)\s+(\d+)/(\d+)$').firstMatch(last);
+    final mixed = _mixedFractionRegex.firstMatch(last);
     if (mixed != null) {
       final whole = double.parse(mixed.group(1)!);
       final num = double.parse(mixed.group(2)!);
@@ -1613,7 +1793,7 @@ class LocalRecipeParser {
       return den == 0 ? whole : whole + (num / den);
     }
     // Простая дробь "1/2"
-    final frac = RegExp(r'^(\d+)/(\d+)$').firstMatch(last);
+    final frac = _simpleFractionRegex.firstMatch(last);
     if (frac != null) {
       final num = double.parse(frac.group(1)!);
       final den = double.parse(frac.group(2)!);
@@ -1630,9 +1810,9 @@ class LocalRecipeParser {
     required String? note,
   }) {
     var cleanName = _stripUnbalancedParentheses(name)
-        .replaceAll(RegExp(r'^[\s,:;—–-]+'), '')
-        .replaceAll(RegExp(r'[\s,;—–-]+$'), '')
-        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(_leadingPunctRegex, '')
+        .replaceAll(_trailingPunctRegex, '')
+        .replaceAll(_whitespaceRegex, ' ')
         .trim();
 
     if (cleanName.isEmpty || cleanName.length < 2) return null;
@@ -1641,7 +1821,7 @@ class LocalRecipeParser {
     }
     cleanName = _capitalizeFirst(cleanName);
 
-    String? cleanNote = note?.replaceAll(RegExp(r'\s+'), ' ').trim();
+    String? cleanNote = note?.replaceAll(_whitespaceRegex, ' ').trim();
     if (cleanNote != null && cleanNote.isEmpty) {
       cleanNote = null;
     } else if (cleanNote != null && cleanNote.length > 500) {
@@ -1682,20 +1862,14 @@ class LocalRecipeParser {
 
   /// Формирует аккуратное короткое название списка длиной до [ShoppingList.maxNameLength].
   String suggestTitle(String? rawTitle, {required String fallbackTitle}) {
-    var title = (rawTitle ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    var title = (rawTitle ?? '').replaceAll(_whitespaceRegex, ' ').trim();
     if (title.isEmpty) return _clampTitle(fallbackTitle);
 
     // Отрезаем хвост названия сайта ("Борщ — рецепт с фото | Еда.ру")
-    title = title.split(RegExp(r'\s+[|—–]\s+')).first.trim();
-    title = title.replaceFirst(
-      RegExp(r'^(?:рецепт|recipe)\s*[:—–-]?\s+', caseSensitive: false),
-      '',
-    );
-    title = title.replaceFirst(
-      RegExp(r',?\s*пошаговый\s+рецепт.*$', caseSensitive: false),
-      '',
-    );
-    title = title.replaceFirst(RegExp(r'[:;—–-]+$'), '').trim();
+    title = title.split(_titleSiteSuffixSplitRegex).first.trim();
+    title = title.replaceFirst(_titleRecipePrefixRegex, '');
+    title = title.replaceFirst(_titleStepByStepSuffixRegex, '');
+    title = title.replaceFirst(_titleTrailingPunctRegex, '').trim();
     if (title.isEmpty) return _clampTitle(fallbackTitle);
 
     if (title.length >= 3 &&
@@ -1722,28 +1896,22 @@ class LocalRecipeParser {
   /// Подбирает тематическую иконку из `ListIconResolver.availableIcons`.
   String suggestIcon(String title, List<RecipeIngredient> ingredients) {
     final lower = title.toLowerCase();
-    if (RegExp(r'(торт|пирож|кекс|десерт|торт|чизкейк|cake|cookie|pie|brownie|dessert)')
-        .hasMatch(lower)) {
+    if (_iconCakeRegex.hasMatch(lower)) {
       return 'cake';
     }
-    if (RegExp(r'(хлеб|бул|выпечк|круассан|пирог|блин|оладь|сырник|bread|bakery|pancake|waffle|dough|muffin)')
-        .hasMatch(lower)) {
+    if (_iconBreadRegex.hasMatch(lower)) {
       return 'bread';
     }
-    if (RegExp(r'(шашлык|гриль|барбекю|мангал|стейк|bbq|grill|steak)')
-        .hasMatch(lower)) {
+    if (_iconBbqRegex.hasMatch(lower)) {
       return 'bbq';
     }
-    if (RegExp(r'(коктейл|лимонад|напит|смузи|глинтвейн|drink|smoothie|cocktail|punch)')
-        .hasMatch(lower)) {
+    if (_iconDrinksRegex.hasMatch(lower)) {
       return 'drinks';
     }
-    if (RegExp(r'(кофе|латте|капучино|чай|matcha|coffee|latte|tea)')
-        .hasMatch(lower)) {
+    if (_iconCoffeeRegex.hasMatch(lower)) {
       return 'coffee';
     }
-    if (RegExp(r'(салат|овощ|веган|смузи|боул|salad|vegan|veggie|vegetable|bowl|soup)')
-        .hasMatch(lower)) {
+    if (_iconEcoRegex.hasMatch(lower)) {
       return 'eco';
     }
     return 'meat';

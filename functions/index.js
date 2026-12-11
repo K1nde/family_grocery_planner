@@ -1,6 +1,10 @@
 'use strict';
 
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const {
+  onDocumentCreated,
+  onDocumentDeleted,
+} = require('firebase-functions/v2/firestore');
 const { logger } = require('firebase-functions');
 const {
   defineBoolean,
@@ -24,12 +28,12 @@ const {
   bumpWindow,
   evaluateAttempt,
   evaluateAppCheck,
+  evaluateVerifiedAuth,
 } = require('./helpers');
 const { sendCodeEmail } = require('./mailer');
 const {
   MAX_RECIPE_PARSES_PER_HOUR,
   MAX_INPUT_CHARS,
-  assertSafePublicUrl,
   fetchSafeUrlHtml,
   extractJsonLdRecipe,
   htmlToCleanText,
@@ -46,6 +50,30 @@ const {
   MAX_VOICE_TRANSCRIPT_CHARS,
   callGeminiVoiceParser,
 } = require('./voice_parser');
+const {
+  MAX_RECEIPT_SCANS_PER_HOUR,
+  MAX_RECEIPT_IMAGE_BASE64_CHARS,
+  ALLOWED_RECEIPT_MIME_TYPES,
+  callGeminiReceiptOcr,
+} = require('./receipt_ocr');
+const {
+  MAX_JOIN_ATTEMPTS_PER_HOUR,
+  MAX_ROTATE_ATTEMPTS_PER_HOUR,
+  normalizeInviteCode,
+  joinFamilyTransaction,
+  rotateFamilyInviteTransaction,
+} = require('./family_invite');
+const {
+  resolveIpBucketKey,
+  consumeIpRateLimit,
+  completeVerifiedUserCreation,
+} = require('./email_verification');
+const { dispatchActivityPushNotifications } = require('./notifications');
+const {
+  isAuthRecentEnough,
+  cleanupDeletedFamilyResources,
+  deleteUserAccountData,
+} = require('./account_deletion');
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -70,7 +98,7 @@ const GEMINI_MODEL = defineString('GEMINI_MODEL', {
 // false — мониторинг (логирует отсутствие/невалидность токена, не блокирует);
 // true  — жёсткий enforcement (отклоняет запросы без валидного токена App Check).
 const ENFORCE_APP_CHECK = defineBoolean('ENFORCE_APP_CHECK', {
-  default: false,
+  default: true,
 });
 
 const REGION = 'us-central1';
@@ -117,6 +145,24 @@ function guardAppCheck(request, functionName) {
 }
 
 /**
+ * Требует аутентификацию пользователя и подтверждённый email в токене Auth.
+ */
+function requireVerifiedAuth(request) {
+  const verdict = evaluateVerifiedAuth(request);
+  if (!verdict.ok) {
+    if (verdict.reason === 'auth-required') {
+      throw fail('unauthenticated', 'auth-required', 'Authentication required');
+    }
+    throw fail(
+      'permission-denied',
+      'email-not-verified',
+      'Email verification required',
+    );
+  }
+  return verdict.uid;
+}
+
+/**
  * Шаг 1. Генерирует код, сохраняет его хэш и отправляет письмо.
  * Код клиенту НЕ возвращается.
  */
@@ -135,7 +181,17 @@ exports.requestEmailCode = onCall(
       throw fail('invalid-argument', 'invalid-email', 'Invalid email address');
     }
     const locale = request.data?.locale === 'ru' ? 'ru' : 'en';
-    const ip = request.rawRequest?.ip || 'unknown';
+    const ipBucketKey = resolveIpBucketKey(request.rawRequest, email);
+
+    // IP rate-limit выполняем ДО обращения к Firebase Auth, чтобы исключить перебор email.
+    const ipVerdict = await consumeIpRateLimit({
+      db,
+      ipBucketKey,
+      now: Date.now(),
+    });
+    if (!ipVerdict.allowed) {
+      throw fail('resource-exhausted', 'too-many-requests', 'Too many requests. Try again later');
+    }
 
     // Email уже зарегистрирован? Источник правды — Firebase Auth.
     let exists = true;
@@ -154,29 +210,21 @@ exports.requestEmailCode = onCall(
     }
 
     const emailRef = db.collection('email_verifications').doc(sha256Hex(email));
-    const ipRef = db
-      .collection('email_verification_limits')
-      .doc(sha256Hex(`ip:${ip}`));
 
     const code = generateCode();
     const salt = newSalt();
 
-    // Лимиты и запись кода — в одной транзакции (защита от гонок).
+    // Лимиты на email и запись кода — в одной транзакции (защита от гонок).
     const limited = await db.runTransaction(async (tx) => {
-      const [emailSnap, ipSnap] = await Promise.all([
-        tx.get(emailRef),
-        tx.get(ipRef),
-      ]);
+      const emailSnap = await tx.get(emailRef);
       const now = Date.now();
       const prev = emailSnap.exists ? emailSnap.data() : null;
-      const prevIp = ipSnap.exists ? ipSnap.data() : null;
 
       if (prev?.lastSentAtMs && now - prev.lastSentAtMs < RESEND_COOLDOWN_MS) {
         return 'resend-too-soon';
       }
       const emailWin = bumpWindow(prev?.windowStartMs, prev?.sendCount, now);
-      const ipWin = bumpWindow(prevIp?.windowStartMs, prevIp?.sendCount, now);
-      if (emailWin.count > MAX_SENDS_PER_EMAIL || ipWin.count > MAX_SENDS_PER_IP) {
+      if (emailWin.count > MAX_SENDS_PER_EMAIL) {
         return 'too-many-requests';
       }
 
@@ -189,10 +237,6 @@ exports.requestEmailCode = onCall(
         lastSentAtMs: now,
         windowStartMs: emailWin.windowStart,
         sendCount: emailWin.count,
-      });
-      tx.set(ipRef, {
-        windowStartMs: ipWin.windowStart,
-        sendCount: ipWin.count,
       });
       return null;
     });
@@ -265,10 +309,11 @@ exports.verifyEmailCode = onCall(
 
     // Результат возвращаем из транзакции, а ошибку бросаем уже снаружи:
     // иначе откатится и увеличение счётчика неверных попыток.
-    const result = await db.runTransaction(async (tx) => {
+    const txOutcome = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
+      const recordData = snap.exists ? snap.data() : null;
       const verdict = evaluateAttempt(
-        snap.exists ? snap.data() : null,
+        recordData,
         email,
         code,
         Date.now(),
@@ -278,11 +323,14 @@ exports.verifyEmailCode = onCall(
       } else if (verdict.status === 'ok') {
         tx.delete(ref);
       }
-      return verdict.status;
+      return {
+        status: verdict.status,
+        consumedRecord: verdict.status === 'ok' ? recordData : null,
+      };
     });
 
-    if (result !== 'ok') {
-      switch (result) {
+    if (txOutcome.status !== 'ok') {
+      switch (txOutcome.status) {
         case 'too-many-attempts':
           throw fail('resource-exhausted', 'too-many-attempts', 'Too many failed attempts');
         case 'expired':
@@ -298,13 +346,17 @@ exports.verifyEmailCode = onCall(
     }
 
     const displayName = sanitizeDisplayName(request.data?.displayName);
-    let userRecord;
     try {
-      userRecord = await admin.auth().createUser({
+      return await completeVerifiedUserCreation({
+        auth: admin.auth(),
+        db,
+        verificationRef: ref,
+        consumedRecord: txOutcome.consumedRecord,
         email,
         password: request.data.password,
-        emailVerified: true,
-        ...(displayName ? { displayName } : {}),
+        displayName,
+        serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+        logger,
       });
     } catch (e) {
       if (e?.code === 'auth/email-already-exists') {
@@ -317,20 +369,9 @@ exports.verifyEmailCode = onCall(
           'Password must be at least 6 characters',
         );
       }
-      console.error('createUser failed', e?.code);
+      console.error('createUser failed', e?.code || e?.name);
       throw new HttpsError('internal', 'Internal error');
     }
-
-    await db.collection('users').doc(userRecord.uid).set({
-      uid: userRecord.uid,
-      email,
-      displayName,
-      familyId: null,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-    });
-
-    return { verified: true, userCreated: true, uid: userRecord.uid };
   },
 );
 
@@ -349,10 +390,7 @@ exports.parseRecipe = onCall(
   },
   async (request) => {
     guardAppCheck(request, 'parseRecipe');
-    const uid = request.auth?.uid;
-    if (!uid) {
-      throw fail('unauthenticated', 'auth-required', 'Authentication required');
-    }
+    const uid = requireVerifiedAuth(request);
 
     const geminiKey = GEMINI_API_KEY.value();
     if (!geminiKey) {
@@ -390,7 +428,6 @@ exports.parseRecipe = onCall(
     let contentForAi = '';
     if (rawUrl) {
       try {
-        await assertSafePublicUrl(rawUrl);
         const html = await fetchSafeUrlHtml(rawUrl);
         const ldRecipe = extractJsonLdRecipe(html);
         if (ldRecipe) {
@@ -479,10 +516,7 @@ exports.lookupStoreBarcode = onCall(
   },
   async (request) => {
     guardAppCheck(request, 'lookupStoreBarcode');
-    const uid = request.auth?.uid;
-    if (!uid) {
-      throw fail('unauthenticated', 'auth-required', 'Authentication required');
-    }
+    const uid = requireVerifiedAuth(request);
 
     const provider = typeof request.data?.provider === 'string'
       ? request.data.provider.trim().toLowerCase()
@@ -535,10 +569,7 @@ exports.parseVoiceItems = onCall(
   },
   async (request) => {
     guardAppCheck(request, 'parseVoiceItems');
-    const uid = request.auth?.uid;
-    if (!uid) {
-      throw fail('unauthenticated', 'auth-required', 'Authentication required');
-    }
+    const uid = requireVerifiedAuth(request);
 
     const geminiKey = readOptionalSecret(GEMINI_API_KEY);
     if (!geminiKey) {
@@ -573,6 +604,307 @@ exports.parseVoiceItems = onCall(
     } catch (e) {
       console.error('parseVoiceItems Gemini failed', e?.message);
       throw fail('unavailable', 'ai-parse-failed', 'Could not parse voice items with AI');
+    }
+  },
+);
+
+/**
+ * Шаг 6. Серверное транзакционное вступление в семью по инвайт-коду.
+ * Исключает прямой доступ посторонних пользователей к документу семьи.
+ */
+exports.joinFamilyByInvite = onCall(
+  {
+    region: REGION,
+    maxInstances: 10,
+    timeoutSeconds: 15,
+    // Управляется через ENFORCE_APP_CHECK (false = мониторинг, true = жёсткий отказ в guardAppCheck).
+    enforceAppCheck: false,
+  },
+  async (request) => {
+    guardAppCheck(request, 'joinFamilyByInvite');
+    const uid = requireVerifiedAuth(request);
+
+    const inviteCode = normalizeInviteCode(request.data?.code);
+    if (!inviteCode) {
+      throw fail(
+        'invalid-argument',
+        'invalid-invite-code',
+        'Invalid invite code format',
+      );
+    }
+
+    const limited = await isUserRateLimited(
+      'family_join_limits',
+      'family_join',
+      uid,
+      MAX_JOIN_ATTEMPTS_PER_HOUR,
+    );
+    if (limited) {
+      throw fail(
+        'resource-exhausted',
+        'too-many-requests',
+        'Too many join attempts',
+      );
+    }
+
+    const result = await joinFamilyTransaction({
+      db,
+      uid,
+      inviteCode,
+      serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    switch (result.status) {
+      case 'not-found':
+        throw fail('not-found', 'family-not-found', 'Family not found');
+      case 'already-member':
+        throw fail(
+          'already-exists',
+          'already-member',
+          'User is already a member',
+        );
+      case 'family-full':
+        throw fail(
+          'failed-precondition',
+          'family-full',
+          'Family member limit reached',
+        );
+      case 'ok':
+        return {
+          familyId: result.familyId,
+          previousFamilyId: result.previousFamilyId ?? null,
+        };
+      default:
+        throw new HttpsError('internal', 'Unexpected join status');
+    }
+  },
+);
+
+/**
+ * Шаг 6b. Серверная транзакционная ротация инвайт-кода семьи (owner-only).
+ */
+exports.rotateFamilyInviteCode = onCall(
+  {
+    region: REGION,
+    maxInstances: 10,
+    timeoutSeconds: 15,
+    enforceAppCheck: false,
+  },
+  async (request) => {
+    guardAppCheck(request, 'rotateFamilyInviteCode');
+    const uid = requireVerifiedAuth(request);
+
+    const familyId =
+      typeof request.data?.familyId === 'string'
+        ? request.data.familyId.trim()
+        : '';
+    if (!familyId || familyId.length > 128) {
+      throw fail(
+        'invalid-argument',
+        'invalid-family-id',
+        'Invalid family id',
+      );
+    }
+
+    const limited = await isUserRateLimited(
+      'family_invite_rotate_limits',
+      'rotate_invite',
+      uid,
+      MAX_ROTATE_ATTEMPTS_PER_HOUR,
+    );
+    if (limited) {
+      throw fail(
+        'resource-exhausted',
+        'too-many-requests',
+        'Too many invite rotation attempts',
+      );
+    }
+
+    const result = await rotateFamilyInviteTransaction({
+      db,
+      uid,
+      familyId,
+      serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    switch (result.status) {
+      case 'not-found':
+        throw fail('not-found', 'family-not-found', 'Family not found');
+      case 'permission-denied':
+        throw fail(
+          'permission-denied',
+          'owner-only',
+          'Only the family owner can reset the invite code',
+        );
+      case 'conflict':
+        throw fail(
+          'aborted',
+          'invite-code-conflict',
+          'Could not allocate unique invite code, please retry',
+        );
+      case 'ok':
+        return {
+          familyId: result.familyId,
+          inviteCode: result.inviteCode,
+        };
+      default:
+        throw new HttpsError('internal', 'Unexpected rotate status');
+    }
+  },
+);
+
+/**
+ * Шаг 7. Серверный Firestore-триггер: отправка фоновых FCM push-уведомлений
+ * участникам семьи при появлении нового события в families/{familyId}/activities/{activityId}.
+ */
+exports.onFamilyActivityCreated = onDocumentCreated(
+  {
+    document: 'families/{familyId}/activities/{activityId}',
+    region: REGION,
+    maxInstances: 10,
+  },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const { familyId, activityId } = event.params;
+    await dispatchActivityPushNotifications({
+      db,
+      messaging: admin.messaging(),
+      familyId,
+      activityId,
+      activity: snap.data(),
+      log: logger,
+    });
+  },
+);
+
+/**
+ * Шаг 8. Серверное удаление аккаунта пользователя, его данных в Firestore/Storage
+ * и учётной записи Firebase Auth (требует недавней повторной аутентификации).
+ */
+exports.deleteUserAccount = onCall(
+  {
+    region: REGION,
+    maxInstances: 10,
+    timeoutSeconds: 60,
+    enforceAppCheck: false,
+  },
+  async (request) => {
+    guardAppCheck(request, 'deleteUserAccount');
+    const uid = request.auth?.uid;
+    if (!uid) {
+      throw new HttpsError('unauthenticated', 'Authentication required');
+    }
+
+    if (!isAuthRecentEnough(request.auth.token?.auth_time)) {
+      throw fail(
+        'failed-precondition',
+        'requires-recent-login',
+        'Recent authentication is required before deleting this account',
+      );
+    }
+
+    let bucket = null;
+    try {
+      bucket = admin.storage().bucket();
+    } catch (_) {
+      bucket = null;
+    }
+
+    return deleteUserAccountData({
+      db,
+      auth: admin.auth(),
+      bucket,
+      uid,
+      serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+      log: logger,
+    });
+  },
+);
+
+/**
+ * Шаг 9. Серверный триггер очистки всех подколлекций и Storage-объектов семьи
+ * при удалении документа families/{familyId}.
+ */
+exports.onFamilyDeleted = onDocumentDeleted(
+  {
+    document: 'families/{familyId}',
+    region: REGION,
+    maxInstances: 10,
+  },
+  async (event) => {
+    const { familyId } = event.params;
+    let bucket = null;
+    try {
+      bucket = admin.storage().bucket();
+    } catch (_) {
+      bucket = null;
+    }
+    await cleanupDeletedFamilyResources({
+      db,
+      bucket,
+      familyId,
+      log: logger,
+    });
+  },
+);
+
+/**
+ * Шаг 10. OCR распознавание бумажного чека (товары и цены) через Gemini Vision.
+ */
+exports.parseReceiptImage = onCall(
+  {
+    region: REGION,
+    secrets: [GEMINI_API_KEY],
+    maxInstances: 10,
+    timeoutSeconds: 25,
+    enforceAppCheck: false,
+  },
+  async (request) => {
+    guardAppCheck(request, 'parseReceiptImage');
+    const uid = requireVerifiedAuth(request);
+
+    const geminiKey = readOptionalSecret(GEMINI_API_KEY);
+    if (!geminiKey) {
+      throw fail('unavailable', 'ai-unavailable', 'Gemini API key is not configured');
+    }
+
+    const imageBase64 = typeof request.data?.imageBase64 === 'string'
+      ? request.data.imageBase64.trim()
+      : '';
+    const mimeType = typeof request.data?.mimeType === 'string'
+      ? request.data.mimeType.trim().toLowerCase()
+      : 'image/jpeg';
+    const locale = request.data?.locale === 'ru' ? 'ru' : 'en';
+
+    if (!ALLOWED_RECEIPT_MIME_TYPES.has(mimeType)) {
+      throw fail('invalid-argument', 'invalid-mime-type', 'Unsupported receipt image type');
+    }
+    if (!imageBase64 || imageBase64.length > MAX_RECEIPT_IMAGE_BASE64_CHARS) {
+      throw fail('invalid-argument', 'invalid-image', 'Provide a valid receipt image within size limits');
+    }
+
+    const limited = await isUserRateLimited(
+      'receipt_ocr_limits',
+      'receipt',
+      uid,
+      MAX_RECEIPT_SCANS_PER_HOUR,
+    );
+    if (limited) {
+      throw fail('resource-exhausted', 'too-many-requests', 'Receipt OCR rate limit reached');
+    }
+
+    try {
+      return await callGeminiReceiptOcr({
+        apiKey: geminiKey,
+        model: GEMINI_MODEL.value() || 'gemini-2.5-flash-lite',
+        imageBase64,
+        mimeType,
+        locale,
+      });
+    } catch (e) {
+      console.error('parseReceiptImage Gemini failed', e?.message);
+      throw fail('unavailable', 'ocr-failed', 'Could not recognize receipt image');
     }
   },
 );

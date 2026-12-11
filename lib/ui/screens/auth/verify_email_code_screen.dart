@@ -7,10 +7,11 @@ import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/feedback/app_snackbar.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 
 /// Компактный плавающий диалог подтверждения Email через 6-значный код верификации в стиле Notion.
 class VerifyEmailCodeScreen extends ConsumerStatefulWidget {
@@ -25,8 +26,8 @@ class VerifyEmailCodeScreen extends ConsumerStatefulWidget {
   }) {
     return showGeneralDialog<bool>(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: 'VerifyEmailCodeDialog',
+      barrierDismissible: false,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: Colors.black.withValues(alpha: 0.32),
       transitionDuration: const Duration(milliseconds: 160),
       transitionBuilder: (dialogCtx, anim1, anim2, child) {
@@ -51,17 +52,20 @@ class VerifyEmailCodeScreen extends ConsumerStatefulWidget {
       _VerifyEmailCodeScreenState();
 }
 
-class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
+class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen>
+    with WidgetsBindingObserver {
   final _codeController = TextEditingController();
   final _focusNode = FocusNode();
 
   Timer? _timer;
+  DateTime? _cooldownEndsAt;
   int _secondsRemaining = 60;
   String? _inlineError;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _focusNode.addListener(_onStateChange);
     _codeController.addListener(_onStateChange);
     _startCountdown();
@@ -71,27 +75,42 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
     if (mounted) setState(() {});
   }
 
+  void _syncRemainingFromClock() {
+    final endsAt = _cooldownEndsAt;
+    if (endsAt == null) return;
+    final diffMs = endsAt.difference(DateTime.now()).inMilliseconds;
+    final nextSeconds = diffMs <= 0 ? 0 : ((diffMs + 999) ~/ 1000);
+    if (nextSeconds <= 0) {
+      _timer?.cancel();
+      if (_secondsRemaining != 0 && mounted) {
+        setState(() => _secondsRemaining = 0);
+      }
+    } else if (nextSeconds != _secondsRemaining && mounted) {
+      setState(() => _secondsRemaining = nextSeconds);
+    }
+  }
+
   void _startCountdown() {
     _timer?.cancel();
+    _cooldownEndsAt = DateTime.now().add(const Duration(seconds: 60));
     setState(() {
       _secondsRemaining = 60;
     });
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_secondsRemaining > 1) {
-        setState(() {
-          _secondsRemaining--;
-        });
-      } else {
-        timer.cancel();
-        setState(() {
-          _secondsRemaining = 0;
-        });
-      }
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _syncRemainingFromClock();
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncRemainingFromClock();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _focusNode.removeListener(_onStateChange);
     _codeController.removeListener(_onStateChange);
@@ -102,7 +121,10 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
 
   Future<void> _submitCode() async {
     final code = _codeController.text.trim();
-    if (code.length != 6) return;
+    if (code.length != 6) {
+      setState(() => _inlineError = context.l10n.enterCodeLabel);
+      return;
+    }
 
     if (ref.read(authControllerProvider).isLoading) return;
 
@@ -152,7 +174,6 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
   }
 
   void _onClose() {
-    ref.read(authControllerProvider.notifier).cancelPendingRegistration();
     Navigator.of(context).pop(false);
   }
 
@@ -166,7 +187,9 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
         const double gap = 8.0;
         final double boxWidth =
             ((availableWidth - (5 * gap)) / 6).clamp(36.0, 44.0);
-        const double boxHeight = 48.0;
+        final double boxHeight =
+            (MediaQuery.textScalerOf(context).scale(22) + 26.0)
+                .clamp(48.0, 72.0);
 
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -181,16 +204,22 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
               // Invisible text field to receive hardware and virtual keyboard input
               Opacity(
                 opacity: 0.0,
+                alwaysIncludeSemantics: true,
                 child: SizedBox(
                   height: boxHeight,
                   child: TextField(
                     controller: _codeController,
                     focusNode: _focusNode,
+                    autofillHints: const [AutofillHints.oneTimeCode],
                     onTapOutside: (_) =>
                         FocusManager.instance.primaryFocus?.unfocus(),
                     keyboardType: TextInputType.number,
                     maxLength: 6,
                     autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: context.l10n.verificationCodeFieldLabel,
+                      counterText: '',
+                    ),
                     inputFormatters: [
                       FilteringTextInputFormatter.digitsOnly,
                     ],
@@ -204,50 +233,53 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
               ),
 
               // 6 distinct Notion OTP digit boxes
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: List.generate(6, (index) {
-                  final digit = index < text.length ? text[index] : '';
-                  final isCurrentCell = isFocused && index == text.length;
-                  final isFilled = digit.isNotEmpty;
+              ExcludeSemantics(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate(6, (index) {
+                    final digit = index < text.length ? text[index] : '';
+                    final isCurrentCell = isFocused && index == text.length;
+                    final isFilled = digit.isNotEmpty;
 
-                  return Container(
-                    width: boxWidth,
-                    height: boxHeight,
-                    decoration: BoxDecoration(
-                      color: isCurrentCell || isFilled
-                          ? AppColors.surface
-                          : const Color(0xFFF9F9F8),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isCurrentCell
-                            ? AppColors.textPrimary
-                            : (isFilled
-                                ? AppColors.outline
-                                : AppColors.outlineVariant),
-                        width: isCurrentCell ? 1.5 : 1.0,
+                    final colors = AppThemeColors.of(context);
+                    return Container(
+                      width: boxWidth,
+                      height: boxHeight,
+                      decoration: BoxDecoration(
+                        color: isCurrentCell || isFilled
+                            ? colors.surface
+                            : colors.surfaceVariant,
+                        borderRadius: AppRadius.smallBorder,
+                        border: Border.all(
+                          color: isCurrentCell
+                              ? colors.textPrimary
+                              : (isFilled
+                                  ? colors.outline
+                                  : colors.outlineVariant),
+                          width: isCurrentCell ? 1.5 : 1.0,
+                        ),
                       ),
-                    ),
-                    child: Center(
-                      child: digit.isNotEmpty
-                          ? Text(
-                              digit,
-                              style: AppTextStyles.titleMedium.copyWith(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
-                            )
-                          : (isCurrentCell
-                              ? Container(
-                                  width: 1.5,
-                                  height: 20,
-                                  color: AppColors.textPrimary,
-                                )
-                              : const SizedBox.shrink()),
-                    ),
-                  );
-                }),
+                      child: Center(
+                        child: digit.isNotEmpty
+                            ? Text(
+                                digit,
+                                style: AppTextStyles.titleMedium.copyWith(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.textPrimary,
+                                ),
+                              )
+                            : (isCurrentCell
+                                ? Container(
+                                    width: 1.5,
+                                    height: 20,
+                                    color: colors.textPrimary,
+                                  )
+                                : const SizedBox.shrink()),
+                      ),
+                    );
+                  }),
+                ),
               ),
             ],
           ),
@@ -258,23 +290,27 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final isLoading = ref.watch(authControllerProvider).isLoading;
     final pending = ref.read(authControllerProvider.notifier).pendingRegistration;
-    final targetEmail =
-        widget.initialEmail ?? pending?.email ?? 'example@mail.ru';
+    final targetEmail = widget.initialEmail ?? pending?.email ?? '';
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final screenWidth = MediaQuery.of(context).size.width;
 
-    return Center(
+    return PopScope(
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop && result != true) {
+          ref.read(authControllerProvider.notifier).cancelPendingRegistration();
+        }
+      },
+      child: Center(
       child: Material(
         color: Colors.transparent,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
           child: SingleChildScrollView(
-            physics: bottomInset > 0
-                ? const SnappyBouncingScrollPhysics()
-                : const NeverScrollableScrollPhysics(),
+            physics: const SnappyBouncingScrollPhysics(),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.fromLTRB(
             16,
@@ -286,10 +322,10 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
             width: screenWidth * 0.92,
             constraints: const BoxConstraints(maxWidth: 370),
             decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
+              color: colors.surface,
+              borderRadius: AppRadius.mediumBorder,
               border: Border.all(
-                color: AppColors.outlineVariant,
+                color: colors.outlineVariant,
                 width: 1.0,
               ),
               boxShadow: [
@@ -311,11 +347,15 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                     children: [
                       IconButton(
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        icon: const Icon(
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        tooltip: context.l10n.cancel,
+                        icon: Icon(
                           Icons.arrow_back_ios_new_rounded,
                           size: 18,
-                          color: AppColors.textPrimary,
+                          color: colors.textPrimary,
                         ),
                         onPressed: _onClose,
                       ),
@@ -324,14 +364,14 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                         width: 30,
                         height: 30,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE7F3F8),
-                          borderRadius: BorderRadius.circular(8),
+                          color: colors.notionBlueBg,
+                          borderRadius: AppRadius.smallBorder,
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Icon(
                             Icons.mark_email_read_outlined,
                             size: 16,
-                            color: Color(0xFF337EA9),
+                            color: colors.notionBlue,
                           ),
                         ),
                       ),
@@ -342,7 +382,7 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                           style: AppTextStyles.titleMedium.copyWith(
                             fontWeight: FontWeight.w700,
                             fontSize: 15.5,
-                            color: AppColors.textPrimary,
+                            color: colors.textPrimary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -351,7 +391,7 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                     ],
                   ),
                 ),
-                const Divider(height: 1, color: AppColors.outlineVariant),
+                Divider(height: 1, color: colors.outlineVariant),
 
                 // Основное содержимое диалога
                 Padding(
@@ -366,7 +406,7 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                         textAlign: TextAlign.center,
                         style: AppTextStyles.authSubtitle.copyWith(
                           fontSize: 13,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                           height: 1.4,
                         ),
                       ),
@@ -379,7 +419,7 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                         style: AppTextStyles.authFieldLabel.copyWith(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -390,10 +430,15 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                       // Ошибка
                       if (_inlineError != null) ...[
                         const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          _inlineError!,
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.authError,
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _inlineError!,
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.authError.copyWith(
+                              color: colors.error,
+                            ),
+                          ),
                         ),
                       ],
 
@@ -405,19 +450,19 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                             ? Text(
                                 context.l10n.resendCodeIn(_secondsRemaining),
                                 style: AppTextStyles.bodySecondary.copyWith(
-                                  color: AppColors.textTertiary,
+                                  color: colors.textTertiary,
                                   fontSize: 13,
                                 ),
                               )
                             : TextButton(
                                 onPressed: isLoading ? null : _resendCode,
                                 style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFF337EA9),
+                                  foregroundColor: colors.notionBlue,
                                 ),
                                 child: Text(
                                   context.l10n.resendCode,
                                   style: AppTextStyles.authLink.copyWith(
-                                    color: const Color(0xFF337EA9),
+                                    color: colors.notionBlue,
                                   ),
                                 ),
                               ),
@@ -432,19 +477,22 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                         child: Container(
                           constraints: const BoxConstraints(minHeight: 44),
                           decoration: BoxDecoration(
-                            color: AppColors.textPrimary,
-                            borderRadius: BorderRadius.circular(8),
+                            color: colors.textPrimary,
+                            borderRadius: AppRadius.smallBorder,
                           ),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
                           child: isLoading
-                              ? const Center(
+                              ? Center(
                                   child: SizedBox(
                                     height: 18,
                                     width: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
                                       valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
+                                        colors.surface,
                                       ),
                                     ),
                                   ),
@@ -452,17 +500,22 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
                               : Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.check_circle_outline_rounded,
-                                      color: Colors.white,
+                                      color: colors.surface,
                                       size: 18,
                                     ),
                                     const SizedBox(width: AppSpacing.sm),
-                                    Text(
-                                      context.l10n.verifyButton,
-                                      style: AppTextStyles.authButtonLabel.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w600,
+                                    Flexible(
+                                      child: Text(
+                                        context.l10n.verifyButton,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.authButtonLabel
+                                            .copyWith(
+                                          color: colors.surface,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -478,6 +531,7 @@ class _VerifyEmailCodeScreenState extends ConsumerState<VerifyEmailCodeScreen> {
         ),
         ),
       ),
+    ),
     );
   }
 }

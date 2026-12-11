@@ -7,15 +7,22 @@ import '../../features/auth/controllers/auth_controller.dart';
 import '../../features/auth/providers/auth_providers.dart';
 import '../../features/auth/providers/pending_invite_provider.dart';
 import '../../features/auth/providers/welcome_seen_provider.dart';
-import '../../models/family.dart';
-import '../../features/family/presentation/screens/create_family_screen.dart';
+import '../../features/family/presentation/providers/family_providers.dart';
 import '../../features/family/presentation/screens/invite_screen.dart';
+import '../../models/family.dart';
+import '../../models/shopping_list.dart';
+import '../../models/user_profile.dart';
+import '../../ui/components/states/error_state.dart';
+import '../../ui/components/states/loading_state.dart';
 import '../../ui/screens/auth/auth_screen.dart';
 import '../../ui/screens/family_setup/family_setup_screen.dart';
 import '../../ui/screens/settings/settings_screen.dart';
 import '../../ui/screens/shopping_list/shopping_list_screen.dart';
+import '../../ui/screens/shopping_list/single_shopping_list_screen.dart';
 import '../../ui/screens/splash/splash_screen.dart';
 import '../../ui/screens/welcome/welcome_screen.dart';
+import '../../ui/theme/app_theme.dart';
+import '../localization/app_localizations_ext.dart';
 import '../utils/invite_link_parser.dart';
 
 /// Простой ChangeNotifier, который уведомляет GoRouter
@@ -29,21 +36,33 @@ final routerProvider = Provider<GoRouter>((ref) {
   // Notifier, который будет триггерить refresh роутера
   final refreshNotifier = _RouterRefreshNotifier();
 
+  void popImperativeRoutes() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = navigatorKey.currentState;
+      if (nav != null && nav.mounted) {
+        nav.popUntil((route) => route.settings is Page);
+      }
+    });
+  }
+
   // При выходе из аккаунта сбрасываем возможные императивные экраны/диалоги поверх GoRouter.
   ref.listen<AsyncValue<User?>>(authStateChangesProvider, (previous, next) {
     if (previous?.value != null && next.value == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final nav = navigatorKey.currentState;
-        if (nav != null && nav.mounted) {
-          nav.popUntil((route) => route.settings is Page);
-        }
-      });
+      popImperativeRoutes();
     }
     refreshNotifier.notify();
   });
 
   // Подписываемся на изменения профиля и статуса авторизации и уведомляем роутер.
-  ref.listen<AsyncValue<dynamic>>(authStateProvider, (previous, next) {
+  // При выходе или исключении из семьи (familyId стал null/пустым) также закрываем модалки/экраны.
+  ref.listen<AsyncValue<UserProfile?>>(authStateProvider, (previous, next) {
+    final prevFamilyId = previous?.value?.familyId;
+    final nextFamilyId = next.value?.familyId;
+    final hadFamily = prevFamilyId != null && prevFamilyId.isNotEmpty;
+    final hasFamilyNow = nextFamilyId != null && nextFamilyId.isNotEmpty;
+    if (hadFamily && !hasFamilyNow && !next.hasError && !next.isLoading) {
+      popImperativeRoutes();
+    }
     refreshNotifier.notify();
   });
   ref.listen<AsyncValue<void>>(authControllerProvider, (previous, next) {
@@ -53,13 +72,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshNotifier.notify();
   });
 
-  // Освобождаем ресурсы, когда Provider уничтожается
-  ref.onDispose(() => refreshNotifier.dispose());
-
-  return GoRouter(
+  final router = GoRouter(
     navigatorKey: navigatorKey,
     initialLocation: '/splash',
     refreshListenable: refreshNotifier,
+    errorBuilder: (context, state) => const _RouterErrorScreen(),
     redirect: (context, state) {
       final authUserAsync = ref.read(authStateChangesProvider);
       final userProfileAsync = ref.read(authStateProvider);
@@ -111,6 +128,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         return currentPath == '/splash' ? null : '/splash';
       }
 
+      // Временный сбой снимка Firestore не должен разлогинивать авторизованного пользователя.
+      final transientProfileError = authUser != null &&
+          userProfileAsync.hasError &&
+          matchingProfile == null;
+      if (transientProfileError) {
+        return null;
+      }
+
       final loggedIn = matchingProfile != null;
 
       // 2. Не авторизован → welcome (если ещё не показан) или auth
@@ -141,8 +166,6 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (!hasFamily) {
         if (currentPath.startsWith('/family-setup') ||
-            currentPath.startsWith('/create-family') ||
-            currentPath.startsWith('/join-family') ||
             currentPath.startsWith('/join') ||
             currentPath.startsWith('/invite')) {
           return null; // уже на нужном экране
@@ -163,9 +186,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (currentPath == '/auth' ||
           currentPath == '/welcome' ||
           currentPath == '/splash' ||
-          (currentPath == '/family-setup' && incomingInviteCode == null) ||
-          currentPath.startsWith('/create-family') ||
-          currentPath.startsWith('/join-family')) {
+          (currentPath == '/family-setup' && incomingInviteCode == null)) {
         return '/shopping-list';
       }
 
@@ -219,8 +240,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: '/create-family',
-        builder: (context, state) => const CreateFamilyScreen(),
+        path: '/invite/:code',
+        builder: (context, state) => FamilySetupScreen(
+          initialInviteCode: InviteLinkParser.extractInviteCode(state.uri),
+        ),
       ),
       GoRoute(
         path: '/invite',
@@ -229,9 +252,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           return MaterialPage<void>(
             key: state.pageKey,
             fullscreenDialog: true,
-            child: family is Family
-                ? InviteScreen(family: family)
-                : const ShoppingListScreen(),
+            child: _InviteRouteScreen(
+              initialFamily: family is Family ? family : null,
+            ),
           );
         },
       ),
@@ -248,6 +271,24 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           );
         },
+        routes: [
+          GoRoute(
+            path: ':listId',
+            pageBuilder: (context, state) {
+              final listId = state.pathParameters['listId'] ?? '';
+              final extraList = state.extra is ShoppingList
+                  ? state.extra! as ShoppingList
+                  : null;
+              return MaterialPage<void>(
+                key: state.pageKey,
+                child: ShoppingListDetailRouteScreen(
+                  listId: listId,
+                  initialList: extraList,
+                ),
+              );
+            },
+          ),
+        ],
       ),
       GoRoute(
         path: '/settings',
@@ -255,4 +296,93 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+
+  // Освобождаем ресурсы, когда Provider уничтожается
+  ref.onDispose(() {
+    router.dispose();
+    refreshNotifier.dispose();
+  });
+
+  return router;
 });
+
+class _InviteRouteScreen extends ConsumerWidget {
+  const _InviteRouteScreen({this.initialFamily});
+
+  final Family? initialFamily;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final familyAsync = ref.watch(currentFamilyProvider);
+    final liveFamily = familyAsync.value;
+    final directFamily = initialFamily;
+
+    if (liveFamily != null) {
+      return InviteScreen(
+        family: liveFamily,
+        canRotateCode:
+            currentUserId != null && liveFamily.ownerId == currentUserId,
+        onRotateCode: () =>
+            ref.read(familyRepositoryProvider).rotateInviteCode(liveFamily.id),
+      );
+    }
+
+    if (directFamily != null) {
+      return InviteScreen(
+        family: directFamily,
+        canRotateCode:
+            currentUserId != null && directFamily.ownerId == currentUserId,
+        onRotateCode: () => ref
+            .read(familyRepositoryProvider)
+            .rotateInviteCode(directFamily.id),
+      );
+    }
+
+    final colors = AppThemeColors.of(context);
+    return familyAsync.when(
+      loading: () => Scaffold(
+        backgroundColor: colors.background,
+        body: const LoadingState(),
+      ),
+      error: (_, _) => Scaffold(
+        backgroundColor: colors.background,
+        body: ErrorState(
+          title: context.l10n.somethingWentWrong,
+          message: context.l10n.splashProfileLoadError,
+          retryLabel: context.l10n.retryButton,
+          onRetry: () => ref.invalidate(currentFamilyProvider),
+        ),
+      ),
+      data: (family) {
+        return Scaffold(
+          backgroundColor: colors.background,
+          body: ErrorState(
+            title: context.l10n.routeNotFoundTitle,
+            message: context.l10n.routeNotFoundMessage,
+            retryLabel: context.l10n.goHomeButton,
+            onRetry: () => context.go('/family-setup'),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _RouterErrorScreen extends StatelessWidget {
+  const _RouterErrorScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: ErrorState(
+        title: context.l10n.routeNotFoundTitle,
+        message: context.l10n.routeNotFoundMessage,
+        retryLabel: context.l10n.goHomeButton,
+        onRetry: () => context.go('/shopping-list'),
+      ),
+    );
+  }
+}

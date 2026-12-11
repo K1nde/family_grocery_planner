@@ -1,5 +1,6 @@
 // lib/features/auth/data/auth_service.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_sign_in/google_sign_in.dart';
@@ -8,16 +9,21 @@ import '../../../core/errors/auth_exception.dart';
 /// Запуск OAuth-провайдера Firebase Auth. Выделен для подмены в тестах.
 typedef SocialAuthRunner = Future<UserCredential> Function(AuthProvider provider);
 
+/// Вызов серверной Cloud Function для удаления аккаунта. Выделен для тестов.
+typedef AccountDeletionCaller = Future<void> Function();
+
 class AuthService {
   AuthService({
     FirebaseAuth? auth,
     FirebaseFirestore? firestore,
     SocialAuthRunner? socialAuthRunner,
     GoogleSignIn? googleSignIn,
+    AccountDeletionCaller? accountDeletionCaller,
   })  : _auth = auth ?? FirebaseAuth.instance,
         _firestore = firestore ?? FirebaseFirestore.instance,
         _socialAuthRunner = socialAuthRunner,
-        _googleSignIn = googleSignIn ?? GoogleSignIn();
+        _googleSignIn = googleSignIn ?? GoogleSignIn(),
+        _accountDeletionCaller = accountDeletionCaller;
 
   static const int minPasswordLength = 6;
 
@@ -43,6 +49,7 @@ class AuthService {
   final FirebaseFirestore _firestore;
   final SocialAuthRunner? _socialAuthRunner;
   final GoogleSignIn _googleSignIn;
+  final AccountDeletionCaller? _accountDeletionCaller;
 
   Future<void> signUp({
     required String email,
@@ -310,6 +317,145 @@ class AuthService {
       throw AuthException(
         AuthErrorCode.unknown,
         'Could not send password reset email. Please try again.',
+        e,
+      );
+    }
+  }
+
+  bool get currentUserHasPasswordProvider =>
+      (_auth.currentUser?.providerData ?? const []).any(
+        (info) => info.providerId == 'password',
+      );
+
+  bool get currentUserHasGoogleProvider =>
+      (_auth.currentUser?.providerData ?? const []).any(
+        (info) => info.providerId == 'google.com',
+      );
+
+  bool get currentUserHasAppleProvider =>
+      (_auth.currentUser?.providerData ?? const []).any(
+        (info) => info.providerId == 'apple.com',
+      );
+
+  Future<void> reauthenticateWithPassword({required String password}) async {
+    final user = _auth.currentUser;
+    final email = user?.email?.trim() ?? '';
+    if (user == null || email.isEmpty) {
+      throw const AuthException(
+        AuthErrorCode.userNotFound,
+        'Please sign in again before deleting your account.',
+      );
+    }
+    try {
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: password,
+      );
+      await user.reauthenticateWithCredential(credential);
+    } on FirebaseAuthException catch (e) {
+      throw AuthException.fromFirebase(e);
+    } catch (e) {
+      if (e is AuthException) rethrow;
+      throw AuthException(
+        AuthErrorCode.unknown,
+        'Could not verify your password. Please try again.',
+        e,
+      );
+    }
+  }
+
+  Future<bool> reauthenticateWithGoogle() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+
+    if (_socialAuthRunner != null) {
+      return _reauthenticateWithSocialProvider(
+        user,
+        GoogleAuthProvider()
+          ..addScope('email')
+          ..addScope('profile'),
+      );
+    }
+
+    try {
+      final googleUser = await _googleSignIn.signIn();
+      if (googleUser == null) return false;
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      await user.reauthenticateWithCredential(credential);
+      return true;
+    } on FirebaseAuthException catch (e) {
+      if (_cancellationErrorCodes.contains(e.code)) return false;
+      throw AuthException.fromFirebase(e);
+    } catch (e) {
+      if (e is AuthException) rethrow;
+      throw AuthException(
+        AuthErrorCode.unknown,
+        'Could not verify your Google account. Please try again.',
+        e,
+      );
+    }
+  }
+
+  Future<bool> reauthenticateWithApple() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    final provider = AppleAuthProvider()
+      ..addScope('email')
+      ..addScope('name');
+    return _reauthenticateWithSocialProvider(user, provider);
+  }
+
+  Future<bool> _reauthenticateWithSocialProvider(
+    User user,
+    AuthProvider provider,
+  ) async {
+    try {
+      if (kIsWeb) {
+        await user.reauthenticateWithPopup(provider);
+      } else {
+        await user.reauthenticateWithProvider(provider);
+      }
+      return true;
+    } on FirebaseAuthException catch (e) {
+      if (_cancellationErrorCodes.contains(e.code)) return false;
+      throw AuthException.fromFirebase(e);
+    } catch (e) {
+      if (e is AuthException) rethrow;
+      throw AuthException(
+        AuthErrorCode.unknown,
+        'Could not verify your account. Please try again.',
+        e,
+      );
+    }
+  }
+
+  /// Вызывает серверную Cloud Function `deleteUserAccount` для каскадного
+  /// удаления профиля, семьи (если пользователь единственный участник), Storage и Auth.
+  Future<void> deleteAccountOnServer() async {
+    if (_accountDeletionCaller != null) {
+      await _accountDeletionCaller();
+      return;
+    }
+    try {
+      await FirebaseFunctions.instanceFor(region: 'us-central1')
+          .httpsCallable('deleteUserAccount')
+          .call<Object?>();
+    } on FirebaseFunctionsException catch (e) {
+      if (e.code == 'unauthenticated' ||
+          (e.details is Map &&
+              (e.details as Map)['reason'] == 'requires-recent-login')) {
+        throw const AuthException(
+          AuthErrorCode.unknown,
+          'Please re-authenticate before deleting your account.',
+        );
+      }
+      throw AuthException(
+        AuthErrorCode.unknown,
+        e.message ?? 'Could not delete account.',
         e,
       );
     }

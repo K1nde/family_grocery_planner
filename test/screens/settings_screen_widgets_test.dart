@@ -88,7 +88,7 @@ void main() {
   });
 
   group('SettingsProfileCard Tests', () {
-    testWidgets('renders display name, email, role tag, and pro badge', (tester) async {
+    testWidgets('renders display name, email, and role tag without fake pro badge', (tester) async {
       final controller = SettingsController();
 
       await tester.pumpWidget(
@@ -114,7 +114,38 @@ void main() {
       expect(find.text('Александр'), findsOneWidget);
       expect(find.text('alex@example.com'), findsOneWidget);
       expect(find.text('Создатель семьи'), findsOneWidget);
-      expect(find.text('PRO'), findsOneWidget);
+      expect(find.text('PRO'), findsNothing);
+    });
+
+    testWidgets('renders Delete Account row inside My Account card when callback is provided', (tester) async {
+      final controller = SettingsController();
+      var deletedTapped = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('ru'),
+          home: Scaffold(
+            body: SettingsProfileCard(
+              controller: controller,
+              displayName: 'Александр',
+              email: 'alex@example.com',
+              isCreator: true,
+              userId: 'user_1',
+              onDeleteAccount: () => deletedTapped = true,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      final deleteFinder = find.text('Удалить аккаунт');
+      expect(deleteFinder, findsOneWidget);
+      await tester.tap(deleteFinder);
+      await tester.pump();
+      expect(deletedTapped, isTrue);
     });
 
     testWidgets(
@@ -246,6 +277,19 @@ void main() {
       expect(find.text('Покинуть семью'), findsOneWidget);
 
       final initialCardSize = tester.getSize(find.byType(SettingsFamilyCard));
+
+      final familyNameRowFinder = find.ancestor(
+        of: find.byKey(const ValueKey('family_name_display_row')),
+        matching: find.byType(Padding),
+      ).first;
+      final inviteTileFinder = find.ancestor(
+        of: find.text('Пригласить по ссылке или QR'),
+        matching: find.byType(InkWell),
+      );
+      final familyHeaderHeight = tester.getSize(familyNameRowFinder).height;
+      final inviteTileHeight = tester.getSize(inviteTileFinder).height;
+      expect(familyHeaderHeight, equals(52.0));
+      expect(familyHeaderHeight, equals(inviteTileHeight));
 
       // Нажатие на иконку редактирования включает инлайн-редактирование без диалога
       await tester.tap(find.byIcon(Icons.edit_outlined));

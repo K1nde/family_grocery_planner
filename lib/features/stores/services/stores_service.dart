@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:ui' show Locale, PlatformDispatcher;
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/logging/app_logger.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../models/family.dart';
@@ -186,7 +187,11 @@ class StoresService {
       try {
         await repo.updateCustomStores(familyId, seeded);
       } catch (e) {
-        debugPrint('⚠️ [StoresService] Failed to sync seeded stores to Firestore: $e');
+        AppLogger.warning(
+          'Failed to sync seeded stores to Firestore',
+          tag: 'StoresService',
+          error: e,
+        );
       }
     }
 
@@ -371,7 +376,11 @@ class StoresService {
       try {
         await repo.updateCustomStores(familyId, updated);
       } catch (e) {
-        debugPrint('⚠️ [StoresService] Failed to sync custom stores to Firestore: $e');
+        AppLogger.warning(
+          'Failed to sync custom stores to Firestore',
+          tag: 'StoresService',
+          error: e,
+        );
       }
     }
 
@@ -398,7 +407,11 @@ class StoresService {
       try {
         await repo.updateCustomStores(familyId, updated);
       } catch (e) {
-        debugPrint('⚠️ [StoresService] Failed to sync custom stores deletion: $e');
+        AppLogger.warning(
+          'Failed to sync custom stores deletion',
+          tag: 'StoresService',
+          error: e,
+        );
       }
     }
 
@@ -411,6 +424,7 @@ class StoresService {
     required String newName,
     String? newIconName,
     String? newCustomImagePath,
+    bool clearCustomImage = false,
     String? familyId,
     List<String> currentCustomStores = const [],
   }) async {
@@ -450,7 +464,9 @@ class StoresService {
         final updatedStore = AppStore.custom(
           cleanNew,
           iconName: newIconName ?? store.iconName,
-          customImagePath: newCustomImagePath ?? store.customImagePath,
+          customImagePath: clearCustomImage
+              ? null
+              : (newCustomImagePath ?? store.customImagePath),
           colorValue: store.colorValue,
           aliases: nextAliases.toList(),
         );
@@ -499,7 +515,11 @@ class StoresService {
       try {
         await repo.updateCustomStores(familyId, updated);
       } catch (e) {
-        debugPrint('⚠️ [StoresService] Failed to sync custom stores rename: $e');
+        AppLogger.warning(
+          'Failed to sync custom stores rename',
+          tag: 'StoresService',
+          error: e,
+        );
       }
     }
 

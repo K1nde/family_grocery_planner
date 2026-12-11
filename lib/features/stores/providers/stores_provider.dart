@@ -1,18 +1,20 @@
-import 'package:firebase_core/firebase_core.dart';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/locale_provider.dart';
+import '../../../core/logging/app_logger.dart';
+import '../../../models/family.dart';
 import '../../family/presentation/providers/family_providers.dart';
 import '../../items/providers/items_providers.dart';
 import '../models/app_store.dart';
 import '../services/stores_service.dart';
 
-bool get _isFirebaseInitialized => Firebase.apps.isNotEmpty;
-
 /// Провайдер экземпляра сервиса магазинов
 final storesServiceProvider = Provider<StoresService>((ref) {
-  final familyRepo =
-      _isFirebaseInitialized ? ref.watch(familyRepositoryProvider) : null;
+  final syncEnabled = ref.watch(familySyncEnabledProvider);
+  final familyRepo = syncEnabled ? ref.watch(familyRepositoryProvider) : null;
   return StoresService(familyRepository: familyRepo);
 });
 
@@ -32,7 +34,9 @@ class StoreRenamesNotifier extends Notifier<Map<String, String>> {
     final generation = ++_initGeneration;
     final service = ref.read(storesServiceProvider);
     final persisted = await service.getLocalStoreRenames();
-    if (generation != _initGeneration || persisted.isEmpty) return;
+    if (!ref.mounted || generation != _initGeneration || persisted.isEmpty) {
+      return;
+    }
 
     final merged = Map<String, String>.from(persisted);
     for (final entry in state.entries) {
@@ -141,28 +145,43 @@ String resolveSyncedStoreKey(
     }
   }
 
-  final isStandardOrEmpty = lower.isEmpty ||
-      lower == 'walmart' ||
-      lower == 'kroger' ||
-      lower == 'other' ||
-      lower == 'without_store' ||
-      lower == 'другой';
-  if (!isStandardOrEmpty && renamedLower == lower) {
-    final activeCustomStores = allStores
-        .where(
-          (s) =>
-              s.isCustom &&
-              s.name.trim().toLowerCase() != 'walmart' &&
-              s.name.trim().toLowerCase() != 'kroger' &&
-              !renames.containsKey(s.name.trim().toLowerCase()),
-        )
-        .toList();
-    if (activeCustomStores.length == 1) {
-      return activeCustomStores.first.name;
-    }
-  }
-
   return renamed;
+}
+
+@immutable
+class FamilyStoresSlice {
+  const FamilyStoresSlice({
+    required this.hasFamilyData,
+    required this.canSeedDefaults,
+    required this.customStores,
+  });
+
+  final bool hasFamilyData;
+  final bool canSeedDefaults;
+  final List<String> customStores;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FamilyStoresSlice &&
+          runtimeType == other.runtimeType &&
+          hasFamilyData == other.hasFamilyData &&
+          canSeedDefaults == other.canSeedDefaults &&
+          listEquals(customStores, other.customStores);
+
+  @override
+  int get hashCode =>
+      Object.hash(hasFamilyData, canSeedDefaults, Object.hashAll(customStores));
+}
+
+FamilyStoresSlice selectFamilyStoresSlice(AsyncValue<Family?> familyAsync) {
+  final family = familyAsync.value;
+  final isFamilyLoading = familyAsync.isLoading && !familyAsync.hasValue;
+  return FamilyStoresSlice(
+    hasFamilyData: family != null,
+    canSeedDefaults: !isFamilyLoading && family != null,
+    customStores: family?.customStores ?? const <String>[],
+  );
 }
 
 /// Нотификатор управления пользовательскими магазинами
@@ -171,103 +190,104 @@ class CustomStoresNotifier extends Notifier<List<String>> {
 
   @override
   List<String> build() {
-    final familyAsync =
-        _isFirebaseInitialized ? ref.watch(currentFamilyProvider) : null;
-    final family = familyAsync?.value;
-    final isFamilyLoading = _isFirebaseInitialized &&
-        (familyAsync == null ||
-            (familyAsync.isLoading && !familyAsync.hasValue));
-    final canSeedDefaults =
-        !_isFirebaseInitialized || (!isFamilyLoading && family != null);
-    final familyStores = family?.customStores ?? [];
-    _init(familyStores, canSeedDefaults: canSeedDefaults);
+    final syncEnabled = ref.watch(familySyncEnabledProvider);
+    final slice = syncEnabled
+        ? ref.watch(currentFamilyProvider.select(selectFamilyStoresSlice))
+        : const FamilyStoresSlice(
+            hasFamilyData: false,
+            canSeedDefaults: true,
+            customStores: <String>[],
+          );
+    final familyStores = List<String>.from(slice.customStores);
+    _init(
+      familyStores,
+      hasFamilyData: slice.hasFamilyData,
+      canSeedDefaults: slice.canSeedDefaults,
+    );
     return familyStores;
+  }
+
+  List<String> _deduplicateStoresByName(Iterable<String> rawStores) {
+    final map = <String, String>{};
+    for (final s in rawStores) {
+      final store = StoresService.deserializeStore(s);
+      final name = store.name.trim().toLowerCase();
+      if (name.isNotEmpty) {
+        map[name] = s;
+      }
+    }
+    return map.values.toList();
   }
 
   Future<void> _init(
     List<String> familyStores, {
+    required bool hasFamilyData,
     required bool canSeedDefaults,
   }) async {
     final generation = ++_initGeneration;
     final service = ref.read(storesServiceProvider);
     final localRenames = await service.getLocalStoreRenames();
-    if (generation != _initGeneration) return;
+    if (!ref.mounted || generation != _initGeneration) return;
     if (localRenames.isNotEmpty) {
       ref.read(storeRenamesProvider.notifier).mergePersistedRenames(localRenames);
     }
 
-    final local = await service.getLocalCustomStores();
-    if (generation != _initGeneration) return;
-    final renames = {
-      ...localRenames,
-      ...ref.read(storeRenamesProvider),
-    };
-
-    final map = <String, String>{};
-    final localAliases = <String>{};
-    for (final s in local) {
-      final store = StoresService.deserializeStore(s);
-      final name = store.name.trim().toLowerCase();
-      if (name.isNotEmpty) {
-        map[name] = s;
-        localAliases.addAll(store.aliases);
-      }
-    }
-    for (final s in familyStores) {
-      final store = StoresService.deserializeStore(s);
-      final name = store.name.trim().toLowerCase();
-      if (name.isEmpty) continue;
-      if (renames.containsKey(name) || localAliases.contains(name)) {
-        continue;
-      }
-      for (final alias in store.aliases) {
-        if (map.containsKey(alias) && !localAliases.contains(name)) {
-          map.remove(alias);
+    if (hasFamilyData) {
+      final authoritative = _deduplicateStoresByName(familyStores);
+      if (authoritative.isNotEmpty) {
+        final renamesNotifier = ref.read(storeRenamesProvider.notifier);
+        for (final raw in authoritative) {
+          renamesNotifier.clearRenameFor(StoresService.extractStoreName(raw));
         }
+        await service.saveLocalCustomStores(authoritative);
+        if (!ref.mounted || generation != _initGeneration) return;
+        state = authoritative;
+        return;
       }
-      if (!map.containsKey(name)) {
-        map[name] = s;
-      } else if (store.aliases.isNotEmpty) {
-        final existingStore = StoresService.deserializeStore(map[name]!);
-        final mergedAliases = <String>{...existingStore.aliases, ...store.aliases}
-          ..removeWhere((a) => a.isEmpty || a == name);
-        if (mergedAliases.length > existingStore.aliases.length) {
-          map[name] = StoresService.serializeStore(
-            AppStore.custom(
-              existingStore.name,
-              id: existingStore.id,
-              iconName: existingStore.iconName,
-              customImagePath: existingStore.customImagePath,
-              colorValue: existingStore.colorValue,
-              aliases: mergedAliases.toList(),
-            ),
-          );
-        }
-      }
-    }
 
-    if (map.isEmpty && canSeedDefaults) {
       final alreadySeeded = await service.hasSeededDefaultStores();
-      if (generation != _initGeneration) return;
+      if (!ref.mounted || generation != _initGeneration) return;
+      if (!alreadySeeded && canSeedDefaults) {
+        final seeded = await service.seedDefaultStores(
+          locale: ref.read(localeProvider),
+          familyId: _resolveFamilyId(),
+        );
+        if (!ref.mounted || generation != _initGeneration) return;
+        state = seeded;
+        return;
+      }
+
+      await service.saveLocalCustomStores(const <String>[]);
+      if (!ref.mounted || generation != _initGeneration) return;
+      state = const <String>[];
+      return;
+    }
+
+    final local = _deduplicateStoresByName(await service.getLocalCustomStores());
+    if (!ref.mounted || generation != _initGeneration) return;
+
+    if (local.isEmpty && canSeedDefaults) {
+      final alreadySeeded = await service.hasSeededDefaultStores();
+      if (!ref.mounted || generation != _initGeneration) return;
       if (!alreadySeeded) {
         final seeded = await service.seedDefaultStores(
           locale: ref.read(localeProvider),
           familyId: _resolveFamilyId(),
         );
-        if (generation != _initGeneration) return;
+        if (!ref.mounted || generation != _initGeneration) return;
         state = seeded;
         return;
       }
-    } else if (map.isNotEmpty) {
+    } else if (local.isNotEmpty) {
       await service.markDefaultStoresSeeded();
-      if (generation != _initGeneration) return;
+      if (!ref.mounted || generation != _initGeneration) return;
     }
 
-    state = map.values.toList();
+    state = local;
   }
 
   String? _resolveFamilyId() {
-    if (!_isFirebaseInitialized) return null;
+    if (!ref.read(familySyncEnabledProvider)) return null;
     final family = ref.read(currentFamilyProvider).value;
     final activeListFamilyId = ref.read(activeShoppingListProvider)?.familyId;
     return family?.id ??
@@ -298,6 +318,7 @@ class CustomStoresNotifier extends Notifier<List<String>> {
       familyId: familyId,
       currentCustomStores: state,
     );
+    if (!ref.mounted) return true;
 
     renamesNotifier.clearRenameFor(cleanName);
     state = updated;
@@ -308,13 +329,32 @@ class CustomStoresNotifier extends Notifier<List<String>> {
   Future<void> deleteStore(String name) async {
     _initGeneration++;
     final service = ref.read(storesServiceProvider);
+    final storageService = ref.read(itemImageStorageServiceProvider);
     final familyId = _resolveFamilyId();
+    final targetLower = StoresService.extractStoreName(name).trim().toLowerCase();
+    final existingImageUrl = state
+        .map(StoresService.deserializeStore)
+        .where((s) => s.name.trim().toLowerCase() == targetLower)
+        .firstOrNull
+        ?.customImagePath;
 
     final updated = await service.deleteCustomStore(
       name,
       familyId: familyId,
       currentCustomStores: state,
     );
+    if (familyId != null &&
+        familyId.isNotEmpty &&
+        existingImageUrl != null &&
+        existingImageUrl.isNotEmpty) {
+      unawaited(
+        storageService.deleteStoreIconByUrl(
+          existingImageUrl,
+          expectedFamilyId: familyId,
+        ),
+      );
+    }
+    if (!ref.mounted) return;
 
     state = updated;
   }
@@ -325,22 +365,52 @@ class CustomStoresNotifier extends Notifier<List<String>> {
     required String newName,
     String? newIconName,
     String? newCustomImagePath,
+    bool clearCustomImage = false,
   }) async {
     _initGeneration++;
     final service = ref.read(storesServiceProvider);
+    final storageService = ref.read(itemImageStorageServiceProvider);
     final familyId = _resolveFamilyId();
     final itemsRepo =
-        _isFirebaseInitialized ? ref.read(itemsRepositoryProvider) : null;
+        ref.read(familySyncEnabledProvider) ? ref.read(itemsRepositoryProvider) : null;
     final renamesNotifier = ref.read(storeRenamesProvider.notifier);
+
+    final oldLower =
+        StoresService.extractStoreName(oldName).trim().toLowerCase();
+    final previousImageUrl = state
+        .map(StoresService.deserializeStore)
+        .where(
+          (s) =>
+              s.name.trim().toLowerCase() == oldLower ||
+              s.aliases.contains(oldLower),
+        )
+        .firstOrNull
+        ?.customImagePath;
 
     final updated = await service.renameCustomStore(
       oldName: oldName,
       newName: newName,
       newIconName: newIconName,
       newCustomImagePath: newCustomImagePath,
+      clearCustomImage: clearCustomImage,
       familyId: familyId,
       currentCustomStores: state,
     );
+
+    if (familyId != null &&
+        familyId.isNotEmpty &&
+        previousImageUrl != null &&
+        previousImageUrl.isNotEmpty &&
+        (clearCustomImage ||
+            (newCustomImagePath != null &&
+                newCustomImagePath != previousImageUrl))) {
+      unawaited(
+        storageService.deleteStoreIconByUrl(
+          previousImageUrl,
+          expectedFamilyId: familyId,
+        ),
+      );
+    }
 
     final cleanNewLower =
         StoresService.extractStoreName(newName).trim().toLowerCase();
@@ -350,8 +420,10 @@ class CustomStoresNotifier extends Notifier<List<String>> {
         .firstOrNull;
     final aliases = renamedStore?.aliases ?? const <String>[];
 
-    renamesNotifier.recordRename(oldName, newName, aliases: aliases);
-    state = updated;
+    if (ref.mounted) {
+      renamesNotifier.recordRename(oldName, newName, aliases: aliases);
+      state = updated;
+    }
 
     if (itemsRepo != null && familyId != null && familyId.isNotEmpty) {
       try {
@@ -360,9 +432,15 @@ class CustomStoresNotifier extends Notifier<List<String>> {
           oldName: oldName,
           newName: newName,
           aliases: aliases.toSet(),
-          healOrphanedCustomStores: updated.length == 1,
         );
-      } catch (_) {}
+      } catch (e, stackTrace) {
+        AppLogger.warning(
+          'Failed to rename items store across Firestore',
+          tag: 'CustomStoresNotifier',
+          error: e,
+          stackTrace: stackTrace,
+        );
+      }
     }
   }
 }

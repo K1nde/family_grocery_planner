@@ -27,22 +27,22 @@ void main() {
       );
     });
 
-    test('возвращает текущее время для неподдерживаемого значения', () {
-      final before = DateTime.now();
-
-      final parsed = parseFirestoreDate('not-a-date');
-
-      final after = DateTime.now();
-
+    test('парсит целое число миллисекунд и ISO-строку', () {
+      final expectedUtc = DateTime.utc(2026, 8, 17, 12, 30);
       expect(
-        parsed.millisecondsSinceEpoch >= before.millisecondsSinceEpoch,
-        isTrue,
+        parseFirestoreDate(expectedUtc.millisecondsSinceEpoch).millisecondsSinceEpoch,
+        expectedUtc.millisecondsSinceEpoch,
       );
-
       expect(
-        parsed.millisecondsSinceEpoch <= after.millisecondsSinceEpoch,
-        isTrue,
+        parseFirestoreDate('2026-08-17T12:30:00.000Z').millisecondsSinceEpoch,
+        expectedUtc.millisecondsSinceEpoch,
       );
+    });
+
+    test('возвращает детерминированный epoch fallback для null и некорректных значений', () {
+      expect(parseFirestoreDate('not-a-date'), firestoreEpochFallback);
+      expect(parseFirestoreDate(null), firestoreEpochFallback);
+      expect(parseFirestoreDate({'invalid': true}), firestoreEpochFallback);
     });
   });
 

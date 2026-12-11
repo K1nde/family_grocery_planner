@@ -4,8 +4,6 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
-	<key>UIUserInterfaceStyle</key>
-	<string>Light</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -34,7 +32,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.sambag.app</string>
+			<string>com.sambask.app</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>sambag</string>
@@ -46,18 +44,20 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.58227914220-jptu863plc29g3ll4pql3qu7n0lt9548</string>
+				<string>com.googleusercontent.apps.58227914220-d4mqclbko7o3mghlrs06c9bf1una2qt3</string>
 			</array>
 		</dict>
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Камера используется для сканирования штрихкодов товаров.</string>
+	<string>Camera is used to scan product barcodes, invite QR codes, receipts, and item photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Photo library access is used to choose photos for items, stores, receipts, and your profile avatar.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Микрофон используется для голосового ввода товаров.</string>
+	<string>Microphone is used to add shopping items by voice.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Распознавание речи используется для голосового добавления товаров в список.</string>
+	<string>Speech recognition is used to convert voice input into shopping list items.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -97,6 +97,10 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
 	</array>
 </dict>
 </plist>

@@ -1,9 +1,9 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
 
-import '../../../ui/components/fields/store_selector.dart';
+import '../../../core/logging/app_logger.dart';
+import '../models/store_type.dart';
 import 'voice_parser_dictionaries.dart';
 
 /// Вызов облачной функции разбора голосовой/текстовой диктовки товаров.
@@ -108,6 +108,73 @@ class ParsedItemData {
 
 /// Сервис интеллектуального парсинга голосовых фраз естественного языка.
 class VoiceItemParser {
+  static const String _unitRegexPattern =
+      r'(?:шт(?:ук[аи]?|уки|ек)?|пач(?:ка|ки|ек|ок|ку)?|упаков(?:ка|ки|ок|ку)?|бутыл(?:ка|ки|ок|ку)?|бан(?:ка|ки|ок|очек|ку)?|короб(?:ка|ки|ок|ку)?|булк(?:а|и|у|ек)?|бухан(?:ка|ки|ку|ок)?|пакет(?:а|ов|ик|ика)?|кг|килограмм(?:а|ов)?|гр|грамм(?:а|ов)?|литр(?:а|ов)?|л|packs?|items?|bottles?|cans?|boxes?|kg|lbs?|oz|pcs)';
+
+  static final RegExp _prefixNoteRegex = RegExp(
+    r'(?:^|[\s,;.-])(?:заметка|запиши|примечание|note)\s*[:,-]?\s*(.+)$',
+    caseSensitive: false,
+  );
+  static final RegExp _attrNoteRegex = RegExp(
+    r'(?:^|[\s,;.-])(fresh|organic|без\s+сахара|со\s+скидкой|по\s+акции|жирность\s*\d+(?:\.\d+)?%?)(?:$|\s|[.,;])',
+    caseSensitive: false,
+  );
+  static final RegExp _noteLeadingPunctRegex = RegExp(r'^[,\s;.-]+');
+  static final RegExp _priceOrStoreHintRegex = RegExp(
+    r'(руб|usd|\$|kroger|walmart|цена|стоит)',
+    caseSensitive: false,
+  );
+  static final RegExp _krogerRegex = RegExp(
+    r'(?:^|\s)(?:в\s+|из\s+)?(?:крогере|крогер|кроджер|kroger)(?:$|\s|[.,;])',
+    caseSensitive: false,
+  );
+  static final RegExp _walmartRegex = RegExp(
+    r'(?:^|\s)(?:в\s+|из\s+)?(?:волмарте|волмарт|воллмарт|walmart)(?:$|\s|[.,;])',
+    caseSensitive: false,
+  );
+  static final RegExp _otherStoreRegex = RegExp(
+    r'(?:^|\s)(?:в\s+|на\s+)?(?:другой|другом|рынке|рынок|other)(?:$|\s|[.,;])',
+    caseSensitive: false,
+  );
+  static final RegExp _priceRuComplexRegex = RegExp(
+    r'(?:^|\s)(?:по|за|цена|стоимость|стоят|стоит|price|for)?\s*(\d+)\s*(?:руб(?:лей|ля|ь)?|р\.?|₽)\s*(\d{1,2})\s*(?:коп(?:еек|ейки)?|к\.?)(?:$|\s|[.,;])',
+    caseSensitive: false,
+  );
+  static final RegExp _priceRegex1 = RegExp(
+    r'(?:^|\s)(?:по|за|цена|стоимость|стоят|стоит|for|price|at)\s*[\$₽]?\s*(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ь)?|р\.?|₽|usd|\$|доллар(?:ов|а)?|bucks?|dollars?)?(?:$|\s|[.,;])',
+    caseSensitive: false,
+  );
+  static final RegExp _priceRegex2 = RegExp(
+    r'(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ь)?|р(?=$|\s|[.,;])|₽|usd|\$|доллар(?:ов|а)?|bucks?|dollars?)(?:$|\s|[.,;])',
+    caseSensitive: false,
+  );
+  static final RegExp _priceDollarPrefixRegex = RegExp(
+    r'(?:^|\s)\$\s*(\d+(?:[.,]\d+)?)(?:$|\s|[.,;])',
+    caseSensitive: false,
+  );
+  static final RegExp _qtyDigitRegex = RegExp(
+    r'(?:^|\s)(\d+)\s*(' + _unitRegexPattern + r')?(?:$|\s|[.,;])',
+    caseSensitive: false,
+  );
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
+  static final RegExp _commandWordsRegex = RegExp(
+    r'(?:^|\s)(?:купить|добавить|надо|нужно|возьми|взять|выбрать|запиши|в\s+список|пожалуйста|хочу|принеси|buy|add|need|please|to\s+list|get|take|pick|choose)(?:$|\s|[.,;])',
+    caseSensitive: false,
+  );
+  static final RegExp _prepositionsRegex = RegExp(
+    r'(?:^|\s)(?:в|на|из|по|за|для|of|from|at|in|for)(?:$|\s)',
+    caseSensitive: false,
+  );
+  static final RegExp _punctuationRegex = RegExp(r'[,;.!?]+');
+  static final RegExp _primarySplitRegex = RegExp(
+    r'(?:\r?\n|;|\s+(?:и|а\s+также|еще\s+и|еще|плюс|and|also|plus)\s+|,\s*)',
+    caseSensitive: false,
+  );
+  static final RegExp _leadingConjunctionRegex = RegExp(
+    r'^(?:и|а\s+также|еще|плюс|and|also)\s+',
+    caseSensitive: false,
+  );
+
   /// Главная точка входа парсинга одиночной фразы.
   static ParsedItemData parse(String transcript) {
     return parseLocal(transcript);
@@ -128,28 +195,19 @@ class VoiceItemParser {
 
     // 1. Определение заметок и примечаний
     // А. Префиксные заметки (например: "заметка: свежее", "note: take fresh", "примечание жирность 3.2%")
-    final prefixNoteRegex = RegExp(
-      r'(?:^|[\s,;.-])(?:заметка|запиши|примечание|note)\s*[:,-]?\s*(.+)$',
-      caseSensitive: false,
-    );
     // Б. Атрибутные заметки (например: "fresh", "organic", "жирность 3.2%", "со скидкой", "по акции", "без сахара")
-    final attrNoteRegex = RegExp(
-      r'(?:^|[\s,;.-])(fresh|organic|без\s+сахара|со\s+скидкой|по\s+акции|жирность\s*\d+(?:\.\d+)?%?)(?:$|\s|[.,;])',
-      caseSensitive: false,
-    );
-
-    final prefixMatch = prefixNoteRegex.firstMatch(workingText);
+    final prefixMatch = _prefixNoteRegex.firstMatch(workingText);
     if (prefixMatch != null) {
       final matchedNote = prefixMatch
           .group(1)
-          ?.replaceAll(RegExp(r'^[,\s;.-]+'), '')
+          ?.replaceAll(_noteLeadingPunctRegex, '')
           .trim();
       if (matchedNote != null && matchedNote.isNotEmpty) {
         note = matchedNote;
         workingText = workingText.substring(0, prefixMatch.start).trim();
       }
     } else {
-      final attrMatch = attrNoteRegex.firstMatch(workingText);
+      final attrMatch = _attrNoteRegex.firstMatch(workingText);
       if (attrMatch != null) {
         note = attrMatch.group(1)?.trim();
         workingText = workingText.replaceRange(
@@ -159,10 +217,7 @@ class VoiceItemParser {
         final parts = workingText.split(',');
         final secondPart = parts[1].trim();
         if (secondPart.isNotEmpty &&
-            !secondPart.contains(
-              RegExp(r'(руб|usd|\$|kroger|walmart|цена|стоит)',
-                  caseSensitive: false),
-            )) {
+            !secondPart.contains(_priceOrStoreHintRegex)) {
           note = secondPart;
           workingText = parts[0].trim();
         }
@@ -177,24 +232,14 @@ class VoiceItemParser {
         lower.contains('из крогера') ||
         lower.contains('kroger')) {
       store = StoreType.kroger;
-      workingText = workingText.replaceAll(
-        RegExp(
-            r'(?:^|\s)(?:в\s+|из\s+)?(?:крогере|крогер|кроджер|kroger)(?:$|\s|[.,;])',
-            caseSensitive: false),
-        ' ',
-      );
+      workingText = workingText.replaceAll(_krogerRegex, ' ');
     } else if (lower.contains('волмарт') ||
         lower.contains('воллмарт') ||
         lower.contains('в волмарте') ||
         lower.contains('из волмарта') ||
         lower.contains('walmart')) {
       store = StoreType.walmart;
-      workingText = workingText.replaceAll(
-        RegExp(
-            r'(?:^|\s)(?:в\s+|из\s+)?(?:волмарте|волмарт|воллмарт|walmart)(?:$|\s|[.,;])',
-            caseSensitive: false),
-        ' ',
-      );
+      workingText = workingText.replaceAll(_walmartRegex, ' ');
     } else if (lower.contains('другой') ||
         lower.contains('другом') ||
         lower.contains('в другом') ||
@@ -202,33 +247,11 @@ class VoiceItemParser {
         lower.contains('на рынке') ||
         lower.contains('other')) {
       store = StoreType.other;
-      workingText = workingText.replaceAll(
-        RegExp(
-            r'(?:^|\s)(?:в\s+|на\s+)?(?:другой|другом|рынке|рынок|other)(?:$|\s|[.,;])',
-            caseSensitive: false),
-        ' ',
-      );
+      workingText = workingText.replaceAll(_otherStoreRegex, ' ');
     }
 
     // 3. Определение цены (Price)
-    final priceRegexRuComplex = RegExp(
-      r'(?:^|\s)(?:по|за|цена|стоимость|стоят|стоит|price|for)?\s*(\d+)\s*(?:руб(?:лей|ля|ь)?|р\.?|₽)\s*(\d{1,2})\s*(?:коп(?:еек|ейки)?|к\.?)(?:$|\s|[.,;])',
-      caseSensitive: false,
-    );
-    final priceRegex1 = RegExp(
-      r'(?:^|\s)(?:по|за|цена|стоимость|стоят|стоит|for|price|at)\s*[\$₽]?\s*(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ь)?|р\.?|₽|usd|\$|доллар(?:ов|а)?|bucks?|dollars?)?(?:$|\s|[.,;])',
-      caseSensitive: false,
-    );
-    final priceRegex2 = RegExp(
-      r'(?:^|\s)(\d+(?:[.,]\d+)?)\s*(?:руб(?:лей|ля|ь)?|р(?=$|\s|[.,;])|₽|usd|\$|доллар(?:ов|а)?|bucks?|dollars?)(?:$|\s|[.,;])',
-      caseSensitive: false,
-    );
-    final priceRegexDollarPrefix = RegExp(
-      r'(?:^|\s)\$\s*(\d+(?:[.,]\d+)?)(?:$|\s|[.,;])',
-      caseSensitive: false,
-    );
-
-    Match? complexPriceMatch = priceRegexRuComplex.firstMatch(workingText);
+    Match? complexPriceMatch = _priceRuComplexRegex.firstMatch(workingText);
     if (complexPriceMatch != null) {
       final rub = double.tryParse(complexPriceMatch.group(1) ?? '0') ?? 0;
       final kop = double.tryParse(complexPriceMatch.group(2) ?? '0') ?? 0;
@@ -236,7 +259,7 @@ class VoiceItemParser {
       workingText = workingText.replaceRange(
           complexPriceMatch.start, complexPriceMatch.end, ' ');
     } else {
-      Match? priceMatch = priceRegex1.firstMatch(workingText);
+      Match? priceMatch = _priceRegex1.firstMatch(workingText);
       if (priceMatch != null) {
         final rawVal = priceMatch.group(1)?.replaceAll(',', '.');
         if (rawVal != null) {
@@ -245,7 +268,7 @@ class VoiceItemParser {
               workingText.replaceRange(priceMatch.start, priceMatch.end, ' ');
         }
       } else {
-        priceMatch = priceRegex2.firstMatch(workingText);
+        priceMatch = _priceRegex2.firstMatch(workingText);
         if (priceMatch != null) {
           final rawVal = priceMatch.group(1)?.replaceAll(',', '.');
           if (rawVal != null) {
@@ -254,7 +277,7 @@ class VoiceItemParser {
                 workingText.replaceRange(priceMatch.start, priceMatch.end, ' ');
           }
         } else {
-          priceMatch = priceRegexDollarPrefix.firstMatch(workingText);
+          priceMatch = _priceDollarPrefixRegex.firstMatch(workingText);
           if (priceMatch != null) {
             final rawVal = priceMatch.group(1)?.replaceAll(',', '.');
             if (rawVal != null) {
@@ -268,17 +291,8 @@ class VoiceItemParser {
     }
 
     // 4. Определение количества и единиц измерения (Quantity & Units)
-    // Шаблон единиц без \b, которые ломают кириллицу
-    const unitRegexPattern =
-        r'(?:шт(?:ук[аи]?|уки|ек)?|пач(?:ка|ки|ек|ок|ку)?|упаков(?:ка|ки|ок|ку)?|бутыл(?:ка|ки|ок|ку)?|бан(?:ка|ки|ок|очек|ку)?|короб(?:ка|ки|ок|ку)?|булк(?:а|и|у|ек)?|бухан(?:ка|ки|ку|ок)?|пакет(?:а|ов|ик|ика)?|кг|килограмм(?:а|ов)?|гр|грамм(?:а|ов)?|литр(?:а|ов)?|л|packs?|items?|bottles?|cans?|boxes?|kg|lbs?|oz|pcs)';
-
     // А. Цифровые числительные: "2 шт", "3 пачки", "5 кг", "10"
-    final qtyDigitRegex = RegExp(
-      r'(?:^|\s)(\d+)\s*(' + unitRegexPattern + r')?(?:$|\s|[.,;])',
-      caseSensitive: false,
-    );
-
-    final digitMatch = qtyDigitRegex.firstMatch(workingText);
+    final digitMatch = _qtyDigitRegex.firstMatch(workingText);
     if (digitMatch != null) {
       final numStr = digitMatch.group(1);
       final rawUnit = digitMatch.group(2);
@@ -295,7 +309,7 @@ class VoiceItemParser {
       }
     } else {
       // Б. Составные текстовые числительные (например: "двадцать пять", "пару банок кофе")
-      final words = workingText.split(RegExp(r'\s+'));
+      final words = workingText.split(_whitespaceRegex);
       int compoundSum = 0;
       int consumedWordsCount = 0;
       int startIndex = -1;
@@ -329,27 +343,15 @@ class VoiceItemParser {
     }
 
     // 5. Очистка вводных служебных слов и команд
-    workingText = workingText.replaceAll(
-      RegExp(
-        r'(?:^|\s)(?:купить|добавить|надо|нужно|возьми|взять|выбрать|запиши|в\s+список|пожалуйста|хочу|принеси|buy|add|need|please|to\s+list|get|take|pick|choose)(?:$|\s|[.,;])',
-        caseSensitive: false,
-      ),
-      ' ',
-    );
+    workingText = workingText.replaceAll(_commandWordsRegex, ' ');
 
     // Удаляем лишние служебные предлоги ("в", "по", "за", "из", "of", "from", "at")
-    workingText = workingText.replaceAll(
-      RegExp(
-        r'(?:^|\s)(?:в|на|из|по|за|для|of|from|at|in|for)(?:$|\s)',
-        caseSensitive: false,
-      ),
-      ' ',
-    );
+    workingText = workingText.replaceAll(_prepositionsRegex, ' ');
 
     // 6. Очистка названия и интеллектуальная лемматизация
     String name = workingText
-        .replaceAll(RegExp(r'[,;.!?]+'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(_punctuationRegex, ' ')
+        .replaceAll(_whitespaceRegex, ' ')
         .trim();
 
     if (name.isNotEmpty) {
@@ -414,12 +416,7 @@ class VoiceItemParser {
     }
 
     // 2. Первичное разделение по явным пунктуационным и союзным разделителям
-    final primarySegments = transcript.split(
-      RegExp(
-        r'(?:\r?\n|;|\s+(?:и|а\s+также|еще\s+и|еще|плюс|and|also|plus)\s+|,\s*)',
-        caseSensitive: false,
-      ),
-    );
+    final primarySegments = transcript.split(_primarySplitRegex);
 
     // 3. Вторичное интеллектуальное разделение сплошной диктовки без пунктуации
     final List<String> refinedSegments = [];
@@ -435,10 +432,7 @@ class VoiceItemParser {
       final trimmed = seg.trim();
       if (trimmed.isNotEmpty) {
         // Очищаем сегмент от остаточных вводных союзов
-        final cleanSeg = trimmed.replaceAll(
-          RegExp(r'^(?:и|а\s+также|еще|плюс|and|also)\s+', caseSensitive: false),
-          '',
-        ).trim();
+        final cleanSeg = trimmed.replaceAll(_leadingConjunctionRegex, '').trim();
 
         if (cleanSeg.isNotEmpty) {
           final parsed = parseLocal(cleanSeg);
@@ -458,7 +452,7 @@ class VoiceItemParser {
 
   /// Интеллектуальное разделение сплошной диктовки без знаков препинания на отдельные товары.
   static List<String> _splitContinuousSegments(String text) {
-    final words = text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final words = text.split(_whitespaceRegex).where((w) => w.isNotEmpty).toList();
     if (words.length <= 1) return [text];
 
     final List<String> segments = [];
@@ -608,7 +602,11 @@ class VoiceItemParser {
         }
       }
     } catch (e) {
-      debugPrint('Cloud parseVoiceItems fallback: $e');
+      AppLogger.warning(
+        'Cloud parseVoiceItems fallback',
+        tag: 'VoiceItemParser',
+        error: e,
+      );
     }
 
     return parseMultiple(clean);

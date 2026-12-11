@@ -8,8 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/localization/locale_provider.dart';
 import '../../../components/popovers/notion_anchored_popover.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
+import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 class _LanguageOption {
   const _LanguageOption({
@@ -58,7 +60,7 @@ void showLanguagePickerSheet(
   showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'LanguagePickerPopover',
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: buttonOffset != null
         ? Colors.transparent
         : Colors.black.withValues(alpha: 0.18),
@@ -153,6 +155,7 @@ Widget _buildLanguagePopoverCard({
         ),
       ];
 
+      final colors = AppThemeColors.of(context);
       return Material(
         color: Colors.transparent,
         child: Container(
@@ -160,30 +163,32 @@ Widget _buildLanguagePopoverCard({
           constraints:
               maxHeight != null ? BoxConstraints(maxHeight: maxHeight) : null,
           decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(10),
+            color: colors.background,
+            borderRadius: AppRadius.buttonBorder,
             border: Border.all(
-              color: AppColors.outlineVariant,
+              color: colors.outlineVariant,
               width: 1.0,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
+                color: Colors.black
+                    .withValues(alpha: colors.isDark ? 0.36 : 0.12),
                 blurRadius: 18,
                 offset: const Offset(0, 6),
               ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AppRadius.buttonBorder,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final option in options)
                     _buildLanguageOptionRow(
+                      context: context,
                       onClose: onClose,
                       ref: ref,
                       option: option,
@@ -200,14 +205,16 @@ Widget _buildLanguagePopoverCard({
 }
 
 Widget _buildLanguageOptionRow({
+  required BuildContext context,
   required VoidCallback onClose,
   required WidgetRef ref,
   required _LanguageOption option,
   required bool isSelected,
 }) {
+  final colors = AppThemeColors.of(context);
   return InkWell(
     splashColor: Colors.transparent,
-    highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
+    highlightColor: colors.outlineVariant.withValues(alpha: 0.15),
     onTap: () {
       unawaited(HapticFeedback.selectionClick());
       onClose();
@@ -218,7 +225,10 @@ Widget _buildLanguageOptionRow({
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
         child: Row(
         children: [
           SizedBox(
@@ -229,8 +239,8 @@ Widget _buildLanguageOptionRow({
                       option.icon,
                       size: 16,
                       color: isSelected
-                          ? AppColors.primary
-                          : AppColors.textSecondary,
+                          ? colors.primaryAccent
+                          : colors.textSecondary,
                     )
                   : Text(
                       option.badgeText ?? '',
@@ -238,13 +248,13 @@ Widget _buildLanguageOptionRow({
                         fontWeight: FontWeight.w700,
                         fontSize: 11,
                         color: isSelected
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
+                            ? colors.primaryAccent
+                            : colors.textSecondary,
                       ),
                     ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,15 +265,15 @@ Widget _buildLanguageOptionRow({
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
                     color: isSelected
-                        ? AppColors.primary
-                        : AppColors.textPrimary,
+                        ? colors.primaryAccent
+                        : colors.textPrimary,
                   ),
                 ),
                 Text(
                   option.description,
                   style: AppTextStyles.bodySecondary.copyWith(
                     fontSize: 11,
-                    color: AppColors.textTertiary,
+                    color: colors.textTertiary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -272,10 +282,10 @@ Widget _buildLanguageOptionRow({
             ),
           ),
           if (isSelected) ...[
-            const SizedBox(width: 8),
-            const Icon(
+            const SizedBox(width: AppSpacing.sm),
+            Icon(
               Icons.check_rounded,
-              color: AppColors.primary,
+              color: colors.primaryAccent,
               size: 16,
             ),
           ],

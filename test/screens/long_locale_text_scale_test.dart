@@ -914,7 +914,7 @@ void main() {
   });
 
   testWidgets(
-      'Single custom store heals orphaned custom storeKey when renames history is empty',
+      'Single custom store preserves historical storeKey when renames history is empty',
       (tester) async {
     SharedPreferences.setMockInitialValues({
       'pref_custom_stores': ['МагНовый'],
@@ -982,8 +982,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('МагНовый'), findsNWidgets(3));
-    expect(find.text('МагСтарый'), findsNothing);
+    expect(find.text('МагСтарый'), findsNWidgets(3));
+    expect(find.text('МагНовый'), findsNothing);
   });
 
   testWidgets(

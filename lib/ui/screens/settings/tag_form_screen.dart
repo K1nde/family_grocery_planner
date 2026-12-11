@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,19 +7,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/tags/models/item_tag.dart';
 import '../../../features/tags/providers/tags_provider.dart';
-import '../../components/buttons/springy_button.dart';
+import '../../components/buttons/app_button.dart';
+import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/app_text_field.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 
 /// Модальный экран создания и редактирования тега / категории в стиле Notion (Modal Page Sheet).
 /// Выезжает снизу с понятной структурой свойств и прижатой кнопкой действия,
 /// полностью повторяя дизайн-паттерн экрана добавления товара.
 class TagFormScreen extends ConsumerStatefulWidget {
+  static const int maxTagNameLength = 20;
+
   const TagFormScreen({
     super.key,
     this.initialTag,
@@ -58,8 +63,16 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
   late int _selectedColorValue;
   String? _errorText;
   bool _isSaving = false;
+  bool _allowPop = false;
+
+  late final String _baselineName;
+  late final int _baselineColorValue;
 
   bool get _isEditing => widget.initialTag != null;
+
+  bool get _hasUnsavedChanges =>
+      _nameController.text != _baselineName ||
+      _selectedColorValue != _baselineColorValue;
 
   @override
   void initState() {
@@ -71,6 +84,8 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
     _selectedColorValue = ItemTag.normalizeColorValue(
       widget.initialTag?.colorValue ?? ItemTag.presetColorValues.first,
     );
+    _baselineName = initialName;
+    _baselineColorValue = _selectedColorValue;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -97,7 +112,7 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
       return;
     }
 
-    if (name.length > 8) {
+    if (name.length > TagFormScreen.maxTagNameLength) {
       setState(() {
         _errorText = context.l10n.tagNameTooLongError;
       });
@@ -122,23 +137,37 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
       }
 
       setState(() => _isSaving = true);
-      await ref.read(customTagsProvider.notifier).updateTag(
+      try {
+        await ref.read(customTagsProvider.notifier).updateTag(
+              ItemTag(
+                id: oldTag.id,
+                name: name,
+                colorValue: _selectedColorValue,
+              ),
+            );
+
+        if (mounted) {
+          _allowPop = true;
+          Navigator.of(context).pop(
             ItemTag(
               id: oldTag.id,
               name: name,
               colorValue: _selectedColorValue,
             ),
           );
-
-      if (mounted) {
-        showAppSnackBar(context, context.l10n.tagUpdated(name));
-        Navigator.of(context).pop(
-          ItemTag(
-            id: oldTag.id,
-            name: name,
-            colorValue: _selectedColorValue,
-          ),
-        );
+        }
+      } catch (_) {
+        if (mounted) {
+          showAppSnackBar(
+            context,
+            context.l10n.somethingWentWrong,
+            isError: true,
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isSaving = false);
+        }
       }
     } else {
       final isDuplicate = tags.any(
@@ -153,25 +182,76 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
       }
 
       setState(() => _isSaving = true);
-      await ref.read(customTagsProvider.notifier).addTag(
-            name,
-            _selectedColorValue,
-          );
+      try {
+        await ref.read(customTagsProvider.notifier).addTag(
+              name,
+              _selectedColorValue,
+            );
 
+        if (mounted) {
+          final createdTag = ref
+              .read(customTagsProvider)
+              .where((t) => t.name.toLowerCase() == name.toLowerCase())
+              .firstOrNull;
+          _allowPop = true;
+          Navigator.of(context).pop(
+            createdTag ??
+                ItemTag(
+                  id: DateTime.now().millisecondsSinceEpoch.toString(),
+                  name: name,
+                  colorValue: _selectedColorValue,
+                ),
+          );
+        }
+      } catch (_) {
+        if (mounted) {
+          showAppSnackBar(
+            context,
+            context.l10n.somethingWentWrong,
+            isError: true,
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isSaving = false);
+        }
+      }
+    }
+  }
+
+  Future<void> _confirmAndDelete() async {
+    final tag = widget.initialTag;
+    if (tag == null || _isSaving) return;
+
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: context.l10n.delete,
+      message: context.l10n.deleteTagConfirm(tag.name),
+      confirmLabel: context.l10n.delete,
+      cancelLabel: context.l10n.cancel,
+      isDestructive: true,
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isSaving = true);
+    try {
+      await ref.read(customTagsProvider.notifier).deleteTag(tag.id);
       if (mounted) {
-        showAppSnackBar(context, context.l10n.tagAdded(name));
-        final createdTag = ref
-            .read(customTagsProvider)
-            .where((t) => t.name.toLowerCase() == name.toLowerCase())
-            .firstOrNull;
-        Navigator.of(context).pop(
-          createdTag ??
-              ItemTag(
-                id: DateTime.now().millisecondsSinceEpoch.toString(),
-                name: name,
-                colorValue: _selectedColorValue,
-              ),
+        _allowPop = true;
+        Navigator.of(context).pop(null);
+      }
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          context.l10n.somethingWentWrong,
+          isError: true,
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
       }
     }
   }
@@ -186,7 +266,7 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
           height: 52,
           decoration: BoxDecoration(
             color: currentColor.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AppRadius.buttonBorder,
             border: Border.all(
               color: currentColor.withValues(alpha: 0.35),
               width: 1.0,
@@ -206,9 +286,9 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
             variant: AppTextFieldVariant.title,
             controller: _nameController,
             focusNode: _nameFocusNode,
-            maxLength: 8,
+            maxLength: TagFormScreen.maxTagNameLength,
             inputFormatters: [
-              LengthLimitingTextInputFormatter(8),
+              LengthLimitingTextInputFormatter(TagFormScreen.maxTagNameLength),
             ],
             hintText: context.l10n.tagNameLabel,
             errorText: _errorText,
@@ -224,22 +304,47 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
     );
   }
 
+  Future<void> _handleCloseAttempt() async {
+    if (_isSaving) return;
+    if (!_hasUnsavedChanges) {
+      if (mounted) {
+        _allowPop = true;
+        Navigator.of(context).pop();
+      }
+      return;
+    }
+
+    final shouldDiscard = await showAppConfirmDialog(
+      context,
+      title: context.l10n.unsavedChangesTitle,
+      message: context.l10n.unsavedChangesMessage,
+      confirmLabel: context.l10n.discardChangesButton,
+      cancelLabel: context.l10n.keepEditingButton,
+      isDestructive: true,
+    );
+    if (shouldDiscard == true && mounted) {
+      _allowPop = true;
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    final colors = AppThemeColors.of(context);
+    final scaffold = Scaffold(
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: colors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             size: 18,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           ),
           tooltip: context.l10n.cancel,
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _handleCloseAttempt,
         ),
         titleSpacing: 0,
         title: Text(
@@ -253,12 +358,24 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
+        actions: [
+          if (_isEditing)
+            IconButton(
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 20,
+                color: colors.error,
+              ),
+              tooltip: context.l10n.delete,
+              onPressed: _isSaving ? null : _confirmAndDelete,
+            ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
           child: Divider(
             height: 1,
             thickness: 1,
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
           ),
         ),
       ),
@@ -292,7 +409,7 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
                       style: AppTextStyles.labelSmall.copyWith(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -301,10 +418,10 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
+                        color: colors.surface,
+                        borderRadius: AppRadius.mediumBorder,
                         border: Border.all(
-                          color: AppColors.outlineVariant,
+                          color: colors.outlineVariant,
                           width: 1.0,
                         ),
                       ),
@@ -321,8 +438,11 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
                                 physics: const NeverScrollableScrollPhysics(),
                                 itemCount: ItemTag.presetColorValues.length,
                                 gridDelegate:
-                                    const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 7,
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount:
+                                      MediaQuery.sizeOf(context).width <= 360
+                                          ? 5
+                                          : 7,
                                   crossAxisSpacing: 8,
                                   mainAxisSpacing: 10,
                                   childAspectRatio: 1,
@@ -333,41 +453,49 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
                                   final isSelected =
                                       _selectedColorValue == colorValue;
                                   final color = Color(colorValue);
-                                  return InkWell(
-                                    splashColor: Colors.transparent,
-                                    highlightColor: Colors.transparent,
-                                    borderRadius: BorderRadius.circular(20),
-                                    onTap: () {
-                                      setState(() {
-                                        _selectedColorValue = colorValue;
-                                      });
-                                      HapticFeedback.selectionClick();
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(2.5),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: isSelected
-                                              ? AppColors.textPrimary
-                                              : Colors.transparent,
-                                          width: 1.8,
-                                        ),
-                                      ),
-                                      child: DecoratedBox(
+                                  return Semantics(
+                                    button: true,
+                                    selected: isSelected,
+                                    label: context.l10n.tagColorOptionSemantics(
+                                      index + 1,
+                                    ),
+                                    excludeSemantics: true,
+                                    child: InkWell(
+                                      splashColor: Colors.transparent,
+                                      highlightColor: Colors.transparent,
+                                      borderRadius: AppRadius.pillBorder,
+                                      onTap: () {
+                                        setState(() {
+                                          _selectedColorValue = colorValue;
+                                        });
+                                        HapticFeedback.selectionClick();
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.all(2.5),
                                         decoration: BoxDecoration(
-                                          color: color,
                                           shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? colors.textPrimary
+                                                : Colors.transparent,
+                                            width: 1.8,
+                                          ),
                                         ),
-                                        child: isSelected
-                                            ? const Center(
-                                                child: Icon(
-                                                  Icons.check_rounded,
-                                                  size: 15,
-                                                  color: Colors.white,
-                                                ),
-                                              )
-                                            : null,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: color,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: isSelected
+                                              ? const Center(
+                                                  child: Icon(
+                                                    Icons.check_rounded,
+                                                    size: 15,
+                                                    color: Colors.white,
+                                                  ),
+                                                )
+                                              : null,
+                                        ),
                                       ),
                                     ),
                                   );
@@ -376,50 +504,62 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          const Divider(
+                          Divider(
                             height: 1,
                             thickness: 1,
-                            color: AppColors.outlineVariant,
+                            color: colors.outlineVariant,
                           ),
                           const SizedBox(height: 12),
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.remove_red_eye_outlined,
                                 size: 16,
-                                color: AppColors.textTertiary,
+                                color: colors.textTertiary,
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                context.l10n.tagPreviewLabel,
-                                style: AppTextStyles.bodySecondary.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
+                              Expanded(
+                                child: Text(
+                                  context.l10n.tagPreviewLabel,
+                                  style: AppTextStyles.bodySecondary.copyWith(
+                                    color: colors.textSecondary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Color(_selectedColorValue)
-                                      .withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  _nameController.text.trim().isEmpty
-                                      ? context.l10n.tagLabel
-                                      : _nameController.text.trim(),
-                                  style: AppTextStyles.labelMedium.copyWith(
-                                    color: Color(_selectedColorValue),
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Builder(
+                                  builder: (context) {
+                                    final previewPalette =
+                                        colors.resolveTagColors(
+                                      Color(_selectedColorValue),
+                                    );
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: previewPalette.background,
+                                        borderRadius: AppRadius.xsBorder,
+                                      ),
+                                      child: Text(
+                                        _nameController.text.trim().isEmpty
+                                            ? context.l10n.tagLabel
+                                            : _nameController.text.trim(),
+                                        style: AppTextStyles.labelMedium
+                                            .copyWith(
+                                          color: previewPalette.foreground,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 12,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    );
+                                  },
                                 ),
                               ),
                             ],
@@ -433,63 +573,17 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
             ),
 
             // Фиксированная нижняя контрастная кнопка действия
-            Container(
+            Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: AppColors.outlineVariant,
-                    width: 1.0,
-                  ),
-                ),
-              ),
-              child: SpringyButton(
-                scaleDown: 0.98,
-                onTap: _save,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  decoration: const BoxDecoration(
-                    color: AppColors.textPrimary,
-                    borderRadius: AppRadius.mediumBorder,
-                  ),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: _isSaving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
-                          ),
-                        )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              _isEditing
-                                  ? Icons.check_rounded
-                                  : Icons.add_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _isEditing
-                                  ? context.l10n.saveAction
-                                  : context.l10n.addCustomTag,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
+              child: AppButton(
+                label: _isEditing
+                    ? context.l10n.saveAction
+                    : context.l10n.addCustomTag,
+                icon: _isEditing ? Icons.check_rounded : Icons.add_rounded,
+                variant: AppButtonVariant.obsidian,
+                isLoading: _isSaving,
+                expand: true,
+                onPressed: _save,
               ),
             ),
           ],
@@ -498,5 +592,21 @@ class _TagFormScreenState extends ConsumerState<TagFormScreen> {
     ),
   ),
 );
+
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _nameController,
+      child: scaffold,
+      builder: (context, _, child) {
+        return PopScope(
+          canPop: _allowPop || !_hasUnsavedChanges,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && !_allowPop) {
+              unawaited(_handleCloseAttempt());
+            }
+          },
+          child: child!,
+        );
+      },
+    );
   }
 }

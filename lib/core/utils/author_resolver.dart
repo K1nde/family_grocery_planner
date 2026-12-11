@@ -44,3 +44,87 @@ int resolveItemAuthorAvatarIndex({
   // 3. Fallback
   return item.authorAvatarIndex ?? currentUser?.avatarIndex ?? 0;
 }
+
+/// Кэшированный O(1) резолвер индекса аватара автора товара.
+/// Повторяет приоритеты [resolveItemAuthorAvatarIndex] без линейного скана списка семьи на каждый элемент.
+class AuthorAvatarLookup {
+  AuthorAvatarLookup({
+    required this.currentUser,
+    required List<Map<String, dynamic>> familyMembers,
+  })  : _currentDisplayName = resolveDisplayName(currentUser),
+        _memberAvatarByKey = _buildMemberMap(familyMembers);
+
+  final UserProfile? currentUser;
+  final String _currentDisplayName;
+  final Map<String, int> _memberAvatarByKey;
+
+  static Map<String, int> _buildMemberMap(
+    List<Map<String, dynamic>> familyMembers,
+  ) {
+    if (familyMembers.isEmpty) return const <String, int>{};
+    final map = <String, int>{};
+    for (final member in familyMembers) {
+      final mDisplayName = member['displayName'] as String?;
+      final mEmail = member['email'] as String? ?? '';
+      final mUid = member['uid'] as String? ?? '';
+      final memberName = (mDisplayName != null && mDisplayName.isNotEmpty)
+          ? mDisplayName
+          : (mEmail.isNotEmpty ? mEmail.split('@').first : '');
+      final avatarIdx = (member['avatarIndex'] as num?)?.toInt() ?? 0;
+
+      if (memberName.isNotEmpty) {
+        map.putIfAbsent(memberName, () => avatarIdx);
+      }
+      if (mEmail.isNotEmpty) {
+        map.putIfAbsent(mEmail, () => avatarIdx);
+      }
+      if (mUid.isNotEmpty) {
+        map.putIfAbsent(mUid, () => avatarIdx);
+      }
+    }
+    return map;
+  }
+
+  /// Возвращает актуальный индекс аватара автора для [item].
+  int resolve(ShoppingItem item) {
+    final user = currentUser;
+    if (user != null &&
+        (item.addedBy == _currentDisplayName ||
+            item.addedBy == user.email ||
+            item.addedBy == user.uid ||
+            item.addedBy == 'User')) {
+      return user.avatarIndex ?? 0;
+    }
+
+    final memberAvatar = _memberAvatarByKey[item.addedBy];
+    if (memberAvatar != null) {
+      return memberAvatar;
+    }
+
+    return item.authorAvatarIndex ?? user?.avatarIndex ?? 0;
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! AuthorAvatarLookup) return false;
+    if (currentUser != other.currentUser ||
+        _currentDisplayName != other._currentDisplayName ||
+        _memberAvatarByKey.length != other._memberAvatarByKey.length) {
+      return false;
+    }
+    for (final entry in _memberAvatarByKey.entries) {
+      if (other._memberAvatarByKey[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        currentUser,
+        _currentDisplayName,
+        Object.hashAllUnordered(
+          _memberAvatarByKey.entries.map((e) => Object.hash(e.key, e.value)),
+        ),
+      );
+}

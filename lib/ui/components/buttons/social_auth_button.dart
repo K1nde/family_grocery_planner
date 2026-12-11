@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 import 'springy_button.dart';
 
 class SocialAuthButton extends StatelessWidget {
@@ -11,7 +12,7 @@ class SocialAuthButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.minHeight = 38,
+    this.minHeight = 44,
     this.padding = const EdgeInsets.symmetric(
       horizontal: 12,
       vertical: 7,
@@ -26,31 +27,31 @@ class SocialAuthButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: SpringyButton(
-        scaleDown: 0.97,
-        onTap: onTap,
-        child: Container(
-          constraints: BoxConstraints(minHeight: minHeight),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: AppColors.outlineVariant,
-              width: 1.0,
-            ),
+    final colors = AppThemeColors.of(context);
+    return SpringyButton(
+      semanticLabel: label,
+      scaleDown: 0.97,
+      onTap: onTap,
+      child: Container(
+        constraints: BoxConstraints(minHeight: minHeight),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: AppRadius.smallBorder,
+          border: Border.all(
+            color: colors.outlineVariant,
+            width: 1.0,
           ),
-          child: Padding(
-            padding: padding,
+        ),
+        child: Padding(
+          padding: padding,
+          child: ExcludeSemantics(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
                   icon,
                   size: icon == Icons.g_mobiledata ? 20 : 16,
-                  color: AppColors.textPrimary,
+                  color: colors.textPrimary,
                 ),
                 const SizedBox(width: AppSpacing.xs + 2),
                 Flexible(
@@ -59,7 +60,7 @@ class SocialAuthButton extends StatelessWidget {
                     style: AppTextStyles.authSocialButton.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.textPrimary,
+                      color: colors.textPrimary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

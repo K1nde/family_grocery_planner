@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/stream_extensions.dart';
 import '../../../models/family_event.dart';
 import '../../../models/shopping_item.dart';
 import '../../auth/providers/auth_providers.dart';
@@ -55,6 +56,7 @@ class FamilyActivityRepository {
       authorName: authorName,
       authorAvatarIndex: authorAvatarIndex,
       type: FamilyEventType.itemAdded,
+      listId: item.listId,
       itemId: item.id,
       itemTitle: item.name,
       details: '${item.quantity}',
@@ -66,6 +68,7 @@ class FamilyActivityRepository {
   Future<void> logItemDeleted({
     required String familyId,
     required String itemName,
+    String? listId,
     required String authorId,
     required String authorName,
     required int authorAvatarIndex,
@@ -77,6 +80,7 @@ class FamilyActivityRepository {
       authorName: authorName,
       authorAvatarIndex: authorAvatarIndex,
       type: FamilyEventType.itemDeleted,
+      listId: listId,
       itemTitle: itemName,
       createdAt: DateTime.now(),
     );
@@ -97,6 +101,7 @@ class FamilyActivityRepository {
       authorName: authorName,
       authorAvatarIndex: authorAvatarIndex,
       type: FamilyEventType.itemEdited,
+      listId: item.listId,
       itemId: item.id,
       itemTitle: item.name,
       details: '${item.quantity}',
@@ -120,6 +125,7 @@ class FamilyActivityRepository {
       authorName: authorName,
       authorAvatarIndex: authorAvatarIndex,
       type: FamilyEventType.itemStatusChanged,
+      listId: item.listId,
       itemId: item.id,
       itemTitle: item.name,
       details: isDone ? 'purchased' : 'restored',
@@ -161,6 +167,10 @@ class FamilyActivityRepository {
       return snapshot.docs
           .map((doc) => FamilyEvent.fromMap(doc.id, doc.data()))
           .toList(growable: false);
-    }).handleError((_) => <FamilyEvent>[]);
+    }).onErrorReturnValue(
+      const <FamilyEvent>[],
+      logTag: 'FamilyActivity',
+      logMessage: 'streamRecentActivities failed',
+    );
   }
 }

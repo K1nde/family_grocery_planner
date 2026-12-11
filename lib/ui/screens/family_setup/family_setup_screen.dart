@@ -8,17 +8,19 @@ import '../../../core/utils/invite_link_parser.dart';
 import '../../../features/auth/controllers/auth_controller.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/auth/providers/pending_invite_provider.dart';
+import '../../../features/family/presentation/providers/family_providers.dart';
 import '../../../features/family/presentation/providers/family_setup_providers.dart';
+import '../../components/buttons/app_button.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/chips/app_segmented_control.dart';
 import '../../components/dialogs/confirm_dialog.dart';
-import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/app_text_field.dart';
 import '../../components/illustrations/mascot_illustration.dart';
 import '../../components/qr/notion_qr_scanner_dialog.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 
 enum FamilySetupMode { create, join }
 
@@ -41,7 +43,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
 
   FamilySetupMode _mode = FamilySetupMode.create;
   String? _serverError;
-  String? _lastAutoSubmittedCode;
+  bool _isHandlingBack = false;
 
   @override
   void initState() {
@@ -55,10 +57,6 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
     if (initialCode != null && initialCode.isNotEmpty) {
       _mode = FamilySetupMode.join;
       _inviteCodeController.text = initialCode;
-    }
-
-    if (deepLinkCode != null && deepLinkCode.length == 6) {
-      _scheduleAutoSubmit(deepLinkCode);
     }
   }
 
@@ -74,19 +72,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
         _inviteCodeController.text = nextCode;
         _serverError = null;
       });
-      if (nextCode.length == 6) {
-        _scheduleAutoSubmit(nextCode);
-      }
     }
-  }
-
-  void _scheduleAutoSubmit(String code) {
-    if (_lastAutoSubmittedCode == code) return;
-    _lastAutoSubmittedCode = code;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _submit();
-    });
   }
 
   @override
@@ -115,6 +101,27 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
       await ref.read(createFamilyProvider.notifier).createFamily(name);
     } else {
       final code = _inviteCodeController.text.trim().toUpperCase();
+      final existingFamilyId = ref.read(authStateProvider).value?.familyId;
+      if (existingFamilyId != null && existingFamilyId.isNotEmpty) {
+        final currentFamily = ref.read(currentFamilyProvider).value;
+        final isSameFamilyCode = currentFamily != null &&
+            currentFamily.inviteCode.trim().toUpperCase() == code;
+        if (!isSameFamilyCode) {
+          final isSoleMember =
+              currentFamily != null && currentFamily.memberIds.length <= 1;
+          final confirmed = await showAppConfirmDialog(
+            context,
+            title: context.l10n.switchFamilyDialogTitle,
+            message: isSoleMember
+                ? context.l10n.switchFamilySoleMemberMessage(code)
+                : context.l10n.switchFamilyMemberMessage(code),
+            confirmLabel: context.l10n.switchFamilyConfirm,
+            cancelLabel: context.l10n.cancel,
+            isDestructive: true,
+          );
+          if (confirmed != true || !mounted) return;
+        }
+      }
       await ref.read(joinFamilyProvider.notifier).joinFamily(code);
     }
   }
@@ -150,26 +157,32 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
   }
 
   Future<void> _handleBack() async {
-    final existingFamilyId = ref.read(authStateProvider).value?.familyId;
-    if (existingFamilyId != null && existingFamilyId.isNotEmpty) {
-      await ref.read(pendingInviteCodeProvider.notifier).clear();
-      if (mounted) {
-        context.go('/shopping-list');
+    if (_isHandlingBack) return;
+    _isHandlingBack = true;
+    try {
+      final existingFamilyId = ref.read(authStateProvider).value?.familyId;
+      if (existingFamilyId != null && existingFamilyId.isNotEmpty) {
+        await ref.read(pendingInviteCodeProvider.notifier).clear();
+        if (mounted) {
+          context.go('/shopping-list');
+        }
+        return;
       }
-      return;
-    }
 
-    final confirmed = await showAppConfirmDialog(
-      context,
-      title: context.l10n.signOutDialogTitle,
-      message: context.l10n.signOutDialogMessage,
-      confirmLabel: context.l10n.signOutConfirm,
-      cancelLabel: context.l10n.cancel,
-      isDestructive: true,
-    );
+      final confirmed = await showAppConfirmDialog(
+        context,
+        title: context.l10n.signOutDialogTitle,
+        message: context.l10n.signOutDialogMessage,
+        confirmLabel: context.l10n.signOutConfirm,
+        cancelLabel: context.l10n.cancel,
+        isDestructive: true,
+      );
 
-    if (confirmed == true && mounted) {
-      await ref.read(authControllerProvider.notifier).signOut();
+      if (confirmed == true && mounted) {
+        await ref.read(authControllerProvider.notifier).signOut();
+      }
+    } finally {
+      _isHandlingBack = false;
     }
   }
 
@@ -191,7 +204,6 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
     ref.listen<CreateFamilyState>(createFamilyProvider, (_, next) {
       if (next.error != null) {
         final msg = next.error!.localizedMessage(context.l10n);
-        showAppSnackBar(context, msg);
         setState(() => _serverError = msg);
       }
       if (next.createdFamily != null) {
@@ -203,7 +215,6 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
     ref.listen<JoinFamilyState>(joinFamilyProvider, (_, next) {
       if (next.error != null) {
         final msg = next.error!.localizedMessage(context.l10n);
-        showAppSnackBar(context, msg);
         setState(() => _serverError = msg);
       }
       if (next.joinedFamily != null) {
@@ -212,6 +223,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
       }
     });
 
+    final colors = AppThemeColors.of(context);
     final isCreateLoading = ref.watch(createFamilyProvider).isLoading;
     final isJoinLoading = ref.watch(joinFamilyProvider).isLoading;
     final isLoading = isCreateLoading || isJoinLoading;
@@ -225,14 +237,21 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
         ? 136.0
         : (screenSize.height < 700 ? 196.0 : 224.0);
     const topPadding = 12.0;
-    final bottomPadding = hasKeyboard ? bottomViewInset + 16.0 : 20.0;
-    final verticalPad = topPadding + bottomPadding;
+    const bottomPadding = 20.0;
+    const verticalPad = topPadding + bottomPadding;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
-        backgroundColor: AppColors.background,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleBack();
+        }
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: Scaffold(
+        backgroundColor: colors.background,
         body: SafeArea(
           child: Stack(
             children: [
@@ -317,7 +336,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                               fontSize: 21,
                                               fontWeight: FontWeight.w700,
                                               letterSpacing: -0.4,
-                                              color: AppColors.textPrimary,
+                                              color: colors.textPrimary,
                                             ),
                                           ),
                                           const SizedBox(height: 4),
@@ -340,7 +359,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                                           .authSubtitle
                                                           .copyWith(
                                                         fontSize: 13,
-                                                        color: AppColors
+                                                        color: colors
                                                             .textSecondary,
                                                         height: 1.4,
                                                       ),
@@ -359,8 +378,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                                     .authSubtitle
                                                     .copyWith(
                                                   fontSize: 13,
-                                                  color:
-                                                      AppColors.textSecondary,
+                                                  color: colors.textSecondary,
                                                   height: 1.4,
                                                 ),
                                               ),
@@ -407,7 +425,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                           .copyWith(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: AppColors.textSecondary,
+                                        color: colors.textSecondary,
                                       ),
                                     ),
                                     const SizedBox(height: 5),
@@ -447,7 +465,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                           .copyWith(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: AppColors.textSecondary,
+                                        color: colors.textSecondary,
                                       ),
                                     ),
                                     const SizedBox(height: 5),
@@ -482,10 +500,10 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                           tooltip: context.l10n.pasteAction,
                                           splashColor: Colors.transparent,
                                           highlightColor: Colors.transparent,
-                                          icon: const Icon(
+                                          icon: Icon(
                                             Icons.content_paste_rounded,
                                             size: 18,
-                                            color: AppColors.textSecondary,
+                                            color: colors.textSecondary,
                                           ),
                                           onPressed: isLoading
                                               ? null
@@ -514,74 +532,27 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                     Text(
                                       _serverError!,
                                       textAlign: TextAlign.center,
-                                      style: AppTextStyles.authError,
+                                      style: AppTextStyles.authError.copyWith(
+                                        color: colors.error,
+                                      ),
                                     ),
                                   ],
 
                                   const SizedBox(height: 16),
 
                                   // Кнопка CTA (Notion Obsidian) — всегда на одном уровне
-                                  SpringyButton(
+                                  AppButton(
                                     key: const ValueKey(
                                       'family_setup_primary_cta',
                                     ),
-                                    scaleDown: 0.97,
-                                    onTap: isLoading ? null : _submit,
-                                    child: Container(
-                                      height: 42,
-                                      decoration: BoxDecoration(
-                                        color: AppColors.textPrimary,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Center(
-                                        child: isLoading
-                                            ? const SizedBox(
-                                                height: 18,
-                                                width: 18,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                  valueColor:
-                                                      AlwaysStoppedAnimation<
-                                                          Color>(
-                                                    Colors.white,
-                                                  ),
-                                                ),
-                                              )
-                                            : Row(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                children: [
-                                                  Flexible(
-                                                    child: Text(
-                                                      isCreate
-                                                          ? context.l10n
-                                                              .createFamilyButton
-                                                          : context.l10n
-                                                              .joinFamilyButton,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: AppTextStyles
-                                                          .authButtonLabel
-                                                          .copyWith(
-                                                        color: Colors.white,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        fontSize: 14,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  const Icon(
-                                                    Icons.arrow_forward_rounded,
-                                                    color: Colors.white,
-                                                    size: 16,
-                                                  ),
-                                                ],
-                                              ),
-                                      ),
-                                    ),
+                                    label: isCreate
+                                        ? context.l10n.createFamilyButton
+                                        : context.l10n.joinFamilyButton,
+                                    icon: Icons.arrow_forward_rounded,
+                                    variant: AppButtonVariant.obsidian,
+                                    isLoading: isLoading,
+                                    expand: true,
+                                    onPressed: isLoading ? null : _submit,
                                   ),
 
                                   const SizedBox(height: 10),
@@ -607,11 +578,11 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                               vertical: 8,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: AppColors.surface,
+                                              color: colors.surface,
                                               borderRadius:
-                                                  BorderRadius.circular(8),
+                                                  AppRadius.smallBorder,
                                               border: Border.all(
-                                                color: AppColors.outlineVariant,
+                                                color: colors.outlineVariant,
                                                 width: 1.0,
                                               ),
                                             ),
@@ -619,10 +590,10 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                               mainAxisAlignment:
                                                   MainAxisAlignment.center,
                                               children: [
-                                                const Icon(
+                                                Icon(
                                                   Icons.qr_code_scanner_rounded,
                                                   size: 16,
-                                                  color: AppColors.textPrimary,
+                                                  color: colors.textPrimary,
                                                 ),
                                                 const SizedBox(width: 8),
                                                 Flexible(
@@ -635,8 +606,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                                                       fontSize: 13.5,
                                                       fontWeight:
                                                           FontWeight.w500,
-                                                      color:
-                                                          AppColors.textPrimary,
+                                                      color: colors.textPrimary,
                                                     ),
                                                     maxLines: 1,
                                                     overflow:
@@ -670,10 +640,10 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                   splashColor: Colors.transparent,
                   highlightColor: Colors.transparent,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.arrow_back_ios_new_rounded,
                     size: 18,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                   onPressed: _handleBack,
                 ),
@@ -682,6 +652,7 @@ class _FamilySetupScreenState extends ConsumerState<FamilySetupScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }

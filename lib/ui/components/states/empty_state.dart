@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 import '../buttons/app_button.dart';
 import '../illustrations/mascot_illustration.dart';
 
@@ -40,6 +40,7 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     Widget? visual;
     if (imageWidget != null) {
       visual = imageWidget;
@@ -61,7 +62,7 @@ class EmptyState extends StatelessWidget {
       visual = Icon(
         icon,
         size: 90,
-        color: AppColors.textPrimary,
+        color: colors.textPrimary,
       );
     }
 
@@ -82,7 +83,7 @@ class EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: AppTextStyles.headlineSmall.copyWith(
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
             if (message != null && message!.isNotEmpty) ...[
@@ -94,7 +95,7 @@ class EmptyState extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: AppTextStyles.bodyPrimary.copyWith(
                     fontWeight: FontWeight.w500,
-                    color: AppColors.textDark,
+                    color: colors.textDark,
                     height: 1.4,
                   ),
                 ),

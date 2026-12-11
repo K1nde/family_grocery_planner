@@ -9,8 +9,12 @@ import 'package:family_grocery_planner/features/recipes/models/parsed_recipe.dar
 import 'package:family_grocery_planner/l10n/app_localizations.dart';
 import 'package:family_grocery_planner/models/shopping_item.dart';
 import 'package:family_grocery_planner/models/shopping_list.dart';
+import 'package:family_grocery_planner/ui/components/app_top_bar.dart';
+import 'package:family_grocery_planner/ui/components/buttons/app_button.dart';
+import 'package:family_grocery_planner/ui/components/buttons/social_auth_button.dart';
 import 'package:family_grocery_planner/ui/components/cards/shopping_item_tile.dart';
 import 'package:family_grocery_planner/ui/components/cards/shopping_list_card.dart';
+import 'package:family_grocery_planner/ui/components/dialogs/confirm_dialog.dart';
 import 'package:family_grocery_planner/ui/components/fields/store_selector.dart';
 import 'package:family_grocery_planner/ui/screens/auth/auth_screen.dart';
 import 'package:family_grocery_planner/ui/screens/item_form/controllers/item_form_controller.dart';
@@ -470,6 +474,91 @@ void main() {
           greaterThanOrEqualTo(4.5),
           reason: 'dark textTertiary contrast on ${entry.key} must be >= 4.5:1',
         );
+      }
+    });
+
+    test('All 10 light Notion pastel pairs meet WCAG AA (>= 4.5:1) and checkbox borders meet 3:1', () {
+      const pairs = <String, ({Color fg, Color bg})>{
+        'notionWarmGrey': (fg: AppColors.notionWarmGrey, bg: AppColors.notionWarmGreyBg),
+        'notionGreen': (fg: AppColors.notionGreen, bg: AppColors.notionGreenBg),
+        'notionBlue': (fg: AppColors.notionBlue, bg: AppColors.notionBlueBg),
+        'notionPurple': (fg: AppColors.notionPurple, bg: AppColors.notionPurpleBg),
+        'notionYellow': (fg: AppColors.notionYellow, bg: AppColors.notionYellowBg),
+        'notionRed': (fg: AppColors.notionRed, bg: AppColors.notionRedBg),
+        'notionPink': (fg: AppColors.notionPink, bg: AppColors.notionPinkBg),
+        'notionBrown': (fg: AppColors.notionBrown, bg: AppColors.notionBrownBg),
+        'notionTeal': (fg: AppColors.notionTeal, bg: AppColors.notionTealBg),
+        'notionOrange': (fg: AppColors.notionOrange, bg: AppColors.notionOrangeBg),
+      };
+
+      for (final entry in pairs.entries) {
+        expect(
+          _wcagContrastRatio(entry.value.fg, entry.value.bg),
+          greaterThanOrEqualTo(4.5),
+          reason: '${entry.key} on paired background must be >= 4.5:1',
+        );
+        expect(
+          _wcagContrastRatio(entry.value.fg, AppColors.surface),
+          greaterThanOrEqualTo(4.5),
+          reason: '${entry.key} on white surface must be >= 4.5:1',
+        );
+      }
+
+      expect(
+        _wcagContrastRatio(AppColors.textTertiary, AppColors.surface),
+        greaterThanOrEqualTo(3.0),
+      );
+      expect(
+        _wcagContrastRatio(AppColors.textTertiary, AppColors.background),
+        greaterThanOrEqualTo(3.0),
+      );
+    });
+
+    testWidgets('Key interactive controls meet androidTapTargetGuideline & labeledTapTargetGuideline', (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          _wrapApp(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppTopBar(title: 'Список', onBack: () {}),
+                const SizedBox(height: 12),
+                AppButton(label: 'Сохранить', onPressed: () {}),
+                const SizedBox(height: 12),
+                SocialAuthButton(
+                  icon: Icons.g_mobiledata,
+                  label: 'Google',
+                  onTap: () {},
+                ),
+                const SizedBox(height: 12),
+                Builder(
+                  builder: (ctx) => AppButton(
+                    label: 'Диалог',
+                    onPressed: () {
+                      showAppConfirmDialog(
+                        ctx,
+                        title: 'Удалить',
+                        message: 'Точно?',
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+        await tester.tap(find.widgetWithText(AppButton, 'Диалог'));
+        await tester.pumpAndSettle();
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      } finally {
+        handle.dispose();
       }
     });
   });

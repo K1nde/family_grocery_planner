@@ -96,7 +96,7 @@
   "addItemTitle": "Добавить товар",
   "allStores": "Все магазины",
   "allStoresDescription": "Показать товары из всех магазинов",
-  "storeItemsCount": "{count, plural, =0{Нет товаров} one{1 товар} few{{count} товара} other{{count} товаров}}",
+  "storeItemsCount": "{count, plural, =0{Нет товаров} one{{count} товар} few{{count} товара} other{{count} товаров}}",
   "@storeItemsCount": {
     "placeholders": {
       "count": {
@@ -267,7 +267,7 @@
   "createFamilyTitle": "Создать семью",
   "inviteToFamilyTitle": "Пригласить в семью",
   "estimatedTotal": "Примерный итог",
-  "itemsWithoutPriceCount": "{count, plural, one{1 товар без цены и не влияет на итог.} few{{count} товара без цены и не влияют на итог.} other{{count} товаров без цены и не влияют на итог.}}",
+  "itemsWithoutPriceCount": "{count, plural, one{{count} товар без цены и не влияет на итог.} few{{count} товара без цены и не влияют на итог.} other{{count} товаров без цены и не влияют на итог.}}",
   "@itemsWithoutPriceCount": {
     "placeholders": {
       "count": {
@@ -291,7 +291,7 @@
   "somethingWentWrong": "Что-то пошло не так",
   "confirmLabel": "Подтвердить",
   "clearPurchasedDialogTitle": "Очистить купленные товары?",
-  "clearPurchasedDialogMessage": "{count, plural, one{1 купленный товар будет удален из списка.} few{{count} купленных товара будут удалены из списка.} other{{count} купленных товаров будут удалены из списка.}}",
+  "clearPurchasedDialogMessage": "{count, plural, one{{count} купленный товар будет удален из списка.} few{{count} купленных товара будут удалены из списка.} other{{count} купленных товаров будут удалены из списка.}}",
   "@clearPurchasedDialogMessage": {
     "placeholders": {
       "count": {
@@ -380,7 +380,7 @@
       }
     }
   },
-  "itemsAddedCount": "Добавлено товаров: {count}",
+  "itemsAddedCount": "{count, plural, one{Добавлен {count} товар} few{Добавлено {count} товара} many{Добавлено {count} товаров} other{Добавлено {count} товаров}}",
   "@itemsAddedCount": {
     "placeholders": {
       "count": {
@@ -416,7 +416,7 @@
   "barcodeSearchingBases": "Поиск в базах Kroger, Walmart и Open Food Facts...",
   "barcodeNotFoundDetails": "Товар не найден в каталогах магазинов. Вы можете ввести данные вручную.",
   "customSource": "Свой товар",
-  "itemsFoundCount": "{count, plural, one{Найден 1 товар} few{Найдено {count} товара} other{Найдено {count} товаров}}",
+  "itemsFoundCount": "{count, plural, one{Найден {count} товар} few{Найдено {count} товара} other{Найдено {count} товаров}}",
   "@itemsFoundCount": {
     "placeholders": {
       "count": {
@@ -425,7 +425,7 @@
     }
   },
   "allWillBeAdded": "Все будут добавлены",
-  "addAllItemsButton": "{count, plural, one{Добавить 1 товар} few{Добавить все {count} товара} other{Добавить все {count} товаров}}",
+  "addAllItemsButton": "{count, plural, one{Добавить {count} товар} few{Добавить все {count} товара} other{Добавить все {count} товаров}}",
   "@addAllItemsButton": {
     "placeholders": {
       "count": {
@@ -503,7 +503,7 @@
     }
   },
   "tagNameEmptyError": "Введите название тега",
-  "tagNameTooLongError": "Не более 8 символов",
+  "tagNameTooLongError": "Не более 20 символов",
   "tagAlreadyExists": "Тег с таким названием уже существует",
   "selectTagTitle": "Выберите тег",
   "createNewTagAction": "Создать новый тег",
@@ -1081,5 +1081,209 @@
   "currencyCnyName": "Китайский юань",
   "currencyJpyName": "Японская иена",
   "currencyChfName": "Швейцарский франк",
-  "currencyCadName": "Канадский доллар"
+  "currencyCadName": "Канадский доллар",
+  "invitePrivacyHiddenTitle": "Приглашение скрыто",
+  "switchFamilyDialogTitle": "Сменить семью?",
+  "switchFamilyMemberMessage": "Вступление по коду {code} выведет вас из текущей семьи и переключит на новую.",
+  "@switchFamilyMemberMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "switchFamilySoleMemberMessage": "Вы единственный участник текущей семьи. Вступление по коду {code} удалит текущую семью и переключит вас на новую.",
+  "@switchFamilySoleMemberMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "switchFamilyConfirm": "Сменить семью",
+  "openSettingsAction": "Открыть настройки",
+  "microphonePermissionDeniedError": "Нет доступа к микрофону. Разрешите микрофон и распознавание речи в настройках или введите товары текстом ниже.",
+  "voiceRecognitionUnavailableError": "Голосовой ввод недоступен на этом устройстве. Вы можете ввести товары текстом ниже.",
+  "cameraPermissionDeniedTitle": "Нужен доступ к камере",
+  "cameraPermissionDeniedBarcodeHint": "Разрешите доступ к камере в настройках или введите штрихкод вручную ниже.",
+  "cameraPermissionDeniedQrHint": "Разрешите доступ к камере в настройках, чтобы отсканировать QR-код приглашения.",
+  "cameraUnavailableError": "Камера недоступна на этом устройстве.",
+  "photoPermissionDeniedError": "Нет доступа к фото. Разрешите доступ к камере или галерее в настройках.",
+  "createListFailed": "Не удалось создать список",
+  "updateListFailed": "Не удалось обновить список",
+  "deleteListFailed": "Не удалось удалить список",
+  "defaultUserFallback": "Пользователь",
+  "storeNameTooLongError": "Максимум 24 символа",
+  "unsavedChangesTitle": "Несохранённые изменения",
+  "unsavedChangesMessage": "У вас есть несохранённые изменения. Выйти без сохранения?",
+  "discardChangesButton": "Выйти",
+  "keepEditingButton": "Остаться",
+  "pushNotificationsDisabledTitle": "Push-уведомления отключены",
+  "pushNotificationsDeniedSubtitle": "Разрешите уведомления в настройках устройства, чтобы получать их в фоне.",
+  "pushNotificationsPromptSubtitle": "Включите фоновые уведомления, чтобы не пропускать изменения списка в магазине.",
+  "enablePushNotificationsButton": "Включить",
+  "themeSettingTitle": "Оформление",
+  "themeSettingSubtitle": "Светлая, тёмная или системная",
+  "themeModeSystem": "Системная",
+  "themeModeSystemDescription": "Как на устройстве",
+  "themeModeLight": "Светлая",
+  "themeModeLightDescription": "Светлая тема в стиле Notion",
+  "themeModeDark": "Тёмная",
+  "themeModeDarkDescription": "Комфортная тёмная палитра",
+  "searchItemsTooltip": "Поиск товаров",
+  "searchItemsHint": "Поиск по списку...",
+  "clearSearchTooltip": "Очистить поиск",
+  "clearSearchAction": "Сбросить поиск",
+  "noSearchResultsTitle": "Ничего не найдено",
+  "noSearchResultsPrompt": "Попробуйте другой запрос или сбросьте поиск",
+  "frequentPurchasesSectionTitle": "Частые покупки",
+  "frequentPurchasesSubtitle": "Нажмите, чтобы добавить в список",
+  "frequentPurchaseAdded": "Добавлено: {name}",
+  "@frequentPurchaseAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "showMoreDaysAction": "Показать ещё ({count})",
+  "@showMoreDaysAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "loadMoreButton": "Загрузить ещё",
+  "splashProfileLoadError": "Не удалось загрузить профиль. Проверьте подключение и попробуйте снова.",
+  "routeNotFoundTitle": "Страница не найдена",
+  "routeNotFoundMessage": "Эта ссылка недействительна или больше недоступна.",
+  "goHomeButton": "На главную",
+  "torchTooltip": "Включить фонарик",
+  "archivedListBanner": "Этот список в архиве",
+  "resetFiltersAction": "Сбросить фильтры",
+  "settingsLoadError": "Не удалось загрузить настройки профиля. Проверьте подключение и попробуйте снова.",
+  "deleteAccountButton": "Удалить аккаунт",
+  "deleteAccountDialogTitle": "Удалить аккаунт?",
+  "deleteAccountDialogMessage": "Ваш профиль, настройки и учётная запись будут удалены навсегда. Если вы единственный участник семьи, все её списки и данные также будут удалены. Это действие нельзя отменить.",
+  "deleteAccountConfirmButton": "Удалить навсегда",
+  "deleteAccountPasswordPrompt": "Введите пароль для подтверждения удаления аккаунта",
+  "deleteAccountPasswordHint": "Текущий пароль",
+  "deleteAccountReauthButton": "Подтвердить и удалить",
+  "deleteAccountReauthCancelled": "Подтверждение отменено. Аккаунт не был удалён.",
+  "deleteAccountFailed": "Не удалось удалить аккаунт. Попробуйте ещё раз.",
+  "deleteAccountSuccess": "Ваш аккаунт удалён.",
+  "rotateInviteCodeButton": "Обновить код",
+  "rotateInviteCodeDialogTitle": "Обновить код приглашения?",
+  "rotateInviteCodeDialogMessage": "Старый код приглашения и QR-ссылка сразу перестанут работать. Текущие участники останутся в семье.",
+  "rotateInviteCodeConfirm": "Создать новый код",
+  "rotateInviteCodeSuccess": "Новый код приглашения: {code}",
+  "@rotateInviteCodeSuccess": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "rotateInviteCodeFailed": "Не удалось обновить код приглашения. Попробуйте ещё раз.",
+  "currencyChangeBudgetDialogTitle": "Сменить валюту семьи?",
+  "currencyChangeBudgetDialogMessage": "Цены товаров и текущий бюджет ({budget}) не будут автоматически пересчитаны в {currency}. Сбросить месячный бюджет или оставить текущее число?",
+  "@currencyChangeBudgetDialogMessage": {
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "currencyChangeResetBudgetAction": "Сбросить бюджет и сменить",
+  "currencyChangeKeepBudgetAction": "Оставить число и сменить",
+  "statsMixedCurrenciesNotice": "Несколько валют за период (без конвертации): {breakdown}",
+  "@statsMixedCurrenciesNotice": {
+    "placeholders": {
+      "breakdown": {
+        "type": "String"
+      }
+    }
+  },
+  "updateBudgetFailed": "Не удалось сохранить бюджет. Попробуйте ещё раз.",
+  "familyActionFailed": "Не удалось выполнить действие. Попробуйте ещё раз.",
+  "backButtonTooltip": "Назад",
+  "decreaseQuantityTooltip": "Уменьшить количество",
+  "increaseQuantityTooltip": "Увеличить количество",
+  "clearStoreTooltip": "Сбросить магазин",
+  "clearTagTooltip": "Сбросить тег",
+  "editListNameTooltip": "Переименовать список",
+  "inviteQrCodeSemantics": "QR-код приглашения в семью",
+  "avatarOptionSemantics": "Аватар {number}",
+  "@avatarOptionSemantics": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "tagColorOptionSemantics": "Цвет {number}",
+  "@tagColorOptionSemantics": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "verificationCodeFieldLabel": "6-значный код подтверждения",
+  "duplicateListAction": "Дублировать список",
+  "listCopyName": "{name} (копия)",
+  "@listCopyName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "listDuplicatedSuccess": "Список продублирован: {name}",
+  "@listDuplicatedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateListFailed": "Не удалось дублировать список",
+  "listActionsTooltip": "Действия со списком",
+  "exportChecklistAction": "Экспортировать чек-лист",
+  "checklistCopiedSuccess": "Чек-лист скопирован в буфер обмена",
+  "checklistEmptyExport": "В этом списке пока нет товаров",
+  "scanReceiptAction": "Сканировать чек (OCR)",
+  "receiptPickerTitle": "Сканировать чек",
+  "receiptPickerSubtitle": "Сфотографируйте или выберите чек, чтобы отметить покупки и заполнить цены",
+  "receiptFromCamera": "Сделать фото",
+  "receiptFromGallery": "Выбрать из галереи",
+  "receiptScanningStatus": "Распознаём чек...",
+  "receiptReviewTitle": "Товары из чека",
+  "receiptMatchedBadge": "В списке",
+  "receiptNewBadge": "Новый",
+  "receiptApplyButton": "Применить ({count})",
+  "@receiptApplyButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "receiptAppliedSuccess": "Обновлено: {updated}, добавлено: {added} из чека",
+  "@receiptAppliedSuccess": {
+    "placeholders": {
+      "updated": {
+        "type": "int"
+      },
+      "added": {
+        "type": "int"
+      }
+    }
+  },
+  "receiptEmptyError": "Не удалось распознать товары на чеке",
+  "receiptScanFailed": "Ошибка распознавания чека. Попробуйте более чёткое фото."
 }

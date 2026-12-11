@@ -95,8 +95,8 @@ final familyItemSuggestionsProvider =
     return defaultStaples;
   }
 
-  // Переиспользуем общий семейный стрим товаров без дублирующей подписки.
-  final itemsAsync = ref.watch(familyAllItemsStreamProvider(familyId));
+  // Переиспользуем ограниченный стрим недавних товаров (limit: 300).
+  final itemsAsync = ref.watch(familyRecentItemsStreamProvider(familyId));
   final items = itemsAsync.value ?? <ShoppingItem>[];
 
   if (items.isEmpty) {

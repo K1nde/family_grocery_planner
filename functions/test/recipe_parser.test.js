@@ -2,11 +2,15 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const http = require('node:http');
 
 const {
   BLOCKED_HTTP_STATUSES,
   isPrivateIp,
+  createPinnedLookup,
+  resolveSafePublicUrl,
   assertSafePublicUrl,
+  pinnedHttpFetch,
   fetchSafeUrlHtml,
   extractJsonLdRecipe,
   htmlToCleanText,
@@ -206,4 +210,170 @@ test('fetchSafeUrlHtml запрещает downgrade-редирект на http:/
     /Too many redirects/,
   );
   assert.equal(hops, 3);
+});
+
+test('resolveSafePublicUrl и createPinnedLookup исключают TOCTOU DNS rebinding и блокируют SSRF-векторы', async () => {
+  await assert.rejects(() => resolveSafePublicUrl('https://user:pass@eda.ru/r'));
+  assert.equal(isPrivateIp('::ffff:7f00:1'), true);
+  assert.equal(isPrivateIp('100.64.0.1'), true);
+  assert.equal(isPrivateIp('169.254.169.254'), true);
+
+  let dnsCalls = 0;
+  const resolved = await resolveSafePublicUrl('https://recipe.example/pasta', async () => {
+    dnsCalls += 1;
+    return [{ address: '93.184.216.34', family: 4 }];
+  });
+  assert.equal(dnsCalls, 1);
+  assert.deepEqual(resolved.addresses, [{ address: '93.184.216.34', family: 4 }]);
+
+  const pinnedLookup = createPinnedLookup(resolved.addresses);
+  const singleResult = await new Promise((res, rej) => {
+    pinnedLookup('evil-rebound.local', {}, (err, addr, family) => (err ? rej(err) : res({ addr, family })));
+  });
+  assert.deepEqual(singleResult, { addr: '93.184.216.34', family: 4 });
+
+  const allResult = await new Promise((res, rej) => {
+    pinnedLookup('evil-rebound.local', { all: true }, (err, list) => (err ? rej(err) : res(list)));
+  });
+  assert.deepEqual(allResult, [{ address: '93.184.216.34', family: 4 }]);
+});
+
+test('fetchSafeUrlHtml отменяет body на 3xx и ошибках, пробрасывает pinnedAddress и блокирует редирект на приватный IP', async () => {
+  const publicDns = async () => [{ address: '93.184.216.34', family: 4 }];
+  let canceledRedirectBody = false;
+  let canceledErrorBody = false;
+  const seenPinned = [];
+
+  const html = await fetchSafeUrlHtml('https://example.com/start', {
+    dnsLookupFn: publicDns,
+    fetchFn: async (url, init) => {
+      seenPinned.push(init.pinnedAddress);
+      if (url.endsWith('/start')) {
+        return {
+          status: 302,
+          headers: new Map([['location', 'https://example.com/final']]),
+          body: {
+            cancel: async () => {
+              canceledRedirectBody = true;
+            },
+          },
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: new Map([['content-type', 'text/html; charset=utf-8']]),
+        text: async () => '<h1>Паста</h1>',
+      };
+    },
+  });
+
+  assert.equal(html, '<h1>Паста</h1>');
+  assert.equal(canceledRedirectBody, true);
+  assert.deepEqual(seenPinned, ['93.184.216.34', '93.184.216.34']);
+
+  await assert.rejects(
+    () =>
+      fetchSafeUrlHtml('https://example.com/missing', {
+        dnsLookupFn: publicDns,
+        fetchFn: async () => ({
+          ok: false,
+          status: 404,
+          body: {
+            cancel: async () => {
+              canceledErrorBody = true;
+            },
+          },
+        }),
+      }),
+    /HTTP 404/,
+  );
+  assert.equal(canceledErrorBody, true);
+
+  await assert.rejects(
+    () =>
+      fetchSafeUrlHtml('https://example.com/start', {
+        dnsLookupFn: publicDns,
+        fetchFn: async () => ({
+          status: 302,
+          headers: new Map([['location', 'http://169.254.169.254/latest/meta-data']]),
+          body: { cancel: async () => {} },
+        }),
+      }),
+    /HTTPS is required|Private IP host is not allowed/,
+  );
+
+  await assert.rejects(
+    () =>
+      fetchSafeUrlHtml('https://example.com/start', {
+        dnsLookupFn: publicDns,
+        fetchFn: async () => ({
+          status: 302,
+          headers: new Map([['location', 'https://[::ffff:127.0.0.1]/admin']]),
+          body: { cancel: async () => {} },
+        }),
+      }),
+    /Private IP host is not allowed/,
+  );
+});
+
+test('pinnedHttpFetch подключается по закреплённому IP без системного DNS lookup', async () => {
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end('<title>OK</title>');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const port = server.address().port;
+    const resp = await pinnedHttpFetch(
+      `http://nonexistent.invalid:${port}/recipe`,
+      { method: 'GET', headers: { Accept: 'text/html' } },
+      [{ address: '127.0.0.1', family: 4 }],
+    );
+    assert.equal(resp.ok, true);
+    assert.equal(resp.status, 200);
+    const body = await resp.text();
+    assert.equal(body, '<title>OK</title>');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('pinnedHttpFetch прерывает зависшее тело ответа при срабатывании AbortSignal', async () => {
+  const openSockets = new Set();
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.write('<html><body>partial');
+  });
+  server.on('connection', (socket) => {
+    openSockets.add(socket);
+    socket.on('close', () => openSockets.delete(socket));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  try {
+    const port = server.address().port;
+    const controller = new AbortController();
+    const resp = await pinnedHttpFetch(
+      `http://nonexistent.invalid:${port}/slow-body`,
+      { method: 'GET', signal: controller.signal },
+      [{ address: '127.0.0.1', family: 4 }],
+    );
+
+    const abortTimer = setTimeout(() => {
+      controller.abort(new Error('Body timeout'));
+    }, 30);
+
+    try {
+      await assert.rejects(resp.text(), /Body timeout|aborted/i);
+    } finally {
+      clearTimeout(abortTimer);
+    }
+  } finally {
+    for (const socket of openSockets) {
+      socket.destroy();
+    }
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

@@ -503,7 +503,7 @@
     }
   },
   "tagNameEmptyError": "Enter tag name",
-  "tagNameTooLongError": "Maximum 8 characters",
+  "tagNameTooLongError": "Maximum 20 characters",
   "tagAlreadyExists": "A tag with this name already exists",
   "selectTagTitle": "Select Tag",
   "createNewTagAction": "Create new tag",
@@ -677,7 +677,7 @@
   },
   "statsSavingsInsight": "Shopping with a list keeps you disciplined and avoids impulse purchases",
   "statsFamilyContributionTitle": "Family Contribution",
-  "statsFamilyContributionItems": "{count} items",
+  "statsFamilyContributionItems": "{count, plural, =1{1 item} other{{count} items}}",
   "@statsFamilyContributionItems": {
     "placeholders": {
       "count": {
@@ -1081,5 +1081,209 @@
   "currencyCnyName": "Chinese Yuan",
   "currencyJpyName": "Japanese Yen",
   "currencyChfName": "Swiss Franc",
-  "currencyCadName": "Canadian Dollar"
+  "currencyCadName": "Canadian Dollar",
+  "invitePrivacyHiddenTitle": "Invite hidden",
+  "switchFamilyDialogTitle": "Switch family?",
+  "switchFamilyMemberMessage": "Joining with code {code} will remove you from your current family and switch you to the new one.",
+  "@switchFamilyMemberMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "switchFamilySoleMemberMessage": "You are the only member of your current family. Joining with code {code} will delete your current family and switch you to the new one.",
+  "@switchFamilySoleMemberMessage": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "switchFamilyConfirm": "Switch family",
+  "openSettingsAction": "Open Settings",
+  "microphonePermissionDeniedError": "Microphone access is disabled. Allow microphone and speech recognition in Settings, or type items below.",
+  "voiceRecognitionUnavailableError": "Voice recognition is unavailable on this device. You can type items below.",
+  "cameraPermissionDeniedTitle": "Camera access required",
+  "cameraPermissionDeniedBarcodeHint": "Allow camera access in Settings, or enter the barcode manually below.",
+  "cameraPermissionDeniedQrHint": "Allow camera access in Settings to scan a family invite QR code.",
+  "cameraUnavailableError": "Camera is unavailable on this device.",
+  "photoPermissionDeniedError": "Photo access is denied. Allow camera or photo library access in Settings.",
+  "createListFailed": "Failed to create list",
+  "updateListFailed": "Failed to update list",
+  "deleteListFailed": "Failed to delete list",
+  "defaultUserFallback": "User",
+  "storeNameTooLongError": "Maximum 24 characters",
+  "unsavedChangesTitle": "Discard changes?",
+  "unsavedChangesMessage": "You have unsaved changes. Are you sure you want to leave without saving?",
+  "discardChangesButton": "Discard",
+  "keepEditingButton": "Keep editing",
+  "pushNotificationsDisabledTitle": "Push notifications are off",
+  "pushNotificationsDeniedSubtitle": "Allow notifications in device Settings to get updates when the app is closed.",
+  "pushNotificationsPromptSubtitle": "Enable background alerts so you never miss family updates while shopping.",
+  "enablePushNotificationsButton": "Enable",
+  "themeSettingTitle": "Appearance",
+  "themeSettingSubtitle": "Light, dark, or system theme",
+  "themeModeSystem": "System",
+  "themeModeSystemDescription": "Matches your device settings",
+  "themeModeLight": "Light",
+  "themeModeLightDescription": "Classic Notion light canvas",
+  "themeModeDark": "Dark",
+  "themeModeDarkDescription": "Comfortable low-light palette",
+  "searchItemsTooltip": "Search items",
+  "searchItemsHint": "Search in list...",
+  "clearSearchTooltip": "Clear search",
+  "clearSearchAction": "Clear search",
+  "noSearchResultsTitle": "Nothing found",
+  "noSearchResultsPrompt": "Try a different query or clear search",
+  "frequentPurchasesSectionTitle": "Buy again",
+  "frequentPurchasesSubtitle": "Tap to add to this list",
+  "frequentPurchaseAdded": "Added: {name}",
+  "@frequentPurchaseAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "showMoreDaysAction": "Show more ({count})",
+  "@showMoreDaysAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "loadMoreButton": "Load more",
+  "splashProfileLoadError": "Could not load your profile. Check your connection and try again.",
+  "routeNotFoundTitle": "Page not found",
+  "routeNotFoundMessage": "This link is invalid or no longer available.",
+  "goHomeButton": "Go to home",
+  "torchTooltip": "Toggle flashlight",
+  "archivedListBanner": "This list is archived",
+  "resetFiltersAction": "Reset filters",
+  "settingsLoadError": "Could not load profile settings. Check your connection and try again.",
+  "deleteAccountButton": "Delete Account",
+  "deleteAccountDialogTitle": "Delete Account?",
+  "deleteAccountDialogMessage": "Your profile, settings, and account will be permanently deleted. If you are the only member of your family workspace, all its lists and data will also be removed. This action cannot be undone.",
+  "deleteAccountConfirmButton": "Delete permanently",
+  "deleteAccountPasswordPrompt": "Enter your password to confirm account deletion",
+  "deleteAccountPasswordHint": "Current password",
+  "deleteAccountReauthButton": "Continue & Delete",
+  "deleteAccountReauthCancelled": "Verification was cancelled. Account was not deleted.",
+  "deleteAccountFailed": "Could not delete account. Please try again.",
+  "deleteAccountSuccess": "Your account has been deleted.",
+  "rotateInviteCodeButton": "Reset code",
+  "rotateInviteCodeDialogTitle": "Reset invite code?",
+  "rotateInviteCodeDialogMessage": "The previous invite code and QR link will stop working immediately. Existing family members will stay in the workspace.",
+  "rotateInviteCodeConfirm": "Generate new code",
+  "rotateInviteCodeSuccess": "New invite code: {code}",
+  "@rotateInviteCodeSuccess": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "rotateInviteCodeFailed": "Could not reset invite code. Please try again.",
+  "currencyChangeBudgetDialogTitle": "Change family currency?",
+  "currencyChangeBudgetDialogMessage": "Existing item prices and your monthly budget ({budget}) will not be automatically converted to {currency}. Would you like to reset the monthly budget or keep its current numeric value?",
+  "@currencyChangeBudgetDialogMessage": {
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      },
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "currencyChangeResetBudgetAction": "Reset budget & switch",
+  "currencyChangeKeepBudgetAction": "Keep number & switch",
+  "statsMixedCurrenciesNotice": "Multiple currencies in period (not converted): {breakdown}",
+  "@statsMixedCurrenciesNotice": {
+    "placeholders": {
+      "breakdown": {
+        "type": "String"
+      }
+    }
+  },
+  "updateBudgetFailed": "Could not save monthly budget. Please try again.",
+  "familyActionFailed": "Could not complete family action. Please try again.",
+  "backButtonTooltip": "Back",
+  "decreaseQuantityTooltip": "Decrease quantity",
+  "increaseQuantityTooltip": "Increase quantity",
+  "clearStoreTooltip": "Clear store",
+  "clearTagTooltip": "Clear tag",
+  "editListNameTooltip": "Rename list",
+  "inviteQrCodeSemantics": "Family invite QR code",
+  "avatarOptionSemantics": "Avatar {number}",
+  "@avatarOptionSemantics": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "tagColorOptionSemantics": "Color {number}",
+  "@tagColorOptionSemantics": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "verificationCodeFieldLabel": "6-digit verification code",
+  "duplicateListAction": "Duplicate list",
+  "listCopyName": "{name} (copy)",
+  "@listCopyName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "listDuplicatedSuccess": "List duplicated: {name}",
+  "@listDuplicatedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateListFailed": "Could not duplicate list",
+  "listActionsTooltip": "List actions",
+  "exportChecklistAction": "Export checklist",
+  "checklistCopiedSuccess": "Checklist copied to clipboard",
+  "checklistEmptyExport": "No items in this list yet",
+  "scanReceiptAction": "Scan receipt (OCR)",
+  "receiptPickerTitle": "Scan receipt",
+  "receiptPickerSubtitle": "Take a photo or choose a receipt image to match items and fill prices",
+  "receiptFromCamera": "Take photo",
+  "receiptFromGallery": "Choose from gallery",
+  "receiptScanningStatus": "Recognizing receipt...",
+  "receiptReviewTitle": "Receipt items",
+  "receiptMatchedBadge": "In list",
+  "receiptNewBadge": "New",
+  "receiptApplyButton": "Apply ({count})",
+  "@receiptApplyButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "receiptAppliedSuccess": "Updated {updated} and added {added} items from receipt",
+  "@receiptAppliedSuccess": {
+    "placeholders": {
+      "updated": {
+        "type": "int"
+      },
+      "added": {
+        "type": "int"
+      }
+    }
+  },
+  "receiptEmptyError": "Could not recognize items on this receipt",
+  "receiptScanFailed": "Receipt recognition failed. Try a clearer photo."
 }

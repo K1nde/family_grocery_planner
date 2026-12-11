@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,11 +8,12 @@ import '../../../features/items/models/store_type.dart';
 import '../../../features/stores/models/app_store.dart';
 import '../../../features/stores/models/branded_store_spec.dart';
 import '../../../features/stores/services/stores_service.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 import '../chips/store_badge.dart';
+import '../media/app_cached_image.dart';
 import '../popovers/notion_anchored_popover.dart';
 
 // StoreType enum lives in lib/features/items/models/store_type.dart
@@ -47,7 +47,7 @@ class WalmartLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFF0071DC),
+        color: BrandedStoreCatalog.walmart.backgroundColor,
         borderRadius: BorderRadius.circular(size * 0.22),
       ),
       padding: EdgeInsets.all(size * 0.12),
@@ -83,7 +83,7 @@ class KrogerLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFF0C479D),
+        color: BrandedStoreCatalog.kroger.backgroundColor,
         borderRadius: BorderRadius.circular(size * 0.22),
       ),
       padding: EdgeInsets.all(size * 0.12),
@@ -122,11 +122,12 @@ class OtherStoreLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const bg = Color(0xFFEDF3EC);
-    const fg = Color(0xFF448361);
+    final colors = AppThemeColors.of(context);
+    final bg = colors.notionGreenBg;
+    final fg = colors.notionGreen;
 
     if (customImagePath != null && customImagePath!.trim().isNotEmpty) {
-      final file = File(customImagePath!);
+      final cachePx = (size * 3).round();
       return Container(
         width: size,
         height: size,
@@ -136,12 +137,14 @@ class OtherStoreLogo extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(size * 0.24),
-          child: Image.file(
-            file,
+          child: AppCachedImage(
+            imageUrl: customImagePath,
             width: size,
             height: size,
+            memCacheWidth: cachePx,
+            memCacheHeight: cachePx,
             fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => Center(
+            errorBuilder: (_) => Center(
               child: Icon(
                 StoreIcons.getIcon(iconName),
                 color: fg,
@@ -184,6 +187,7 @@ class BrandedStoreLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final cachePx = (size * 3).round().clamp(24, 256);
     final radius = size * 0.22;
     return Container(
@@ -194,7 +198,7 @@ class BrandedStoreLogo extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         border: spec.hasLightBackground
             ? Border.all(
-                color: AppColors.outlineVariant,
+                color: colors.outlineVariant,
                 width: 0.8,
               )
             : null,
@@ -255,19 +259,24 @@ class StoreSelector extends StatelessWidget {
       case StoreType.other:
         return OtherStoreLogo(size: size);
       case null:
-        return Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: const Color(0xFFF1F1EF),
-            borderRadius: BorderRadius.circular(size * 0.24),
-          ),
-          child: Center(
-            child: StoreOffIcon(
-              color: const Color(0xFF787774),
-              size: size * 0.58,
-            ),
-          ),
+        return Builder(
+          builder: (context) {
+            final colors = AppThemeColors.of(context);
+            return Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: colors.notionWarmGreyBg,
+                borderRadius: BorderRadius.circular(size * 0.24),
+              ),
+              child: Center(
+                child: StoreOffIcon(
+                  color: colors.notionWarmGrey,
+                  size: size * 0.58,
+                ),
+              ),
+            );
+          },
         );
     }
   }
@@ -283,19 +292,24 @@ class StoreSelector extends StatelessWidget {
         clean == 'without_store' ||
         clean == 'other' ||
         clean == 'другой') {
-      return Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: const Color(0xFFF1F1EF),
-          borderRadius: BorderRadius.circular(size * 0.24),
-        ),
-        child: Center(
-          child: StoreOffIcon(
-            color: const Color(0xFF787774),
-            size: size * 0.58,
-          ),
-        ),
+      return Builder(
+        builder: (context) {
+          final colors = AppThemeColors.of(context);
+          return Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: colors.notionWarmGreyBg,
+              borderRadius: BorderRadius.circular(size * 0.24),
+            ),
+            child: Center(
+              child: StoreOffIcon(
+                color: colors.notionWarmGrey,
+                size: size * 0.58,
+              ),
+            ),
+          );
+        },
       );
     }
     if (customImagePath != null && customImagePath.trim().isNotEmpty) {
@@ -379,22 +393,27 @@ class StoreSelector extends StatelessWidget {
       }
     }
 
-    Widget buildPopoverCard(double maxCardHeight, VoidCallback close) {
+    Widget buildPopoverCard(
+      BuildContext popoverCtx,
+      double maxCardHeight,
+      VoidCallback close,
+    ) {
+      final colors = AppThemeColors.of(popoverCtx);
       return Material(
         color: Colors.transparent,
         child: Container(
           width: 236,
           constraints: BoxConstraints(maxHeight: maxCardHeight),
           decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(10),
+            color: colors.surface,
+            borderRadius: AppRadius.buttonBorder,
             border: Border.all(
-              color: AppColors.outlineVariant,
+              color: colors.outlineVariant,
               width: 1.0,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
+                color: Colors.black.withValues(alpha: colors.isDark ? 0.36 : 0.12),
                 blurRadius: 18,
                 offset: const Offset(0, 6),
               ),
@@ -409,49 +428,60 @@ class StoreSelector extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
                 child: Row(
                   children: [
-                    const SizedBox(
+                    SizedBox(
                       width: 20,
                       height: 20,
                       child: Center(
                         child: Icon(
                           Icons.storefront_outlined,
                           size: 14,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        context.l10n.storeLabel,
+                        popoverCtx.l10n.storeLabel,
                         style: AppTextStyles.labelMedium.copyWith(
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
-                          color: AppColors.textPrimary,
+                          color: colors.textPrimary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (!isNoStoreValue && onClear != null)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          unawaited(HapticFeedback.selectionClick());
-                          close();
-                          onClear();
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
-                          ),
-                          child: Text(
-                            context.l10n.filterResetSection,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textTertiary,
+                      Semantics(
+                        button: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            unawaited(HapticFeedback.selectionClick());
+                            close();
+                            onClear();
+                          },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 44,
+                              minHeight: 44,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.xs,
+                                ),
+                                child: Text(
+                                  popoverCtx.l10n.filterResetSection,
+                                  style: AppTextStyles.labelSmall.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.textTertiary,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -459,30 +489,30 @@ class StoreSelector extends StatelessWidget {
                   ],
                 ),
               ),
-              const Divider(
+              Divider(
                 height: 1,
                 thickness: 1,
-                color: AppColors.outlineVariant,
+                color: colors.outlineVariant,
               ),
 
               // Список магазинов
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // Опция «Без магазина»
                       Builder(
-                        builder: (context) {
+                        builder: (itemCtx) {
                           final isNoStoreSelected =
                               hasSelection && isNoStoreValue;
 
                           return InkWell(
                             splashColor: Colors.transparent,
-                            highlightColor: AppColors.outlineVariant
-                                .withValues(alpha: 0.15),
+                            highlightColor:
+                                colors.outlineVariant.withValues(alpha: 0.15),
                             onTap: () {
                               unawaited(HapticFeedback.selectionClick());
                               close();
@@ -491,8 +521,8 @@ class StoreSelector extends StatelessWidget {
                             },
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
+                                horizontal: AppSpacing.md,
+                                vertical: AppSpacing.sm,
                               ),
                               child: Row(
                                 children: [
@@ -500,39 +530,43 @@ class StoreSelector extends StatelessWidget {
                                     width: 20,
                                     height: 20,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFF1F1EF),
+                                      color: colors.notionWarmGreyBg,
                                       borderRadius: BorderRadius.circular(5),
                                     ),
-                                    child: const Center(
+                                    child: Center(
                                       child: StoreOffIcon(
                                         size: 12,
-                                        color: Color(0xFF787774),
+                                        color: colors.notionWarmGrey,
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: AppSpacing.sm),
                                   Expanded(
                                     child: Text(
-                                      context.l10n.noStoreLabel,
+                                      itemCtx.l10n.noStoreLabel,
                                       style: AppTextStyles.bodyPrimary.copyWith(
                                         fontSize: 13,
                                         fontWeight: isNoStoreSelected
                                             ? FontWeight.w600
                                             : FontWeight.w400,
                                         color: isNoStoreSelected
-                                            ? AppColors.primary
-                                            : AppColors.textPrimary,
+                                            ? (colors.isDark
+                                                ? colors.primaryAccent
+                                                : colors.primary)
+                                            : colors.textPrimary,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   if (isNoStoreSelected) ...[
-                                    const SizedBox(width: 8),
-                                    const Icon(
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Icon(
                                       Icons.check_rounded,
                                       size: 16,
-                                      color: AppColors.primary,
+                                      color: colors.isDark
+                                          ? colors.primaryAccent
+                                          : colors.primary,
                                     ),
                                   ],
                                 ],
@@ -544,7 +578,7 @@ class StoreSelector extends StatelessWidget {
 
                       for (final option in allStoreOptions)
                         Builder(
-                          builder: (context) {
+                          builder: (itemCtx) {
                             final isSelected = hasSelection &&
                                 !isNoStoreValue &&
                                 (option.name.toLowerCase() == lowerCurrent ||
@@ -557,8 +591,8 @@ class StoreSelector extends StatelessWidget {
 
                             return InkWell(
                               splashColor: Colors.transparent,
-                              highlightColor: AppColors.outlineVariant
-                                  .withValues(alpha: 0.15),
+                              highlightColor:
+                                  colors.outlineVariant.withValues(alpha: 0.15),
                               onTap: () {
                                 unawaited(HapticFeedback.selectionClick());
                                 close();
@@ -567,8 +601,8 @@ class StoreSelector extends StatelessWidget {
                               },
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.sm,
                                 ),
                                 child: Row(
                                   children: [
@@ -579,7 +613,7 @@ class StoreSelector extends StatelessWidget {
                                       customImagePath:
                                           option.customImagePath,
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: AppSpacing.sm),
                                     Expanded(
                                       child: Text(
                                         option.displayName,
@@ -590,19 +624,23 @@ class StoreSelector extends StatelessWidget {
                                               ? FontWeight.w600
                                               : FontWeight.w400,
                                           color: isSelected
-                                              ? AppColors.primary
-                                              : AppColors.textPrimary,
+                                              ? (colors.isDark
+                                                  ? colors.primaryAccent
+                                                  : colors.primary)
+                                              : colors.textPrimary,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                     if (isSelected) ...[
-                                      const SizedBox(width: 8),
-                                      const Icon(
+                                      const SizedBox(width: AppSpacing.sm),
+                                      Icon(
                                         Icons.check_rounded,
                                         size: 16,
-                                        color: AppColors.primary,
+                                        color: colors.isDark
+                                            ? colors.primaryAccent
+                                            : colors.primary,
                                       ),
                                     ],
                                   ],
@@ -629,14 +667,15 @@ class StoreSelector extends StatelessWidget {
         context: context,
         anchorKey: anchorKey!,
         width: 236.0,
-        builder: (ctx, maxHeight, close) => buildPopoverCard(maxHeight, close),
+        builder: (ctx, maxHeight, close) =>
+            buildPopoverCard(ctx, maxHeight, close),
       );
     }
 
     return showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'StorePickerModal',
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: Colors.black.withValues(alpha: 0.18),
       transitionDuration: const Duration(milliseconds: 140),
       transitionBuilder: (ctx, anim1, anim2, child) {
@@ -653,6 +692,7 @@ class StoreSelector extends StatelessWidget {
       pageBuilder: (dialogCtx, anim1, anim2) {
         return Center(
           child: buildPopoverCard(
+            dialogCtx,
             340.0,
             () => Navigator.of(dialogCtx).pop(),
           ),
@@ -663,6 +703,7 @@ class StoreSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final isNoStore = (selected == null &&
             (selectedStoreName == null || selectedStoreName!.isEmpty)) ||
         selectedStoreName?.toLowerCase() == 'without_store' ||
@@ -697,9 +738,11 @@ class StoreSelector extends StatelessWidget {
       children: [
         Text(
           context.l10n.storeLabel,
-          style: AppTextStyles.authFieldLabel,
+          style: AppTextStyles.authFieldLabel.copyWith(
+            color: colors.textDark,
+          ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
         InkWell(
           borderRadius: AppRadius.mediumBorder,
           onTap: enabled && (onChanged != null || onStoreNameChanged != null)
@@ -714,14 +757,12 @@ class StoreSelector extends StatelessWidget {
               : null,
           child: Container(
             height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: colors.surface,
               borderRadius: AppRadius.mediumBorder,
               border: Border.all(
-                color: errorText != null
-                    ? AppColors.error
-                    : AppColors.outlineVariant,
+                color: errorText != null ? colors.error : colors.outlineVariant,
               ),
             ),
             child: Row(
@@ -738,17 +779,19 @@ class StoreSelector extends StatelessWidget {
                     displayName,
                     style: isNoStore
                         ? AppTextStyles.bodySecondary.copyWith(
-                            color: AppColors.textTertiary,
+                            color: colors.textTertiary,
                             fontSize: 14,
                           )
-                        : AppTextStyles.authFieldText,
+                        : AppTextStyles.authFieldText.copyWith(
+                            color: colors.textPrimary,
+                          ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.keyboard_arrow_down_rounded,
-                  color: AppColors.textTertiary,
+                  color: colors.textTertiary,
                   size: 20,
                 ),
               ],
@@ -759,7 +802,7 @@ class StoreSelector extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             errorText!,
-            style: AppTextStyles.labelSmall.copyWith(color: AppColors.error),
+            style: AppTextStyles.labelSmall.copyWith(color: colors.error),
           ),
         ],
       ],

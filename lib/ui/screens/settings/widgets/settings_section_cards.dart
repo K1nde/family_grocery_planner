@@ -4,10 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/localization/locale_provider.dart';
+import '../../../../core/theme/theme_mode_provider.dart';
+import '../../../../core/utils/app_version_provider.dart';
 import '../../../../features/stores/providers/stores_provider.dart';
 import '../../../../features/tags/providers/tags_provider.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
+import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 import '../controllers/settings_controller.dart';
 import '../stores_settings_screen.dart';
 import '../tags_settings_screen.dart';
@@ -15,17 +19,19 @@ import 'currency_picker_sheet.dart';
 import 'language_picker_sheet.dart';
 import 'notification_settings_sheet.dart';
 import 'settings_dialogs.dart';
+import 'theme_picker_sheet.dart';
 
 /// Вспомогательный заголовок секции настроек в стиле Notion (капс 11px).
-Widget _buildSectionHeader(String title) {
+Widget _buildSectionHeader(BuildContext context, String title) {
+  final colors = AppThemeColors.of(context);
   return Padding(
-    padding: const EdgeInsets.only(left: 2, bottom: 8),
+    padding: const EdgeInsets.only(left: 2, bottom: AppSpacing.sm),
     child: Text(
       title,
       style: AppTextStyles.labelSmall.copyWith(
         fontSize: 11,
         fontWeight: FontWeight.w700,
-        color: AppColors.textSecondary,
+        color: colors.textSecondary,
         letterSpacing: 0.5,
       ),
     ),
@@ -34,6 +40,7 @@ Widget _buildSectionHeader(String title) {
 
 /// Базовый элемент списка настроек в стиле Notion с мягкой пастельной иконкой.
 Widget _buildSettingsTile({
+  required BuildContext context,
   required IconData icon,
   required String title,
   String? subtitle,
@@ -43,17 +50,21 @@ Widget _buildSettingsTile({
   Color? iconBackgroundColor,
   Color? titleColor,
 }) {
-  final effectiveIconColor = iconColor ?? const Color(0xFF787774);
-  final effectiveIconBg = iconBackgroundColor ?? const Color(0xFFF1F1EF);
+  final colors = AppThemeColors.of(context);
+  final effectiveIconColor = iconColor ?? colors.notionWarmGrey;
+  final effectiveIconBg = iconBackgroundColor ?? colors.notionWarmGreyBg;
 
   return Material(
     color: Colors.transparent,
     child: InkWell(
       splashColor: Colors.transparent,
-      highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
+      highlightColor: colors.outlineVariant.withValues(alpha: 0.15),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md + 2,
+          vertical: 11,
+        ),
         child: Row(
           children: [
             Container(
@@ -61,7 +72,8 @@ Widget _buildSettingsTile({
               height: 30,
               decoration: BoxDecoration(
                 color: effectiveIconBg,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(AppRadius.xs + 1),
+                border: colors.adaptIconBorder(),
               ),
               child: Icon(
                 icon,
@@ -69,7 +81,7 @@ Widget _buildSettingsTile({
                 size: 16,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,7 +91,7 @@ Widget _buildSettingsTile({
                     style: AppTextStyles.bodyPrimary.copyWith(
                       fontWeight: FontWeight.w600,
                       fontSize: 13.5,
-                      color: titleColor ?? AppColors.textPrimary,
+                      color: titleColor ?? colors.textPrimary,
                     ),
                   ),
                   if (subtitle != null && subtitle.isNotEmpty) ...[
@@ -88,7 +100,7 @@ Widget _buildSettingsTile({
                       subtitle,
                       style: AppTextStyles.bodySecondary.copyWith(
                         fontSize: 11.5,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -98,14 +110,17 @@ Widget _buildSettingsTile({
               ),
             ),
             if (trailing != null) ...[
-              const SizedBox(width: 8),
-              trailing,
+              const SizedBox(width: AppSpacing.sm),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
+                child: trailing,
+              ),
             ],
-            const SizedBox(width: 4),
-            const Icon(
+            const SizedBox(width: AppSpacing.xs),
+            Icon(
               Icons.chevron_right,
               size: 18,
-              color: AppColors.textTertiary,
+              color: colors.textTertiary,
             ),
           ],
         ),
@@ -120,19 +135,20 @@ class SettingsCatalogsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppThemeColors.of(context);
     final customStores = ref.watch(customStoresProvider);
     final customTags = ref.watch(customTagsProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildSectionHeader(context.l10n.settingsSectionCatalogs),
+        _buildSectionHeader(context, context.l10n.settingsSectionCatalogs),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
+            color: colors.surface,
+            borderRadius: AppRadius.mediumBorder,
             border: Border.all(
-              color: AppColors.outlineVariant,
+              color: colors.outlineVariant,
               width: 1.0,
             ),
           ),
@@ -140,15 +156,19 @@ class SettingsCatalogsCard extends ConsumerWidget {
             children: [
               // 1. Магазины (Notion Blue)
               _buildSettingsTile(
+                context: context,
                 icon: Icons.storefront_outlined,
-                iconColor: const Color(0xFF337EA9),
-                iconBackgroundColor: const Color(0xFFE7F3F8),
+                iconColor: colors.notionBlue,
+                iconBackgroundColor: colors.notionBlueBg,
                 title: context.l10n.storesSettings,
                 subtitle: context.l10n.storesSettingsSubtitle,
                 trailing: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2.5,
+                  ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F1EF),
+                    color: colors.notionWarmGreyBg,
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
@@ -156,26 +176,30 @@ class SettingsCatalogsCard extends ConsumerWidget {
                     style: AppTextStyles.labelSmall.copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textTertiary,
+                      color: colors.textTertiary,
                     ),
                   ),
                 ),
                 onTap: () => StoresSettingsScreen.show(context),
               ),
 
-              const Divider(height: 1, thickness: 1, color: AppColors.divider),
+              Divider(height: 1, thickness: 1, color: colors.divider),
 
               // 2. Теги товаров (Notion Purple)
               _buildSettingsTile(
+                context: context,
                 icon: Icons.label_outline_rounded,
-                iconColor: const Color(0xFF9065B0),
-                iconBackgroundColor: const Color(0xFFF4F0F7),
+                iconColor: colors.notionPurple,
+                iconBackgroundColor: colors.notionPurpleBg,
                 title: context.l10n.tagsSettings,
                 subtitle: context.l10n.settingsItemTagsSubtitle,
                 trailing: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2.5,
+                  ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F1EF),
+                    color: colors.notionWarmGreyBg,
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
@@ -183,7 +207,7 @@ class SettingsCatalogsCard extends ConsumerWidget {
                     style: AppTextStyles.labelSmall.copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textTertiary,
+                      color: colors.textTertiary,
                     ),
                   ),
                 ),
@@ -197,7 +221,7 @@ class SettingsCatalogsCard extends ConsumerWidget {
   }
 }
 
-/// Карточка настроек приложения (Язык, Уведомления, Подписка Pro).
+/// Карточка настроек приложения (Язык, Тема, Валюта, Уведомления, Подписка Pro).
 class SettingsPreferencesCard extends ConsumerStatefulWidget {
   const SettingsPreferencesCard({
     super.key,
@@ -214,27 +238,42 @@ class SettingsPreferencesCard extends ConsumerStatefulWidget {
 class _SettingsPreferencesCardState
     extends ConsumerState<SettingsPreferencesCard> {
   final GlobalKey _languageAnchorKey = GlobalKey();
+  final GlobalKey _themeAnchorKey = GlobalKey();
+
+  String _resolveThemeLabel(BuildContext context, ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return context.l10n.themeModeLight;
+      case ThemeMode.dark:
+        return context.l10n.themeModeDark;
+      case ThemeMode.system:
+        return context.l10n.themeModeSystem;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final currentLocale = ref.watch(localeProvider);
+    final currentThemeMode = ref.watch(themeModeProvider);
     final currentCurrency = ref.watch(currencyProvider);
     final languageLabel = currentLocale == null
         ? context.l10n.systemLanguage
         : (currentLocale.languageCode == 'ru'
             ? context.l10n.russian
             : context.l10n.english);
+    final themeLabel = _resolveThemeLabel(context, currentThemeMode);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildSectionHeader(context.l10n.settingsSectionPreferences),
+        _buildSectionHeader(context, context.l10n.settingsSectionPreferences),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
+            color: colors.surface,
+            borderRadius: AppRadius.mediumBorder,
             border: Border.all(
-              color: AppColors.outlineVariant,
+              color: colors.outlineVariant,
               width: 1.0,
             ),
           ),
@@ -242,16 +281,17 @@ class _SettingsPreferencesCardState
             children: [
               // 1. Выбор языка (Notion Blue)
               _buildSettingsTile(
+                context: context,
                 icon: Icons.language_outlined,
-                iconColor: const Color(0xFF337EA9),
-                iconBackgroundColor: const Color(0xFFE7F3F8),
+                iconColor: colors.notionBlue,
+                iconBackgroundColor: colors.notionBlueBg,
                 title: context.l10n.language,
                 subtitle: context.l10n.settingsItemLanguageSubtitle,
                 trailing: Container(
                   key: _languageAnchorKey,
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F1EF),
+                    color: colors.notionWarmGreyBg,
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Row(
@@ -262,14 +302,14 @@ class _SettingsPreferencesCardState
                         style: AppTextStyles.labelSmall.copyWith(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                       ),
                       const SizedBox(width: 2),
-                      const Icon(
+                      Icon(
                         Icons.keyboard_arrow_down_rounded,
                         size: 13,
-                        color: Color(0xFF787774),
+                        color: colors.notionWarmGrey,
                       ),
                     ],
                   ),
@@ -281,19 +321,67 @@ class _SettingsPreferencesCardState
                 ),
               ),
 
-              const Divider(height: 1, thickness: 1, color: AppColors.divider),
+              Divider(height: 1, thickness: 1, color: colors.divider),
 
-              // 2. Выбор валюты (Notion Teal)
+              // 2. Выбор темы оформления (Notion Purple)
               _buildSettingsTile(
+                context: context,
+                icon: Icons.dark_mode_outlined,
+                iconColor: colors.notionPurple,
+                iconBackgroundColor: colors.notionPurpleBg,
+                title: context.l10n.themeSettingTitle,
+                subtitle: context.l10n.themeSettingSubtitle,
+                trailing: Container(
+                  key: _themeAnchorKey,
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: colors.notionWarmGreyBg,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        themeLabel,
+                        style: AppTextStyles.labelSmall.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 13,
+                        color: colors.notionWarmGrey,
+                      ),
+                    ],
+                  ),
+                ),
+                onTap: () => showThemePickerSheet(
+                  context,
+                  ref,
+                  anchorKey: _themeAnchorKey,
+                ),
+              ),
+
+              Divider(height: 1, thickness: 1, color: colors.divider),
+
+              // 3. Выбор валюты (Notion Teal)
+              _buildSettingsTile(
+                context: context,
                 icon: Icons.payments_outlined,
-                iconColor: const Color(0xFF2B7A78),
-                iconBackgroundColor: const Color(0xFFE8F4F3),
+                iconColor: colors.notionTeal,
+                iconBackgroundColor: colors.notionTealBg,
                 title: context.l10n.currencySettingTitle,
                 subtitle: context.l10n.currencySettingSubtitle,
                 trailing: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2.5,
+                  ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F1EF),
+                    color: colors.notionWarmGreyBg,
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
@@ -301,20 +389,21 @@ class _SettingsPreferencesCardState
                     style: AppTextStyles.labelSmall.copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
                 ),
                 onTap: () => showCurrencyPickerSheet(context, ref),
               ),
 
-              const Divider(height: 1, thickness: 1, color: AppColors.divider),
+              Divider(height: 1, thickness: 1, color: colors.divider),
 
-              // 3. Уведомления (Notion Yellow/Ochre)
+              // 4. Уведомления (Notion Yellow/Ochre)
               _buildSettingsTile(
+                context: context,
                 icon: Icons.notifications_outlined,
-                iconColor: const Color(0xFFCB912F),
-                iconBackgroundColor: const Color(0xFFFBF3DB),
+                iconColor: colors.notionYellow,
+                iconBackgroundColor: colors.notionYellowBg,
                 title: context.l10n.notifications,
                 subtitle: context.l10n.notificationsSubtitle,
                 onTap: () => showNotificationSettingsSheet(
@@ -323,28 +412,32 @@ class _SettingsPreferencesCardState
                 ),
               ),
 
-              const Divider(height: 1, thickness: 1, color: AppColors.divider),
+              Divider(height: 1, thickness: 1, color: colors.divider),
 
-              // 3. Подписка Pro (Notion Green)
+              // 5. Подписка Pro (Notion Green)
               _buildSettingsTile(
+                context: context,
                 icon: Icons.workspace_premium_outlined,
-                iconColor: const Color(0xFF448361),
-                iconBackgroundColor: const Color(0xFFEDF3EC),
+                iconColor: colors.notionGreen,
+                iconBackgroundColor: colors.notionGreenBg,
                 title: context.l10n.subscriptionManagement,
                 subtitle: context.l10n.settingsItemProSubtitle,
                 trailing: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2.5,
+                  ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEDF3EC),
+                    color: colors.notionGreenBg,
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.star_rounded,
                         size: 12,
-                        color: Color(0xFF448361),
+                        color: colors.notionGreen,
                       ),
                       const SizedBox(width: 3),
                       Text(
@@ -352,7 +445,7 @@ class _SettingsPreferencesCardState
                         style: AppTextStyles.labelSmall.copyWith(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: const Color(0xFF448361),
+                          color: colors.notionGreen,
                         ),
                       ),
                     ],
@@ -379,16 +472,17 @@ class SettingsSupportCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppThemeColors.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildSectionHeader(context.l10n.settingsSectionSupport),
+        _buildSectionHeader(context, context.l10n.settingsSectionSupport),
         Container(
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
+            color: colors.surface,
+            borderRadius: AppRadius.mediumBorder,
             border: Border.all(
-              color: AppColors.outlineVariant,
+              color: colors.outlineVariant,
               width: 1.0,
             ),
           ),
@@ -396,9 +490,10 @@ class SettingsSupportCard extends ConsumerWidget {
             children: [
               // Справка и FAQ (Notion Warm Stone)
               _buildSettingsTile(
+                context: context,
                 icon: Icons.help_outline_rounded,
-                iconColor: const Color(0xFF787774),
-                iconBackgroundColor: const Color(0xFFF1F1EF),
+                iconColor: colors.notionWarmGrey,
+                iconBackgroundColor: colors.notionWarmGreyBg,
                 title: context.l10n.helpAndFaq,
                 onTap: () => showSettingsInfoDialog(
                   context,
@@ -407,13 +502,14 @@ class SettingsSupportCard extends ConsumerWidget {
                 ),
               ),
 
-              const Divider(height: 1, thickness: 1, color: AppColors.divider),
+              Divider(height: 1, thickness: 1, color: colors.divider),
 
               // Политика конфиденциальности (Notion Warm Stone)
               _buildSettingsTile(
+                context: context,
                 icon: Icons.privacy_tip_outlined,
-                iconColor: const Color(0xFF787774),
-                iconBackgroundColor: const Color(0xFFF1F1EF),
+                iconColor: colors.notionWarmGrey,
+                iconBackgroundColor: colors.notionWarmGreyBg,
                 title: context.l10n.privacyPolicy,
                 onTap: () => showSettingsInfoDialog(
                   context,
@@ -422,15 +518,16 @@ class SettingsSupportCard extends ConsumerWidget {
                 ),
               ),
 
-              const Divider(height: 1, thickness: 1, color: AppColors.divider),
+              Divider(height: 1, thickness: 1, color: colors.divider),
 
               // Выйти из аккаунта (Notion Red)
               _buildSettingsTile(
+                context: context,
                 icon: Icons.logout_rounded,
-                iconColor: const Color(0xFFD44C47),
-                iconBackgroundColor: const Color(0xFFFDEBEC),
+                iconColor: colors.notionRed,
+                iconBackgroundColor: colors.notionRedBg,
                 title: context.l10n.signOutButton,
-                titleColor: const Color(0xFFD44C47),
+                titleColor: colors.notionRed,
                 onTap: () => controller.signOut(context, ref),
               ),
             ],
@@ -441,13 +538,19 @@ class SettingsSupportCard extends ConsumerWidget {
 
         // Версия приложения в стиле Notion
         Center(
-          child: Text(
-            context.l10n.appVersionLabel('1.0.0'),
-            style: AppTextStyles.bodySecondary.copyWith(
-              fontSize: 11,
-              color: AppColors.textTertiary,
-              letterSpacing: 0.3,
-            ),
+          child: Consumer(
+            builder: (context, ref, _) {
+              final version =
+                  ref.watch(appVersionProvider).value ?? kFallbackAppVersion;
+              return Text(
+                context.l10n.appVersionLabel(version),
+                style: AppTextStyles.bodySecondary.copyWith(
+                  fontSize: 11,
+                  color: colors.textTertiary,
+                  letterSpacing: 0.3,
+                ),
+              );
+            },
           ),
         ),
       ],

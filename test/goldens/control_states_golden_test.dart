@@ -7,7 +7,8 @@ import 'package:family_grocery_planner/ui/theme/app_text_styles.dart';
 import 'package:family_grocery_planner/ui/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import 'golden_font_loader.dart';
 
 Widget _buildStatesGoldenCanvas({
   required Key canvasKey,
@@ -61,9 +62,7 @@ Widget _stateLabel(String text) {
 }
 
 void main() {
-  setUpAll(() {
-    GoogleFonts.config.allowRuntimeFetching = false;
-  });
+  setUpAll(loadInterFont);
 
   testWidgets('Golden: AppButton primary & obsidian state matrix',
       (WidgetTester tester) async {

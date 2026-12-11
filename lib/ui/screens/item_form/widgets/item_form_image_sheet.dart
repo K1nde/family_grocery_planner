@@ -1,12 +1,15 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../../core/media/product_image_cache.dart';
 import '../../../../features/items/utils/product_icon_resolver.dart';
-import '../../../theme/app_colors.dart';
+import '../../../components/feedback/app_snackbar.dart';
+import '../../../components/media/app_cached_image.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 import '../controllers/item_form_controller.dart';
 
 /// Отображает модальное окно выбора фото товара (Камера / Галерея / Удалить).
@@ -18,14 +21,15 @@ void showItemImagePickerSheet(
   showDialog<void>(
     context: context,
     builder: (ctx) {
+      final colors = AppThemeColors.of(ctx);
       final hasPhoto = controller.selectedImageUrl != null &&
           controller.selectedImageUrl!.isNotEmpty;
       return Dialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: colors.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.outlineVariant, width: 1.0),
+          borderRadius: AppRadius.mediumBorder,
+          side: BorderSide(color: colors.outlineVariant, width: 1.0),
         ),
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: Padding(
@@ -38,11 +42,15 @@ void showItemImagePickerSheet(
                 children: [
                   IconButton(
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    icon: const Icon(
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    tooltip: context.l10n.cancel,
+                    icon: Icon(
                       Icons.arrow_back_ios_new_rounded,
                       size: 18,
-                      color: AppColors.textPrimary,
+                      color: colors.textPrimary,
                     ),
                     onPressed: () => Navigator.of(ctx).pop(),
                   ),
@@ -59,25 +67,25 @@ void showItemImagePickerSheet(
                 ],
               ),
               const SizedBox(height: 12),
-              const Divider(color: AppColors.outlineVariant, height: 1),
+              Divider(color: colors.outlineVariant, height: 1),
               const SizedBox(height: 8),
               ListTile(
                 dense: true,
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppRadius.smallBorder,
                 ),
                 leading: Container(
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE7F3F8),
-                    borderRadius: BorderRadius.circular(8),
+                    color: colors.notionBlueBg,
+                    borderRadius: AppRadius.smallBorder,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.camera_alt_rounded,
-                    color: Color(0xFF337EA9),
+                    color: colors.notionBlue,
                     size: 18,
                   ),
                 ),
@@ -88,16 +96,24 @@ void showItemImagePickerSheet(
                     fontSize: 14,
                   ),
                 ),
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.chevron_right,
-                  color: AppColors.textTertiary,
+                  color: colors.textTertiary,
                   size: 18,
                 ),
                 onTap: () {
+                  final uploadErr = context.l10n.uploadImageFailed;
+                  final deniedErr = context.l10n.photoPermissionDeniedError;
                   Navigator.of(ctx).pop();
                   controller.pickImage(
                     ImageSource.camera,
-                    uploadErrorText: context.l10n.uploadImageFailed,
+                    uploadErrorText: uploadErr,
+                    permissionDeniedText: deniedErr,
+                    onError: (msg) {
+                      if (context.mounted) {
+                        showAppSnackBar(context, msg, isError: true);
+                      }
+                    },
                   );
                 },
               ),
@@ -106,18 +122,18 @@ void showItemImagePickerSheet(
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppRadius.smallBorder,
                 ),
                 leading: Container(
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF4F0F7),
-                    borderRadius: BorderRadius.circular(8),
+                    color: colors.notionPurpleBg,
+                    borderRadius: AppRadius.smallBorder,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.photo_library_rounded,
-                    color: Color(0xFF9065B0),
+                    color: colors.notionPurple,
                     size: 18,
                   ),
                 ),
@@ -128,38 +144,46 @@ void showItemImagePickerSheet(
                     fontSize: 14,
                   ),
                 ),
-                trailing: const Icon(
+                trailing: Icon(
                   Icons.chevron_right,
-                  color: AppColors.textTertiary,
+                  color: colors.textTertiary,
                   size: 18,
                 ),
                 onTap: () {
+                  final uploadErr = context.l10n.uploadImageFailed;
+                  final deniedErr = context.l10n.photoPermissionDeniedError;
                   Navigator.of(ctx).pop();
                   controller.pickImage(
                     ImageSource.gallery,
-                    uploadErrorText: context.l10n.uploadImageFailed,
+                    uploadErrorText: uploadErr,
+                    permissionDeniedText: deniedErr,
+                    onError: (msg) {
+                      if (context.mounted) {
+                        showAppSnackBar(context, msg, isError: true);
+                      }
+                    },
                   );
                 },
               ),
               if (hasPhoto) ...[
-                const Divider(color: AppColors.outlineVariant, height: 1),
+                Divider(color: colors.outlineVariant, height: 1),
                 ListTile(
                   dense: true,
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: AppRadius.smallBorder,
                   ),
                   leading: Container(
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFDEBEC),
-                      borderRadius: BorderRadius.circular(8),
+                      color: colors.notionRedBg,
+                      borderRadius: AppRadius.smallBorder,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.delete_outline_rounded,
-                      color: Color(0xFFD44C47),
+                      color: colors.notionRed,
                       size: 18,
                     ),
                   ),
@@ -168,7 +192,7 @@ void showItemImagePickerSheet(
                     style: AppTextStyles.bodyPrimary.copyWith(
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
-                      color: const Color(0xFFD44C47),
+                      color: colors.notionRed,
                     ),
                   ),
                   onTap: () {
@@ -200,54 +224,47 @@ class ItemImagePreviewWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final img = imageUrl?.trim();
     if (img != null && img.isNotEmpty) {
-      if (img.startsWith('http://') || img.startsWith('https://')) {
-        final secureUrl =
-            img.startsWith('http://') ? 'https://${img.substring(7)}' : img;
-        return Image.network(
-          secureUrl,
-          fit: BoxFit.cover,
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return Container(
-              color: AppColors.surfaceVariant,
-              child: const Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
+      return AppCachedImage(
+        imageUrl: img,
+        memCacheWidth: ProductImageCache.formPreviewMemCacheSize,
+        memCacheHeight: ProductImageCache.formPreviewMemCacheSize,
+        fit: BoxFit.cover,
+        placeholderBuilder: (_) => Container(
+          color: colors.surfaceVariant,
+          child: Center(
+            child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colors.textSecondary,
               ),
-            );
-          },
-          errorBuilder: (_, _, _) => _buildPlaceholder(),
-        );
-      }
-      final file = File(img);
-      if (file.existsSync()) {
-        return Image.file(
-          file,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _buildPlaceholder(),
-        );
-      }
+            ),
+          ),
+        ),
+        errorBuilder: (_) => _buildPlaceholder(colors),
+      );
     }
-    return _buildPlaceholder();
+    return _buildPlaceholder(colors);
   }
 
-  Widget _buildPlaceholder() {
+  Widget _buildPlaceholder(AppThemeColors colors) {
     final info = categoryInfo ?? ProductIconResolver.resolve(itemName);
+    final bgColor = colors.adaptIconBackground(
+      info.backgroundColor,
+      info.color,
+    );
+    final fgColor = colors.adaptIconColor(info.color);
     return Container(
-      color: info.backgroundColor,
+      color: bgColor,
       alignment: Alignment.center,
       child: FaIcon(
         info.icon,
-        size: 32,
-        color: info.color,
+        size: 22,
+        color: fgColor,
       ),
     );
   }

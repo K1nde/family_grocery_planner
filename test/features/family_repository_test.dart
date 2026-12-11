@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,9 +12,45 @@ void main() {
     late FakeFirebaseFirestore fakeFirestore;
     late FamilyRepository repository;
 
+    Future<Map<String, dynamic>> fakeJoinCloudCaller(
+      String name,
+      Map<String, dynamic> data, {
+      String actingUid = 'user_2',
+    }) async {
+      expect(name, 'joinFamilyByInvite');
+      final code = (data['code'] as String).trim().toUpperCase();
+      final inviteSnap =
+          await fakeFirestore.collection('family_invites').doc(code).get();
+      if (!inviteSnap.exists) {
+        throw FirebaseFunctionsException(
+          code: 'not-found',
+          message: 'Family not found',
+          details: const {'reason': 'family-not-found'},
+        );
+      }
+      final familyId = inviteSnap.data()!['familyId'] as String;
+      final familyRef = fakeFirestore.collection('families').doc(familyId);
+      final familySnap = await familyRef.get();
+      final members = List<String>.from(familySnap.data()!['memberIds'] as List);
+      if (members.contains(actingUid)) {
+        throw FirebaseFunctionsException(
+          code: 'already-exists',
+          message: 'User is already a member',
+          details: const {'reason': 'already-member'},
+        );
+      }
+      await familyRef.update({
+        'memberIds': FieldValue.arrayUnion([actingUid]),
+      });
+      return {'familyId': familyId};
+    }
+
     setUp(() {
       fakeFirestore = FakeFirebaseFirestore();
-      repository = FamilyRepository(firestore: fakeFirestore);
+      repository = FamilyRepository(
+        firestore: fakeFirestore,
+        cloudCaller: (name, data) => fakeJoinCloudCaller(name, data),
+      );
     });
 
     test('createFamily создаёт семью и запись в family_invites', () async {
@@ -37,62 +75,97 @@ void main() {
       expect(inviteDoc.data()!['ownerId'], 'owner_1');
     });
 
-    test('getFamilyByInviteCode находит семью через индекс family_invites', () async {
-      final created = await repository.createFamily('Дом', 'owner_1');
-
-      final found = await repository.getFamilyByInviteCode(
-        ' ${created.inviteCode.toLowerCase()} ',
-      );
-
-      expect(found.id, created.id);
-      expect(found.name, 'Дом');
-    });
-
-    test('getFamilyByInviteCode поддерживает legacy-семьи без индекса', () async {
-      await fakeFirestore.collection('families').doc('legacy_fam').set({
-        'name': 'Старая семья',
-        'ownerId': 'owner_old',
-        'memberIds': ['owner_old'],
-        'inviteCode': 'LEG123',
-        'shoppingListId': 'legacy_fam',
-      });
-
-      final found = await repository.getFamilyByInviteCode('leg123');
-
-      expect(found.id, 'legacy_fam');
-      expect(found.name, 'Старая семья');
-    });
-
-    test('getFamilyByInviteCode выбрасывает исключения при неверном или несуществующем коде', () async {
-      await expectLater(
-        repository.getFamilyByInviteCode('123'),
-        throwsA(isA<InvalidInviteCodeException>()),
-      );
-
-      await expectLater(
-        repository.getFamilyByInviteCode('ZZZZZZ'),
-        throwsA(isA<FamilyNotFoundException>()),
-      );
-    });
-
-    test('joinFamilyByInviteCode добавляет участника и возвращает обновлённую Family', () async {
+    test('joinFamilyByInviteCode вызывает joinFamilyByInvite и возвращает обновлённую Family',
+        () async {
       final created = await repository.createFamily('Семья', 'owner_1');
+      String? calledFunction;
+      Map<String, dynamic>? calledPayload;
 
-      final joined = await repository.joinFamilyByInviteCode(
-        created.inviteCode.toLowerCase(),
+      final repo = FamilyRepository(
+        firestore: fakeFirestore,
+        cloudCaller: (name, data) {
+          calledFunction = name;
+          calledPayload = data;
+          return fakeJoinCloudCaller(name, data, actingUid: 'user_2');
+        },
+      );
+
+      final joined = await repo.joinFamilyByInviteCode(
+        ' ${created.inviteCode.toLowerCase()} ',
         'user_2',
       );
 
+      expect(calledFunction, 'joinFamilyByInvite');
+      expect(calledPayload, {'code': created.inviteCode});
       expect(joined.id, created.id);
       expect(joined.memberIds, containsAll(['owner_1', 'user_2']));
     });
 
-    test('joinFamilyByInviteCode выбрасывает AlreadyMemberException при повторном входе', () async {
-      final created = await repository.createFamily('Семья', 'owner_1');
+    test('joinFamilyByInviteCode отклоняет некорректный формат кода без вызова сервера',
+        () async {
+      var called = false;
+      final repo = FamilyRepository(
+        firestore: fakeFirestore,
+        cloudCaller: (_, _) async {
+          called = true;
+          return {};
+        },
+      );
 
-      await expectLater(
-        repository.joinFamilyByInviteCode(created.inviteCode, 'owner_1'),
-        throwsA(isA<AlreadyMemberException>()),
+      for (final badCode in ['123', 'ABCDEFG', 'AB-123', '   ']) {
+        await expectLater(
+          repo.joinFamilyByInviteCode(badCode, 'user_2'),
+          throwsA(isA<InvalidInviteCodeException>()),
+        );
+      }
+      expect(called, isFalse);
+    });
+
+    test('joinFamilyByInviteCode маппит ошибки Cloud Function в типизированные исключения',
+        () async {
+      Future<void> expectReasonMapped<T extends FamilyRepositoryException>(
+        String code,
+        String reason,
+      ) async {
+        final repo = FamilyRepository(
+          firestore: fakeFirestore,
+          cloudCaller: (_, _) async {
+            throw FirebaseFunctionsException(
+              code: code,
+              message: 'err',
+              details: {'reason': reason},
+            );
+          },
+        );
+        await expectLater(
+          repo.joinFamilyByInviteCode('ABC123', 'user_2'),
+          throwsA(isA<T>()),
+        );
+      }
+
+      await expectReasonMapped<InvalidInviteCodeException>(
+        'invalid-argument',
+        'invalid-invite-code',
+      );
+      await expectReasonMapped<FamilyNotFoundException>(
+        'not-found',
+        'family-not-found',
+      );
+      await expectReasonMapped<AlreadyMemberException>(
+        'already-exists',
+        'already-member',
+      );
+      await expectReasonMapped<FamilyFullException>(
+        'failed-precondition',
+        'family-full',
+      );
+      await expectReasonMapped<TooManyJoinAttemptsException>(
+        'resource-exhausted',
+        'too-many-requests',
+      );
+      await expectReasonMapped<FamilyJoinFailedException>(
+        'unavailable',
+        'other-error',
       );
     });
 

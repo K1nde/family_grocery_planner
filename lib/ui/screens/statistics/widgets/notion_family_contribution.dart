@@ -6,8 +6,9 @@ import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/utils/string_utils.dart';
 import '../../../../models/shopping_item.dart';
 import '../../../theme/app_avatars.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 /// Данные участника семьи для блока аналитики
 class _MemberStat {
@@ -29,7 +30,7 @@ class _MemberStat {
 }
 
 /// Блок вклада участников семьи в общие траты в стиле Notion.
-class NotionFamilyContribution extends StatelessWidget {
+class NotionFamilyContribution extends StatefulWidget {
   const NotionFamilyContribution({
     super.key,
     required this.purchasedItems,
@@ -39,19 +40,55 @@ class NotionFamilyContribution extends StatelessWidget {
   final List<ShoppingItem> purchasedItems;
   final List<Map<String, dynamic>> familyMembers;
 
-  String _resolveMemberName(String identifier) {
-    for (final member in familyMembers) {
+  @override
+  State<NotionFamilyContribution> createState() =>
+      _NotionFamilyContributionState();
+}
+
+class _NotionFamilyContributionState extends State<NotionFamilyContribution> {
+  List<_MemberStat> _stats = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _recomputeStats();
+  }
+
+  @override
+  void didUpdateWidget(covariant NotionFamilyContribution oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.purchasedItems, widget.purchasedItems) ||
+        !identical(oldWidget.familyMembers, widget.familyMembers)) {
+      _recomputeStats();
+    }
+  }
+
+  Map<String, Map<String, dynamic>> _buildMemberLookup() {
+    final lookup = <String, Map<String, dynamic>>{};
+    for (final member in widget.familyMembers) {
       final uid = member['uid'] as String? ?? '';
       final email = member['email'] as String? ?? '';
-      final displayName = member['displayName'] as String?;
+      final displayName = member['displayName'] as String? ?? '';
+      if (uid.isNotEmpty) lookup.putIfAbsent(uid, () => member);
+      if (email.isNotEmpty) lookup.putIfAbsent(email, () => member);
+      if (displayName.isNotEmpty) lookup.putIfAbsent(displayName, () => member);
+    }
+    return lookup;
+  }
 
-      if (identifier == uid || identifier == email || identifier == displayName) {
-        if (displayName != null && displayName.trim().isNotEmpty) {
-          return displayName;
-        }
-        if (email.isNotEmpty) {
-          return email.split('@').first;
-        }
+  String _resolveMemberName(
+    String identifier,
+    Map<String, Map<String, dynamic>> lookup,
+  ) {
+    final member = lookup[identifier];
+    if (member != null) {
+      final displayName = member['displayName'] as String?;
+      if (displayName != null && displayName.trim().isNotEmpty) {
+        return displayName;
+      }
+      final email = member['email'] as String? ?? '';
+      if (email.isNotEmpty) {
+        return email.split('@').first;
       }
     }
     return identifier.isEmpty ? '—' : identifier;
@@ -61,17 +98,13 @@ class NotionFamilyContribution extends StatelessWidget {
     String identifier,
     String displayName,
     int? fallbackItemAvatarIndex,
+    Map<String, Map<String, dynamic>> lookup,
   ) {
-    for (final member in familyMembers) {
-      final uid = member['uid'] as String? ?? '';
-      final email = member['email'] as String? ?? '';
-      final name = member['displayName'] as String?;
-
-      if (identifier == uid || identifier == email || identifier == name) {
-        final rawAvatar = member['avatarIndex'];
-        if (rawAvatar is int) {
-          return rawAvatar;
-        }
+    final member = lookup[identifier];
+    if (member != null) {
+      final rawAvatar = member['avatarIndex'];
+      if (rawAvatar is int) {
+        return rawAvatar;
       }
     }
     if (fallbackItemAvatarIndex != null) {
@@ -80,17 +113,19 @@ class NotionFamilyContribution extends StatelessWidget {
     return displayName.hashCode.abs() % AppAvatars.presets.length;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (purchasedItems.isEmpty) return const SizedBox.shrink();
+  void _recomputeStats() {
+    if (widget.purchasedItems.isEmpty) {
+      _stats = const [];
+      return;
+    }
 
-    // 1. Агрегация по добавленному автору
+    final memberLookup = _buildMemberLookup();
     final authorTotals = <String, double>{};
     final authorCounts = <String, int>{};
     final authorAvatars = <String, int>{};
     double grandTotal = 0.0;
 
-    for (final item in purchasedItems) {
+    for (final item in widget.purchasedItems) {
       final key = item.addedBy.trim();
       authorTotals[key] = (authorTotals[key] ?? 0.0) + item.estimatedTotal;
       authorCounts[key] = (authorCounts[key] ?? 0) + 1;
@@ -104,7 +139,7 @@ class NotionFamilyContribution extends StatelessWidget {
       final amount = authorTotals[key] ?? 0.0;
       final count = authorCounts[key] ?? 0;
       final percentage = grandTotal > 0 ? (amount / grandTotal) : 0.0;
-      final displayName = _resolveMemberName(key);
+      final displayName = _resolveMemberName(key, memberLookup);
       return _MemberStat(
         identifier: key,
         displayName: displayName,
@@ -112,6 +147,7 @@ class NotionFamilyContribution extends StatelessWidget {
           key,
           displayName,
           authorAvatars[key],
+          memberLookup,
         ),
         amount: amount,
         count: count,
@@ -120,16 +156,23 @@ class NotionFamilyContribution extends StatelessWidget {
     }).toList()
       ..sort((a, b) => b.amount.compareTo(a.amount));
 
+    _stats = stats;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = _stats;
     if (stats.isEmpty) return const SizedBox.shrink();
 
+    final colors = AppThemeColors.of(context);
     final currency = AppCurrencyScope.of(context);
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: colors.surface,
+        borderRadius: AppRadius.mediumBorder,
         border: Border.all(
-          color: AppColors.outlineVariant,
+          color: colors.outlineVariant,
           width: 1.0,
         ),
       ),
@@ -140,28 +183,32 @@ class NotionFamilyContribution extends StatelessWidget {
           // Заголовок секции в спокойном стиле Notion
           Row(
             children: [
-              Text(
-                context.l10n.statsFamilyContributionTitle.toUpperCase(),
-                style: AppTextStyles.labelSmall.copyWith(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary,
-                  letterSpacing: 0.5,
+              Expanded(
+                child: Text(
+                  context.l10n.statsFamilyContributionTitle.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.labelSmall.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: colors.textSecondary,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppColors.notionWarmGreyBg,
-                  borderRadius: BorderRadius.circular(5),
+                  color: colors.notionWarmGreyBg,
+                  borderRadius: AppRadius.xsBorder,
                 ),
                 child: Text(
                   '${stats.length}',
-                  style: const TextStyle(
+                  style: AppTextStyles.labelSmall.copyWith(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textTertiary,
+                    color: colors.textTertiary,
                   ),
                 ),
               ),
@@ -184,8 +231,14 @@ class NotionFamilyContribution extends StatelessWidget {
     BuildContext context,
     AppCurrency currency,
   ) {
-    final avatarColor = AppAvatars.getAvatarColor(stat.avatarIndex);
-    final avatarBg = AppAvatars.getAvatarBackgroundColor(stat.avatarIndex);
+    final colors = AppThemeColors.of(context);
+    final brightness = Theme.of(context).brightness;
+    final avatarColor =
+        AppAvatars.getAvatarColor(stat.avatarIndex, brightness: brightness);
+    final avatarBg = AppAvatars.getAvatarBackgroundColor(
+      stat.avatarIndex,
+      brightness: brightness,
+    );
     final formattedAmount = formatCurrencySmart(stat.amount, currency: currency);
 
     return Semantics(
@@ -204,7 +257,7 @@ class NotionFamilyContribution extends StatelessWidget {
                 height: 26,
                 decoration: BoxDecoration(
                   color: avatarBg,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: AppRadius.xsBorder,
                 ),
                 child: Center(
                   child: AppAvatarGlyph(
@@ -222,7 +275,7 @@ class NotionFamilyContribution extends StatelessWidget {
                   style: AppTextStyles.bodyPrimary.copyWith(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -230,24 +283,33 @@ class NotionFamilyContribution extends StatelessWidget {
               ),
               const SizedBox(width: 8),
 
-              // Спокойный нейтральный счётчик позиций
-              Text(
-                context.l10n.statsFamilyContributionItems(stat.count),
-                style: AppTextStyles.labelSmall.copyWith(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textTertiary,
-                ),
-              ),
-              const SizedBox(width: 8),
-
-              // Сумма
-              Text(
-                formattedAmount,
-                style: AppTextStyles.labelMedium.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+              // Спокойный нейтральный счётчик позиций + сумма
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      formattedAmount,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      context.l10n.statsFamilyContributionItems(stat.count),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textTertiary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -260,8 +322,8 @@ class NotionFamilyContribution extends StatelessWidget {
             width: double.infinity,
             alignment: Alignment.centerLeft,
             decoration: BoxDecoration(
-              color: AppColors.notionWarmGreyBg,
-              borderRadius: BorderRadius.circular(3),
+              color: colors.notionWarmGreyBg,
+              borderRadius: AppRadius.checkboxBorder,
             ),
             child: FractionallySizedBox(
               widthFactor: stat.percentage.clamp(0.0, 1.0),
@@ -269,7 +331,7 @@ class NotionFamilyContribution extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: avatarColor,
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: AppRadius.checkboxBorder,
                 ),
               ),
             ),

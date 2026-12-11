@@ -5,12 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
-import '../../../../features/items/models/store_type.dart';
 import '../../../../features/stores/providers/stores_provider.dart';
 import '../../../components/chips/store_badge.dart';
 import '../../../components/fields/store_selector.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 import '../controllers/item_form_controller.dart';
 import 'item_form_property_shared.dart';
 
@@ -31,6 +31,7 @@ class ItemFormStorePicker extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppThemeColors.of(context);
     final storeRenames = ref.watch(storeRenamesProvider);
     final allStores = ref.watch(allStoresProvider);
     final allStoreOptions = <({
@@ -87,7 +88,9 @@ class ItemFormStorePicker extends ConsumerWidget {
     return Column(
       children: [
         InkWell(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppRadius.medium),
+          ),
           onTap: () {
             FocusScope.of(context).unfocus();
             onToggleExpand();
@@ -110,7 +113,7 @@ class ItemFormStorePicker extends ConsumerWidget {
                     isNoStore ? context.l10n.noStoreLabel : currentName,
                     style: isNoStore
                         ? AppTextStyles.bodySecondary.copyWith(
-                            color: AppColors.textTertiary,
+                            color: colors.textTertiary,
                             fontSize: 14,
                           )
                         : AppTextStyles.bodyPrimary.copyWith(
@@ -124,10 +127,10 @@ class ItemFormStorePicker extends ConsumerWidget {
                 AnimatedRotation(
                   turns: isExpanded ? 0.5 : 0.0,
                   duration: const Duration(milliseconds: 200),
-                  child: const Icon(
+                  child: Icon(
                     Icons.keyboard_arrow_down_rounded,
                     size: 18,
-                    color: AppColors.textTertiary,
+                    color: colors.textTertiary,
                   ),
                 ),
               ],
@@ -142,10 +145,10 @@ class ItemFormStorePicker extends ConsumerWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceVariant.withValues(alpha: 0.35),
-                    border: const Border(
+                    color: colors.surfaceVariant.withValues(alpha: 0.35),
+                    border: Border(
                       top: BorderSide(
-                        color: AppColors.outlineVariant,
+                        color: colors.outlineVariant,
                         width: 0.8,
                       ),
                     ),
@@ -155,7 +158,7 @@ class ItemFormStorePicker extends ConsumerWidget {
                       // Опция «Без магазина»
                       InkWell(
                         key: const ValueKey('store_option_none'),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: AppRadius.smallBorder,
                         splashColor: Colors.transparent,
                         onTap: () {
                           controller.setSelectedStore(null);
@@ -168,13 +171,13 @@ class ItemFormStorePicker extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           decoration: BoxDecoration(
                             color: isNoStore
-                                ? AppColors.primaryAccent.withValues(alpha: 0.14)
-                                : AppColors.surface,
-                            borderRadius: BorderRadius.circular(8),
+                                ? colors.primaryAccent.withValues(alpha: 0.14)
+                                : colors.surface,
+                            borderRadius: AppRadius.smallBorder,
                             border: Border.all(
                               color: isNoStore
-                                  ? AppColors.primaryAccent
-                                  : AppColors.outlineVariant,
+                                  ? colors.primaryAccent
+                                  : colors.outlineVariant,
                               width: 1.0,
                             ),
                           ),
@@ -183,8 +186,8 @@ class ItemFormStorePicker extends ConsumerWidget {
                               StoreOffIcon(
                                 size: 16,
                                 color: isNoStore
-                                    ? AppColors.textPrimary
-                                    : AppColors.textTertiary,
+                                    ? colors.textPrimary
+                                    : colors.textTertiary,
                               ),
                               const SizedBox(width: 5),
                               Expanded(
@@ -198,8 +201,8 @@ class ItemFormStorePicker extends ConsumerWidget {
                                         ? FontWeight.w600
                                         : FontWeight.w500,
                                     color: isNoStore
-                                        ? AppColors.textPrimary
-                                        : AppColors.textTertiary,
+                                        ? colors.textPrimary
+                                        : colors.textTertiary,
                                   ),
                                 ),
                               ),
@@ -212,7 +215,7 @@ class ItemFormStorePicker extends ConsumerWidget {
                             currentName.toLowerCase() == opt.name.toLowerCase();
                         return InkWell(
                           key: ValueKey('store_option_${opt.name}'),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: AppRadius.smallBorder,
                           splashColor: Colors.transparent,
                           onTap: () {
                             controller.setSelectedStore(opt.type);
@@ -225,14 +228,13 @@ class ItemFormStorePicker extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? AppColors.primaryAccent
-                                      .withValues(alpha: 0.14)
-                                  : AppColors.surface,
-                              borderRadius: BorderRadius.circular(8),
+                                  ? colors.primaryAccent.withValues(alpha: 0.14)
+                                  : colors.surface,
+                              borderRadius: AppRadius.smallBorder,
                               border: Border.all(
                                 color: isSelected
-                                    ? AppColors.primaryAccent
-                                    : AppColors.outlineVariant,
+                                    ? colors.primaryAccent
+                                    : colors.outlineVariant,
                                 width: 1.0,
                               ),
                             ),
@@ -256,8 +258,8 @@ class ItemFormStorePicker extends ConsumerWidget {
                                           ? FontWeight.w600
                                           : FontWeight.w500,
                                       color: isSelected
-                                          ? AppColors.textPrimary
-                                          : AppColors.textSecondary,
+                                          ? colors.textPrimary
+                                          : colors.textSecondary,
                                     ),
                                   ),
                                 ),

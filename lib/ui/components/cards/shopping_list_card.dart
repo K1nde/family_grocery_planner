@@ -7,8 +7,10 @@ import '../../../core/utils/string_utils.dart';
 import '../../../features/items/utils/list_icon_resolver.dart';
 import '../../../models/shopping_list.dart';
 import '../../theme/app_avatars.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 
 /// Карточка списка покупок в минималистичном стиле Notion.
 /// Единая анатомия с ShoppingItemTile: без устаревших разделителей и тяжелых блоков.
@@ -42,35 +44,42 @@ class ShoppingListCard extends StatelessWidget {
   final VoidCallback? onRename;
   final VoidCallback? onDelete;
 
-  Widget _buildListGlyph() {
+  Widget _buildListGlyph(AppThemeColors colors) {
     final accentColor = ListIconResolver.resolveColor(list.emoji);
     final bgColor = ListIconResolver.resolveBackgroundColor(list.emoji);
+    final effectiveBg = isDone
+        ? colors.surfaceVariant
+        : colors.adaptIconBackground(bgColor, accentColor);
+    final effectiveFg =
+        isDone ? colors.textTertiary : colors.adaptIconColor(accentColor);
 
     return Container(
       width: 34,
       height: 34,
       decoration: BoxDecoration(
-        color: isDone ? AppColors.surfaceVariant : bgColor,
-        borderRadius: BorderRadius.circular(8),
+        color: effectiveBg,
+        borderRadius: AppRadius.smallBorder,
+        border: isDone ? null : colors.adaptIconBorder(accentColor),
       ),
       child: Center(
         child: Icon(
           isDone ? Icons.check_rounded : ListIconResolver.resolve(list.emoji),
           size: 19,
-          color: isDone ? AppColors.textTertiary : accentColor,
+          color: effectiveFg,
         ),
       ),
     );
   }
 
-  Widget _buildAvatarsStack() {
+  Widget _buildAvatarsStack(BuildContext context, AppThemeColors colors) {
     if (authorAvatarIndices.isEmpty) {
       return const SizedBox.shrink();
     }
 
+    final brightness = Theme.of(context).brightness;
     final visibleAvatars = authorAvatarIndices.take(3).toList();
     const double avatarSize = 20.0;
-    const double overlap = 5.0;
+    const double overlap = 4.0;
 
     final double width =
         avatarSize + (visibleAvatars.length - 1) * (avatarSize - overlap);
@@ -87,12 +96,17 @@ class ShoppingListCard extends StatelessWidget {
                 width: avatarSize,
                 height: avatarSize,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+                  borderRadius: AppRadius.xsBorder,
                   color: isDone
-                      ? AppColors.surfaceVariant
-                      : AppAvatars.getAvatarBackgroundColor(visibleAvatars[i]),
+                      ? (colors.isDark
+                          ? AppAvatars.mutedPortraitBg
+                          : colors.surfaceVariant)
+                      : AppAvatars.getAvatarBackgroundColor(
+                          visibleAvatars[i],
+                          brightness: brightness,
+                        ),
                   border: Border.all(
-                    color: isDone ? AppColors.surfaceCompleted : AppColors.surface,
+                    color: isDone ? colors.surfaceCompleted : colors.surface,
                     width: 1.5,
                   ),
                 ),
@@ -101,8 +115,8 @@ class ShoppingListCard extends StatelessWidget {
                     avatarIndex: visibleAvatars[i],
                     size: 15,
                     color: isDone
-                        ? AppColors.textTertiary
-                        : AppColors.textPrimary,
+                        ? AppAvatars.mutedPortraitInk
+                        : AppAvatars.portraitInk,
                   ),
                 ),
               ),
@@ -132,15 +146,20 @@ class ShoppingListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final currency = AppCurrencyScope.of(context);
     final bool hasProgress = !isDone && purchasedItems > 0 && totalItems > 0;
     final double progress =
         totalItems > 0 ? (purchasedItems / totalItems).clamp(0.0, 1.0) : 0.0;
 
     final borderRadius = BorderRadius.vertical(
-      top: isFirst ? const Radius.circular(14) : Radius.zero,
-      bottom: isLast ? const Radius.circular(14) : Radius.zero,
+      top: isFirst ? const Radius.circular(AppRadius.large) : Radius.zero,
+      bottom: isLast ? const Radius.circular(AppRadius.large) : Radius.zero,
     );
+
+    final borderColor = isDone
+        ? colors.outlineVariant.withValues(alpha: 0.7)
+        : colors.outlineVariant;
 
     return Semantics(
       container: true,
@@ -150,35 +169,15 @@ class ShoppingListCard extends StatelessWidget {
       label: _buildSemanticsLabel(context, currency, hasProgress),
       child: Container(
         decoration: BoxDecoration(
-          color: isDone ? AppColors.surfaceCompleted : AppColors.surface,
+          color: isDone ? colors.surfaceCompleted : colors.surface,
           borderRadius: borderRadius,
           border: Border(
             top: isFirst
-                ? BorderSide(
-                    color: isDone
-                        ? AppColors.outlineVariant.withValues(alpha: 0.7)
-                        : AppColors.outlineVariant,
-                    width: 1.0,
-                  )
+                ? BorderSide(color: borderColor, width: 1.0)
                 : BorderSide.none,
-            bottom: BorderSide(
-              color: isDone
-                  ? AppColors.outlineVariant.withValues(alpha: 0.7)
-                  : AppColors.outlineVariant,
-              width: 1.0,
-            ),
-            left: BorderSide(
-              color: isDone
-                  ? AppColors.outlineVariant.withValues(alpha: 0.7)
-                  : AppColors.outlineVariant,
-              width: 1.0,
-            ),
-            right: BorderSide(
-              color: isDone
-                  ? AppColors.outlineVariant.withValues(alpha: 0.7)
-                  : AppColors.outlineVariant,
-              width: 1.0,
-            ),
+            bottom: BorderSide(color: borderColor, width: 1.0),
+            left: BorderSide(color: borderColor, width: 1.0),
+            right: BorderSide(color: borderColor, width: 1.0),
           ),
         ),
         child: Material(
@@ -189,13 +188,16 @@ class ShoppingListCard extends StatelessWidget {
             onTap: onTap,
             onLongPress: onEdit ?? onRename,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md + 2,
+                vertical: AppSpacing.md,
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   // Пастельный Notion-глиф списка (без лишних обводок)
-                  _buildListGlyph(),
-                  const SizedBox(width: 12),
+                  _buildListGlyph(colors),
+                  const SizedBox(width: AppSpacing.md),
 
                   // Основная информация: Название и чипы метаданных
                   Expanded(
@@ -214,12 +216,12 @@ class ShoppingListCard extends StatelessWidget {
                               fontWeight:
                                   isDone ? FontWeight.w500 : FontWeight.w600,
                               color: isDone
-                                  ? AppColors.notionWarmGrey
-                                  : AppColors.textPrimary,
+                                  ? colors.notionWarmGrey
+                                  : colors.textPrimary,
                               decoration:
                                   isDone ? TextDecoration.lineThrough : null,
                               decorationColor:
-                                  isDone ? AppColors.strikethrough : null,
+                                  isDone ? colors.strikethrough : null,
                               decorationThickness: isDone ? 1.1 : null,
                               height: 1.3,
                             ),
@@ -230,7 +232,7 @@ class ShoppingListCard extends StatelessWidget {
                           // Чипы: количество элементов/прогресс, общая стоимость и участники
                           Wrap(
                             spacing: 6,
-                            runSpacing: 4,
+                            runSpacing: AppSpacing.xs,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               // Чип количества товаров / прогресса в каноничной палитре Notion
@@ -241,10 +243,10 @@ class ShoppingListCard extends StatelessWidget {
                                 ),
                                 decoration: BoxDecoration(
                                   color: isDone
-                                      ? AppColors.surfaceVariant
+                                      ? colors.surfaceVariant
                                       : (hasProgress
-                                          ? AppColors.notionGreenBg
-                                          : AppColors.notionWarmGreyBg),
+                                          ? colors.notionGreenBg
+                                          : colors.notionWarmGreyBg),
                                   borderRadius: BorderRadius.circular(5),
                                 ),
                                 child: Text(
@@ -258,10 +260,10 @@ class ShoppingListCard extends StatelessWidget {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: isDone
-                                        ? AppColors.textTertiary
+                                        ? colors.textTertiary
                                         : (hasProgress
-                                            ? AppColors.notionGreen
-                                            : AppColors.textTertiary),
+                                            ? colors.notionGreen
+                                            : colors.textTertiary),
                                   ),
                                 ),
                               ),
@@ -275,9 +277,9 @@ class ShoppingListCard extends StatelessWidget {
                                   ),
                                   decoration: BoxDecoration(
                                     color: isDone
-                                        ? AppColors.surfaceVariant
+                                        ? colors.surfaceVariant
                                             .withValues(alpha: 0.5)
-                                        : AppColors.notionWarmGreyBg,
+                                        : colors.notionWarmGreyBg,
                                     borderRadius: BorderRadius.circular(5),
                                   ),
                                   child: Text(
@@ -289,14 +291,14 @@ class ShoppingListCard extends StatelessWidget {
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: isDone
-                                          ? AppColors.textTertiary
-                                          : AppColors.textPrimary,
+                                          ? colors.textTertiary
+                                          : colors.textPrimary,
                                     ),
                                   ),
                                 ),
 
                               if (authorAvatarIndices.isNotEmpty)
-                                _buildAvatarsStack(),
+                                _buildAvatarsStack(context, colors),
                             ],
                           ),
 
@@ -309,10 +311,9 @@ class ShoppingListCard extends StatelessWidget {
                                 height: 3,
                                 child: LinearProgressIndicator(
                                   value: progress,
-                                  backgroundColor: AppColors.notionWarmGreyBg,
-                                  valueColor:
-                                      const AlwaysStoppedAnimation<Color>(
-                                    AppColors.primaryAccent,
+                                  backgroundColor: colors.notionWarmGreyBg,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    colors.primaryAccent,
                                   ),
                                 ),
                               ),
@@ -332,21 +333,22 @@ class ShoppingListCard extends StatelessWidget {
                       child: Tooltip(
                         message: context.l10n.editListAction,
                         child: SizedBox(
-                          width: 28,
-                          height: 28,
+                          width: 44,
+                          height: 44,
                           child: Material(
                             color: Colors.transparent,
-                            borderRadius: BorderRadius.circular(7),
+                            borderRadius: BorderRadius.circular(AppRadius.xs + 1),
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(7),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.xs + 1),
                               splashColor: Colors.transparent,
-                              highlightColor: AppColors.surfaceVariant,
+                              highlightColor: colors.surfaceVariant,
                               onTap: onEdit ?? onRename,
-                              child: const Center(
+                              child: Center(
                                 child: Icon(
                                   Icons.edit_outlined,
                                   size: 16.5,
-                                  color: AppColors.textTertiary,
+                                  color: colors.textTertiary,
                                 ),
                               ),
                             ),

@@ -2,6 +2,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/providers/shared_preferences_provider.dart';
+
 const _kPendingInviteKey = 'pending_invite_code';
 
 /// Invite code, полученный по deep link, пока пользователь не авторизован.
@@ -11,6 +13,11 @@ class PendingInviteNotifier extends Notifier<String?> {
 
   @override
   String? build() {
+    final preloaded = ref.read(sharedPreferencesProvider);
+    if (preloaded != null) {
+      final code = preloaded.getString(_kPendingInviteKey)?.trim().toUpperCase();
+      return (code != null && code.isNotEmpty) ? code : null;
+    }
     // При старте приложения поднимаем сохранённый код, если он был.
     _load();
     return null;

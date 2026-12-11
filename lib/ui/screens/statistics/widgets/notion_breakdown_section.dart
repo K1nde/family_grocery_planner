@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../../core/currency/app_currency.dart';
 import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/utils/string_utils.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 /// Элемент разбивки для отображения в секции Notion.
 class NotionBreakdownItem {
@@ -46,15 +47,16 @@ class NotionBreakdownSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final colors = AppThemeColors.of(context);
     final currency = AppCurrencyScope.of(context);
     final visibleItems = items.take(maxVisibleItems).toList();
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: colors.surface,
+        borderRadius: AppRadius.mediumBorder,
         border: Border.all(
-          color: AppColors.outlineVariant,
+          color: colors.outlineVariant,
           width: 1.0,
         ),
       ),
@@ -69,7 +71,7 @@ class NotionBreakdownSection extends StatelessWidget {
             style: AppTextStyles.titleMedium.copyWith(
               fontSize: 14.5,
               fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+              color: colors.textPrimary,
             ),
           ),
           const SizedBox(height: 12),
@@ -77,16 +79,21 @@ class NotionBreakdownSection extends StatelessWidget {
           // Список полос распределения
           for (int i = 0; i < visibleItems.length; i++) ...[
             if (i > 0) const SizedBox(height: 10),
-            _buildRow(visibleItems[i], currency),
+            _buildRow(colors, visibleItems[i], currency),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildRow(NotionBreakdownItem item, AppCurrency currency) {
+  Widget _buildRow(
+    AppThemeColors colors,
+    NotionBreakdownItem item,
+    AppCurrency currency,
+  ) {
     final percentText = '${(item.percentage * 100).toStringAsFixed(0)}%';
     final formattedAmount = formatCurrencySmart(item.amount, currency: currency);
+    final barColor = colors.adaptIconColor(item.color);
 
     return Semantics(
       container: true,
@@ -108,7 +115,7 @@ class NotionBreakdownSection extends StatelessWidget {
                   width: 8,
                   height: 8,
                   decoration: BoxDecoration(
-                    color: item.color,
+                    color: barColor,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -121,7 +128,7 @@ class NotionBreakdownSection extends StatelessWidget {
                   style: AppTextStyles.bodyPrimary.copyWith(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -129,32 +136,43 @@ class NotionBreakdownSection extends StatelessWidget {
               ),
               const SizedBox(width: 8),
 
-              // Сумма
-              Text(
-                formattedAmount,
-                style: AppTextStyles.labelMedium.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(width: 6),
-
-              // Спокойная нейтральная процентная плашка
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: AppColors.notionWarmGreyBg,
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Text(
-                  percentText,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textTertiary,
-                  ),
+              // Сумма и процентная плашка
+              Flexible(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      formattedAmount,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5.5,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.notionWarmGreyBg,
+                        borderRadius: AppRadius.xsBorder,
+                      ),
+                      child: Text(
+                        percentText,
+                        style: AppTextStyles.labelSmall.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textTertiary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -167,16 +185,16 @@ class NotionBreakdownSection extends StatelessWidget {
             width: double.infinity,
             alignment: Alignment.centerLeft,
             decoration: BoxDecoration(
-              color: AppColors.notionWarmGreyBg,
-              borderRadius: BorderRadius.circular(3),
+              color: colors.notionWarmGreyBg,
+              borderRadius: AppRadius.checkboxBorder,
             ),
             child: FractionallySizedBox(
               widthFactor: item.percentage.clamp(0.0, 1.0),
               heightFactor: 1.0,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: item.color,
-                  borderRadius: BorderRadius.circular(3),
+                  color: barColor,
+                  borderRadius: AppRadius.checkboxBorder,
                 ),
               ),
             ),

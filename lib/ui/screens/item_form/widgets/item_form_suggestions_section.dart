@@ -5,11 +5,11 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../features/items/providers/item_suggestions_provider.dart';
 import '../../../components/buttons/springy_button.dart';
-import '../../../theme/app_colors.dart';
 import '../../../theme/app_fonts.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_scroll_physics.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 /// Виджет горизонтальной ленты подсказок товаров на основе истории покупок семьи.
 class ItemFormSuggestionsSection extends StatelessWidget {
@@ -26,6 +26,7 @@ class ItemFormSuggestionsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     if (suggestions.isEmpty) return const SizedBox.shrink();
 
     // Фильтруем подсказки, если пользователь уже начал вводить название
@@ -49,10 +50,10 @@ class ItemFormSuggestionsSection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.history_rounded,
                 size: 14,
-                color: AppColors.textTertiary,
+                color: colors.textTertiary,
               ),
               const SizedBox(width: 5),
               Text(
@@ -60,7 +61,7 @@ class ItemFormSuggestionsSection extends StatelessWidget {
                 style: AppTextStyles.labelSmall.copyWith(
                   fontWeight: FontWeight.w700,
                   fontSize: 11,
-                  color: AppColors.textSecondary,
+                  color: colors.textSecondary,
                   letterSpacing: 0.3,
                 ),
               ),
@@ -68,33 +69,40 @@ class ItemFormSuggestionsSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        SizedBox(
-          height: 150,
-          child: GridView.builder(
-            scrollDirection: Axis.horizontal,
-            physics: const SnappyBouncingScrollPhysics(),
-            scrollCacheExtent: const ScrollCacheExtent.pixels(300.0),
-            clipBehavior: Clip.none,
-            itemCount: visibleSuggestions.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              mainAxisExtent: 156,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 6,
-            ),
-            itemBuilder: (context, index) {
-              final suggestion = visibleSuggestions[index];
-              return RepaintBoundary(
-                child: _SuggestionChip(
-                  suggestion: suggestion,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    onSelect(suggestion);
-                  },
+        Builder(
+          builder: (context) {
+            final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final gridHeight = (150.0 * textScale).clamp(150.0, 246.0);
+            final extent = (156.0 * textScale).clamp(156.0, 220.0);
+            return SizedBox(
+              height: gridHeight,
+              child: GridView.builder(
+                scrollDirection: Axis.horizontal,
+                physics: const SnappyBouncingScrollPhysics(),
+                scrollCacheExtent: const ScrollCacheExtent.pixels(300.0),
+                clipBehavior: Clip.none,
+                itemCount: visibleSuggestions.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisExtent: extent,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 6,
                 ),
-              );
-            },
-          ),
+                itemBuilder: (context, index) {
+                  final suggestion = visibleSuggestions[index];
+                  return RepaintBoundary(
+                    child: _SuggestionChip(
+                      suggestion: suggestion,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onSelect(suggestion);
+                      },
+                    ),
+                  );
+                },
+              ),
+            );
+          },
         ),
       ],
     );
@@ -112,19 +120,25 @@ class _SuggestionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
+    final catColor = suggestion.categoryInfo.color;
+    final chipBg = colors.adaptIconBackground(
+      suggestion.categoryInfo.backgroundColor,
+      catColor,
+    );
+    final chipFg = colors.adaptIconColor(catColor);
     return SpringyButton(
       scaleDown: 0.95,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
-          color: suggestion.categoryInfo.backgroundColor,
+          color: chipBg,
           borderRadius: AppRadius.mediumBorder,
           border: Border.all(
-            color: suggestion.categoryInfo.color.withValues(alpha: 0.35),
+            color: chipFg.withValues(alpha: 0.35),
             width: 1.0,
           ),
-          
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -136,7 +150,7 @@ class _SuggestionChip extends StatelessWidget {
               child: FaIcon(
                 suggestion.categoryInfo.icon,
                 size: 12,
-                color: suggestion.categoryInfo.color,
+                color: chipFg,
               ),
             ),
             const SizedBox(width: 6),
@@ -146,7 +160,7 @@ class _SuggestionChip extends StatelessWidget {
                 style: AppFonts.body(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+                  color: colors.textPrimary,
                   height: 1.2,
                 ),
                 maxLines: 2,
@@ -163,7 +177,7 @@ class _SuggestionChip extends StatelessWidget {
                 style: AppFonts.body(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.primaryShadow,
+                  color: colors.primaryShadow,
                 ),
               ),
             ],

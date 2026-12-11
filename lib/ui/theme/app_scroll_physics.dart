@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 export 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
-import 'app_colors.dart';
+import 'app_theme.dart';
 
 /// Кастомная баллистическая симуляция прокрутки и возврата от краев экрана
 /// в стиле Telegram / высокочастотного нативного iOS.
@@ -338,7 +338,8 @@ class AppScrollBehavior extends MaterialScrollBehavior {
             minOverscrollLength: 8.0,
             fadeDuration: const Duration(milliseconds: 200),
             timeToFade: const Duration(milliseconds: 900),
-            thumbColor: AppColors.textSecondary.withValues(alpha: 0.48),
+            thumbColor:
+                AppThemeColors.of(context).textSecondary.withValues(alpha: 0.48),
             child: child,
           ),
         );

@@ -1,7 +1,13 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:family_grocery_planner/features/items/providers/items_providers.dart';
 import 'package:family_grocery_planner/features/stores/models/app_store.dart';
+import 'package:family_grocery_planner/features/stores/providers/stores_provider.dart';
 import 'package:family_grocery_planner/features/tags/models/item_tag.dart';
+import 'package:family_grocery_planner/features/tags/providers/tags_provider.dart';
 import 'package:family_grocery_planner/models/shopping_item.dart';
 import 'package:family_grocery_planner/ui/screens/statistics/providers/statistics_providers.dart';
 
@@ -186,5 +192,101 @@ void main() {
       expect(summary.tagBreakdowns[2].customName, 'Быт');
       expect(summary.combinedTagsMap['deleted_tag']?.name, 'Быт');
     });
+
+    test('avgPrice divides totalSpent only by purchased items with estimatedPrice > 0',
+        () {
+      final items = [
+        buildItem(id: 'priced_1', quantity: 2, price: 15.0, updatedAt: now), // 30
+        buildItem(id: 'priced_2', quantity: 1, price: 10.0, updatedAt: now), // 10
+        buildItem(id: 'null_price', quantity: 3, price: null, updatedAt: now),
+        buildItem(id: 'zero_price', quantity: 1, price: 0.0, updatedAt: now),
+      ];
+
+      final summary = computeStatisticsSummary(
+        allItems: items,
+        allStores: stores,
+        storeRenames: const {},
+        allTags: tags,
+        selectedListId: null,
+        period: StatsPeriod.thisMonth,
+        now: now,
+      );
+
+      expect(summary.totalSpent, 40.0);
+      expect(summary.pricedPurchasedCount, 2);
+      expect(summary.avgPrice, 20.0);
+
+      final unpricedOnly = computeStatisticsSummary(
+        allItems: [
+          buildItem(id: 'u1', price: null, updatedAt: now),
+          buildItem(id: 'u2', price: 0.0, updatedAt: now),
+        ],
+        allStores: stores,
+        storeRenames: const {},
+        allTags: tags,
+        selectedListId: null,
+        period: StatsPeriod.thisMonth,
+        now: now,
+      );
+      expect(unpricedOnly.pricedPurchasedCount, 0);
+      expect(unpricedOnly.avgPrice, 0.0);
+    });
+
+    test(
+      'statisticsSummaryProvider auto-disposes when closed and cancels familyPendingItemsStreamProvider listener',
+      () async {
+        var streamCanceled = false;
+        late StreamController<List<ShoppingItem>> itemsController;
+        itemsController = StreamController<List<ShoppingItem>>(
+          onCancel: () {
+            streamCanceled = true;
+          },
+        );
+        addTearDown(() async {
+          if (!itemsController.isClosed) {
+            await itemsController.close();
+          }
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            familyPendingItemsStreamProvider('fam_1')
+                .overrideWith((ref) => itemsController.stream),
+            allStoresProvider.overrideWithValue(const <AppStore>[]),
+            storeRenamesProvider.overrideWith(_StubStoreRenamesNotifier.new),
+            customTagsProvider.overrideWith(_StubTagsNotifier.new),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final sub = container.listen(
+          statisticsSummaryProvider((
+            familyId: 'fam_1',
+            selectedListId: null,
+            period: StatsPeriod.thisMonth,
+          )),
+          (_, _) {},
+          fireImmediately: true,
+        );
+
+        itemsController.add(const <ShoppingItem>[]);
+        await Future<void>.delayed(Duration.zero);
+        expect(streamCanceled, isFalse);
+
+        sub.close();
+        await Future<void>.delayed(Duration.zero);
+        expect(streamCanceled, isTrue);
+      },
+    );
   });
+}
+
+class _StubTagsNotifier extends CustomTagsNotifier {
+  @override
+  List<ItemTag> build() => const <ItemTag>[];
+}
+
+class _StubStoreRenamesNotifier extends StoreRenamesNotifier {
+  @override
+  Map<String, String> build() => const <String, String>{};
 }

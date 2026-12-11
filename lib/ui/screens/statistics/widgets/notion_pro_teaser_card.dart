@@ -1,29 +1,34 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 /// Модальное окно Pro-возможностей в стиле Notion.
 void showNotionProModal(BuildContext context) {
   showGeneralDialog(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'NotionProDialog',
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.black.withValues(alpha: 0.35),
     transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (ctx, anim1, anim2) {
+      final colors = AppThemeColors.of(ctx);
       return Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: Center(
           child: Container(
-            width: 330,
+            constraints: BoxConstraints(
+              maxWidth: 330,
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+            ),
             decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
+              color: colors.surface,
+              borderRadius: AppRadius.mediumBorder,
               border: Border.all(
-                color: AppColors.outlineVariant,
+                color: colors.outlineVariant,
                 width: 1.0,
               ),
               boxShadow: [
@@ -35,113 +40,132 @@ void showNotionProModal(BuildContext context) {
               ],
             ),
             padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryContainer,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        '✨ ${context.l10n.statsProBadge}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.onPrimaryContainer,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.primaryContainer,
+                            borderRadius: AppRadius.xsBorder,
+                          ),
+                          child: Text(
+                            '✨ ${context.l10n.statsProBadge}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.labelSmall.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: colors.onPrimaryContainer,
+                            ),
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        padding: EdgeInsets.zero,
+                        tooltip: context.l10n.statsProModalClose,
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: colors.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  Text(
+                    context.l10n.statsProModalTitle,
+                    style: AppTextStyles.titleMedium.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
                     ),
-                    const Spacer(),
-                    InkWell(
-                      splashColor: Colors.transparent,
-                      highlightColor: Colors.transparent,
-                      onTap: () => Navigator.of(ctx).pop(),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        size: 18,
-                        color: AppColors.textTertiary,
+                  ),
+                  const SizedBox(height: 6),
+
+                  Text(
+                    context.l10n.statsProTeaserSubtitle,
+                    style: AppTextStyles.bodySecondary.copyWith(
+                      fontSize: 12.5,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  _buildProBulletItem(ctx, context.l10n.statsProFeatureExport),
+                  const SizedBox(height: 8),
+                  _buildProBulletItem(ctx, context.l10n.statsProFeatureAi),
+                  const SizedBox(height: 8),
+                  _buildProBulletItem(
+                    ctx,
+                    context.l10n.statsProFeaturePriceCompare,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: colors.background,
+                      borderRadius: AppRadius.smallBorder,
+                      border: Border.all(
+                        color: colors.outlineVariant,
+                        width: 1.0,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                Text(
-                  context.l10n.statsProModalTitle,
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-
-                Text(
-                  context.l10n.statsProTeaserSubtitle,
-                  style: AppTextStyles.bodySecondary.copyWith(
-                    fontSize: 12.5,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                _buildProBulletItem(context.l10n.statsProFeatureExport),
-                const SizedBox(height: 8),
-                _buildProBulletItem(context.l10n.statsProFeatureAi),
-                const SizedBox(height: 8),
-                _buildProBulletItem(context.l10n.statsProFeaturePriceCompare),
-
-                const SizedBox(height: 16),
-
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppColors.outlineVariant,
-                      width: 1.0,
+                    child: Text(
+                      context.l10n.statsProModalComingSoon,
+                      style: AppTextStyles.bodySecondary.copyWith(
+                        fontSize: 11.5,
+                        color: colors.textTertiary,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
                   ),
-                  child: Text(
-                    context.l10n.statsProModalComingSoon,
-                    style: AppTextStyles.bodySecondary.copyWith(
-                      fontSize: 11.5,
-                      color: AppColors.textTertiary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(height: 14),
+                  const SizedBox(height: 14),
 
-                FilledButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: AppColors.onPrimary,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                  FilledButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.smallBorder,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                  child: Text(
-                    context.l10n.statsProModalClose,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                    child: Text(
+                      context.l10n.statsProModalClose,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.labelMedium.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onPrimary,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -162,16 +186,17 @@ void showNotionProModal(BuildContext context) {
   );
 }
 
-Widget _buildProBulletItem(String text) {
+Widget _buildProBulletItem(BuildContext context, String text) {
+  final colors = AppThemeColors.of(context);
   return Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Padding(
-        padding: EdgeInsets.only(top: 2),
+      Padding(
+        padding: const EdgeInsets.only(top: 2),
         child: Icon(
           Icons.check_circle_rounded,
           size: 14,
-          color: AppColors.notionGreen,
+          color: colors.notionGreen,
         ),
       ),
       const SizedBox(width: 8),
@@ -180,7 +205,7 @@ Widget _buildProBulletItem(String text) {
           text,
           style: AppTextStyles.bodyPrimary.copyWith(
             fontSize: 12.5,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           ),
         ),
       ),
@@ -196,16 +221,17 @@ class NotionProTeaserCard extends StatelessWidget {
     showNotionProModal(context);
   }
 
-  static Widget _buildProBullet(String text) {
+  static Widget _buildProBullet(BuildContext context, String text) {
+    final colors = AppThemeColors.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 2),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
           child: Icon(
             Icons.check_circle_rounded,
             size: 14,
-            color: AppColors.notionGreen,
+            color: colors.notionGreen,
           ),
         ),
         const SizedBox(width: 8),
@@ -214,7 +240,7 @@ class NotionProTeaserCard extends StatelessWidget {
             text,
             style: AppTextStyles.bodyPrimary.copyWith(
               fontSize: 12.5,
-              color: AppColors.textPrimary,
+              color: colors.textPrimary,
             ),
           ),
         ),
@@ -224,15 +250,16 @@ class NotionProTeaserCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const proColor = AppColors.notionPurple;
-    const proBg = AppColors.notionPurpleBg;
+    final colors = AppThemeColors.of(context);
+    final proColor = colors.notionPurple;
+    final proBg = colors.notionPurpleBg;
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: colors.surface,
+        borderRadius: AppRadius.mediumBorder,
         border: Border.all(
-          color: AppColors.outlineVariant,
+          color: colors.outlineVariant,
           width: 1.0,
         ),
       ),
@@ -249,11 +276,11 @@ class NotionProTeaserCard extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: proBg,
-                  borderRadius: BorderRadius.circular(5),
+                  borderRadius: AppRadius.xsBorder,
                 ),
                 child: Text(
                   '✨ ${context.l10n.statsProBadge}',
-                  style: const TextStyle(
+                  style: AppTextStyles.labelSmall.copyWith(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: proColor,
@@ -267,7 +294,7 @@ class NotionProTeaserCard extends StatelessWidget {
                   style: AppTextStyles.titleMedium.copyWith(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -280,29 +307,29 @@ class NotionProTeaserCard extends StatelessWidget {
             context.l10n.statsProTeaserSubtitle,
             style: AppTextStyles.bodySecondary.copyWith(
               fontSize: 12,
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
             ),
           ),
           const SizedBox(height: 10),
 
-          _buildProBullet(context.l10n.statsProFeatureExport),
+          _buildProBullet(context, context.l10n.statsProFeatureExport),
           const SizedBox(height: 6),
-          _buildProBullet(context.l10n.statsProFeatureAi),
+          _buildProBullet(context, context.l10n.statsProFeatureAi),
 
           const SizedBox(height: 12),
 
           InkWell(
             splashColor: Colors.transparent,
-            highlightColor: AppColors.outlineVariant.withValues(alpha: 0.25),
-            borderRadius: BorderRadius.circular(8),
+            highlightColor: colors.outlineVariant.withValues(alpha: 0.25),
+            borderRadius: AppRadius.smallBorder,
             onTap: () => _showProModal(context),
             child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(8),
+                color: colors.background,
+                borderRadius: AppRadius.smallBorder,
                 border: Border.all(
-                  color: AppColors.outlineVariant,
+                  color: colors.outlineVariant,
                   width: 1.0,
                 ),
               ),
@@ -310,19 +337,23 @@ class NotionProTeaserCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      context.l10n.statsProTeaserAction,
-                      style: AppTextStyles.labelMedium.copyWith(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                    Flexible(
+                      child: Text(
+                        context.l10n.statsProTeaserAction,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.labelMedium.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(
+                    Icon(
                       Icons.arrow_forward_rounded,
                       size: 13,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ],
                 ),

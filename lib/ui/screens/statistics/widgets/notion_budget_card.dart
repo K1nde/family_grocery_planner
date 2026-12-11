@@ -3,8 +3,32 @@ import 'package:flutter/material.dart';
 import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/utils/string_utils.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
+import '../providers/statistics_providers.dart';
+
+/// Вычисляет прогноз трат к концу текущего месяца для выбранного периода.
+/// Для завершённого прошлого месяца и периода «За всё время» прогноз не применим (`null`).
+double? computeProjectedMonthlySpend({
+  required double totalSpent,
+  required StatsPeriod period,
+  DateTime? now,
+}) {
+  final effectiveNow = now ?? DateTime.now();
+  final daysInMonth =
+      DateTime(effectiveNow.year, effectiveNow.month + 1, 0).day;
+  switch (period) {
+    case StatsPeriod.thisMonth:
+      final currentDay = effectiveNow.day.clamp(1, daysInMonth);
+      return (totalSpent / currentDay) * daysInMonth;
+    case StatsPeriod.last7Days:
+      return (totalSpent / 7.0) * daysInMonth;
+    case StatsPeriod.lastMonth:
+    case StatsPeriod.allTime:
+      return null;
+  }
+}
 
 /// Карточка семейного бюджета и прогноза темпа трат в стиле Notion.
 class NotionBudgetCard extends StatelessWidget {
@@ -13,24 +37,29 @@ class NotionBudgetCard extends StatelessWidget {
     required this.monthlyBudget,
     required this.totalSpent,
     required this.onEditBudget,
+    this.period = StatsPeriod.thisMonth,
+    this.now,
   });
 
   final double? monthlyBudget;
   final double totalSpent;
   final VoidCallback onEditBudget;
+  final StatsPeriod period;
+  final DateTime? now;
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final currency = AppCurrencyScope.of(context);
     final budget = monthlyBudget;
 
     if (budget == null || budget <= 0) {
       return Container(
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
+          color: colors.surface,
+          borderRadius: AppRadius.mediumBorder,
           border: Border.all(
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
             width: 1.0,
           ),
         ),
@@ -41,13 +70,13 @@ class NotionBudgetCard extends StatelessWidget {
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: AppColors.notionGreenBg,
-                borderRadius: BorderRadius.circular(8),
+                color: colors.notionGreenBg,
+                borderRadius: AppRadius.smallBorder,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.account_balance_wallet_outlined,
                 size: 16,
-                color: AppColors.notionGreen,
+                color: colors.notionGreen,
               ),
             ),
             const SizedBox(width: 12),
@@ -60,7 +89,7 @@ class NotionBudgetCard extends StatelessWidget {
                     style: AppTextStyles.labelSmall.copyWith(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -68,7 +97,7 @@ class NotionBudgetCard extends StatelessWidget {
                     context.l10n.statsBudgetNoBudgetPrompt,
                     style: AppTextStyles.bodySecondary.copyWith(
                       fontSize: 11.5,
-                      color: AppColors.textTertiary,
+                      color: colors.textTertiary,
                     ),
                   ),
                 ],
@@ -86,27 +115,27 @@ class NotionBudgetCard extends StatelessWidget {
                 child: Center(
                   child: InkWell(
                   splashColor: Colors.transparent,
-                  highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6),
+                  highlightColor: colors.outlineVariant.withValues(alpha: 0.15),
+                  borderRadius: AppRadius.xsBorder,
                   onTap: onEditBudget,
                   child: Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: AppColors.background,
-                      borderRadius: BorderRadius.circular(6),
+                      color: colors.background,
+                      borderRadius: AppRadius.xsBorder,
                       border: Border.all(
-                        color: AppColors.outlineVariant,
+                        color: colors.outlineVariant,
                         width: 1.0,
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.add_rounded,
                           size: 13,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                         const SizedBox(width: 4),
                         Text(
@@ -114,7 +143,7 @@ class NotionBudgetCard extends StatelessWidget {
                           style: AppTextStyles.labelSmall.copyWith(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+                            color: colors.textPrimary,
                           ),
                         ),
                       ],
@@ -134,29 +163,29 @@ class NotionBudgetCard extends StatelessWidget {
     final percentage = (totalSpent / budget * 100).toInt();
 
     final Color barColor = isOver
-        ? AppColors.notionRed
-        : (progress >= 0.8 ? AppColors.notionYellow : AppColors.notionGreen);
+        ? colors.notionRed
+        : (progress >= 0.8 ? colors.notionYellow : colors.notionGreen);
     final Color barBgColor = isOver
-        ? AppColors.notionRedBg
-        : (progress >= 0.8 ? AppColors.notionYellowBg : AppColors.notionGreenBg);
+        ? colors.notionRedBg
+        : (progress >= 0.8 ? colors.notionYellowBg : colors.notionGreenBg);
 
-    // Расчет Pacing (темп трат к концу месяца)
-    final now = DateTime.now();
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final currentDay = now.day.clamp(1, daysInMonth);
-    final dailyRate = totalSpent / currentDay;
-    final projected = dailyRate * daysInMonth;
-    final isPacingOver = projected > budget;
+    // Расчет Pacing (темп трат к концу месяца с учётом выбранного периода)
+    final projected = computeProjectedMonthlySpend(
+      totalSpent: totalSpent,
+      period: period,
+      now: now,
+    );
+    final isPacingOver = projected != null && projected > budget;
 
     return Semantics(
       container: true,
       label: '${context.l10n.statsBudgetTitle}: $percentage%',
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
+          color: colors.surface,
+          borderRadius: AppRadius.mediumBorder,
           border: Border.all(
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
             width: 1.0,
           ),
         ),
@@ -167,16 +196,20 @@ class NotionBudgetCard extends StatelessWidget {
             // Шапка карточки бюджета (чистая типографика Notion + нейтральная кнопка Изменить)
             Row(
               children: [
-                Text(
-                  context.l10n.statsBudgetTitle.toUpperCase(),
-                  style: AppTextStyles.labelSmall.copyWith(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textTertiary,
-                    letterSpacing: 0.5,
+                Expanded(
+                  child: Text(
+                    context.l10n.statsBudgetTitle.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.labelSmall.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textTertiary,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Semantics(
                   button: true,
                   label: context.l10n.statsBudgetEditAction,
@@ -189,7 +222,7 @@ class NotionBudgetCard extends StatelessWidget {
                     child: InkWell(
                       splashColor: Colors.transparent,
                       highlightColor: Colors.transparent,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: AppRadius.xsBorder,
                       onTap: onEditBudget,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -199,10 +232,10 @@ class NotionBudgetCard extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.edit_outlined,
                               size: 12,
-                              color: AppColors.textSecondary,
+                              color: colors.textSecondary,
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -210,7 +243,7 @@ class NotionBudgetCard extends StatelessWidget {
                               style: AppTextStyles.labelSmall.copyWith(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
+                                color: colors.textSecondary,
                               ),
                             ),
                           ],
@@ -240,7 +273,7 @@ class NotionBudgetCard extends StatelessWidget {
                     style: AppTextStyles.titleMedium.copyWith(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                 ),
@@ -250,11 +283,11 @@ class NotionBudgetCard extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
                   decoration: BoxDecoration(
                     color: barBgColor,
-                    borderRadius: BorderRadius.circular(5),
+                    borderRadius: AppRadius.xsBorder,
                   ),
                   child: Text(
                     '$percentage%',
-                    style: TextStyle(
+                    style: AppTextStyles.labelSmall.copyWith(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: barColor,
@@ -269,8 +302,8 @@ class NotionBudgetCard extends StatelessWidget {
             Container(
               height: 6,
               decoration: BoxDecoration(
-                color: AppColors.notionWarmGreyBg,
-                borderRadius: BorderRadius.circular(3),
+                color: colors.notionWarmGreyBg,
+                borderRadius: AppRadius.checkboxBorder,
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -282,7 +315,7 @@ class NotionBudgetCard extends StatelessWidget {
                         width: constraints.maxWidth * progress,
                         decoration: BoxDecoration(
                           color: barColor,
-                          borderRadius: BorderRadius.circular(3),
+                          borderRadius: AppRadius.checkboxBorder,
                         ),
                       ),
                     ],
@@ -303,72 +336,76 @@ class NotionBudgetCard extends StatelessWidget {
                   color: barColor,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  isOver
-                      ? context.l10n.statsBudgetOver(
-                          formatCurrencySmart(
-                            totalSpent - budget,
-                            currency: currency,
+                Expanded(
+                  child: Text(
+                    isOver
+                        ? context.l10n.statsBudgetOver(
+                            formatCurrencySmart(
+                              totalSpent - budget,
+                              currency: currency,
+                            ),
+                          )
+                        : context.l10n.statsBudgetRemaining(
+                            formatCurrencySmart(
+                              budget - totalSpent,
+                              currency: currency,
+                            ),
                           ),
-                        )
-                      : context.l10n.statsBudgetRemaining(
-                          formatCurrencySmart(
-                            budget - totalSpent,
-                            currency: currency,
-                          ),
-                        ),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isOver ? barColor : AppColors.textPrimary,
+                    style: AppTextStyles.bodyPrimary.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: isOver ? barColor : colors.textPrimary,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            if (projected != null) ...[
+              const SizedBox(height: 8),
 
-            // Notion Callout Banner (Прогноз темпа трат к концу месяца)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(
-                color: isPacingOver
-                    ? AppColors.notionRedBg
-                    : AppColors.notionGreenBg,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    isPacingOver
-                        ? Icons.warning_amber_rounded
-                        : Icons.insights_rounded,
-                    size: 14,
-                    color: isPacingOver
-                        ? AppColors.notionRed
-                        : AppColors.notionGreen,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
+              // Notion Callout Banner (Прогноз темпа трат к концу месяца)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: isPacingOver
+                      ? colors.notionRedBg
+                      : colors.notionGreenBg,
+                  borderRadius: AppRadius.smallBorder,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
                       isPacingOver
-                          ? context.l10n.statsBudgetPacingWarning(
-                              formatCurrencySmart(projected, currency: currency),
-                            )
-                          : context.l10n.statsBudgetPacingOnTrack(
-                              formatCurrencySmart(projected, currency: currency),
-                            ),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: isPacingOver
-                            ? AppColors.notionRed
-                            : AppColors.notionGreen,
+                          ? Icons.warning_amber_rounded
+                          : Icons.insights_rounded,
+                      size: 14,
+                      color: isPacingOver
+                          ? colors.notionRed
+                          : colors.notionGreen,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isPacingOver
+                            ? context.l10n.statsBudgetPacingWarning(
+                                formatCurrencySmart(projected, currency: currency),
+                              )
+                            : context.l10n.statsBudgetPacingOnTrack(
+                                formatCurrencySmart(projected, currency: currency),
+                              ),
+                        style: AppTextStyles.bodySecondary.copyWith(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: isPacingOver
+                              ? colors.notionRed
+                              : colors.notionGreen,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../core/network/sync_status_provider.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 
 /// Компактный Notion-индикатор состояния сети и синхронизации.
 ///
@@ -23,6 +24,7 @@ class SyncStatusBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppThemeColors.of(context);
     final SyncStatus status = statusOverride ?? ref.watch(syncStatusProvider);
 
     return AnimatedSize(
@@ -39,28 +41,28 @@ class SyncStatusBanner extends ConsumerWidget {
             ),
           SyncStatus.offline => _SyncStatusCallout(
               key: const ValueKey('sync_status_offline'),
-              backgroundColor: const Color(0xFFFEF3C7).withValues(alpha: 0.65),
-              borderColor: AppColors.warning.withValues(alpha: 0.28),
-              textColor: AppColors.warning,
-              leading: const Icon(
+              backgroundColor: colors.notionYellowBg.withValues(alpha: 0.8),
+              borderColor: colors.warning.withValues(alpha: 0.28),
+              textColor: colors.warning,
+              leading: Icon(
                 Icons.cloud_off_rounded,
                 size: 15,
-                color: AppColors.warning,
+                color: colors.warning,
               ),
               message: context.l10n.offlineSyncStatus,
             ),
           SyncStatus.syncing => _SyncStatusCallout(
               key: const ValueKey('sync_status_syncing'),
-              backgroundColor: AppColors.surfaceVariant,
-              borderColor: AppColors.outlineVariant,
-              textColor: AppColors.textSecondary,
-              leading: const SizedBox(
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.outlineVariant,
+              textColor: colors.textSecondary,
+              leading: SizedBox(
                 width: 13,
                 height: 13,
                 child: CircularProgressIndicator(
                   strokeWidth: 1.6,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    AppColors.textSecondary,
+                    colors.textSecondary,
                   ),
                 ),
               ),
@@ -100,30 +102,32 @@ class _SyncStatusCallout extends StatelessWidget {
           AppSpacing.screenPadding,
           2,
         ),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: borderColor, width: 1.0),
-          ),
-          child: Row(
-            children: [
-              leading,
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  message,
-                  style: AppTextStyles.labelMedium.copyWith(
-                    color: textColor,
-                    fontWeight: FontWeight.w500,
+        child: ExcludeSemantics(
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: backgroundColor,
+              borderRadius: AppRadius.smallBorder,
+              border: Border.all(color: borderColor, width: 1.0),
+            ),
+            child: Row(
+              children: [
+                leading,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    message,
+                    style: AppTextStyles.labelMedium.copyWith(
+                      color: textColor,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

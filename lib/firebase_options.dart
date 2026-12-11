@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBMMIlSLUX-AkKBrNwk9TAJJQMMuifk7nc',
-    appId: '1:58227914220:android:ab29a29a3fa5f23e89bcc9',
+    appId: '1:58227914220:android:2d8609e12f852ee089bcc9',
     messagingSenderId: '58227914220',
     projectId: 'family-grocery-planner-d6c67',
     storageBucket: 'family-grocery-planner-d6c67.firebasestorage.app',
@@ -60,20 +60,22 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDx5upcuChmfRO6Mtd0wSPKRDEiaovQDg0',
-    appId: '1:58227914220:ios:cf0513222787ced689bcc9',
+    appId: '1:58227914220:ios:b5a122fb21bc661a89bcc9',
     messagingSenderId: '58227914220',
     projectId: 'family-grocery-planner-d6c67',
     storageBucket: 'family-grocery-planner-d6c67.firebasestorage.app',
-    iosBundleId: 'com.example.familyGroceryPlanner',
+    iosClientId: '58227914220-d4mqclbko7o3mghlrs06c9bf1una2qt3.apps.googleusercontent.com',
+    iosBundleId: 'com.sambask.app',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyDx5upcuChmfRO6Mtd0wSPKRDEiaovQDg0',
-    appId: '1:58227914220:ios:cf0513222787ced689bcc9',
+    appId: '1:58227914220:ios:b5a122fb21bc661a89bcc9',
     messagingSenderId: '58227914220',
     projectId: 'family-grocery-planner-d6c67',
     storageBucket: 'family-grocery-planner-d6c67.firebasestorage.app',
-    iosBundleId: 'com.example.familyGroceryPlanner',
+    iosClientId: '58227914220-d4mqclbko7o3mghlrs06c9bf1una2qt3.apps.googleusercontent.com',
+    iosBundleId: 'com.sambask.app',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(

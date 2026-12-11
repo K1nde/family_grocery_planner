@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:family_grocery_planner/l10n/app_localizations.dart';
 import 'package:family_grocery_planner/features/tags/models/item_tag.dart';
 import 'package:family_grocery_planner/models/shopping_item.dart';
+import 'package:family_grocery_planner/ui/screens/statistics/providers/statistics_providers.dart';
 import 'package:family_grocery_planner/ui/screens/statistics/widgets/notion_breakdown_section.dart';
 import 'package:family_grocery_planner/ui/screens/statistics/widgets/notion_budget_card.dart';
 import 'package:family_grocery_planner/ui/screens/statistics/widgets/notion_family_contribution.dart';
@@ -300,6 +301,98 @@ void main() {
       expect(find.text('145%'), findsOneWidget);
       expect(find.text('Превышение на \$45.50'), findsOneWidget);
     });
+
+    test('computeProjectedMonthlySpend calculates period-specific projections', () {
+      final fixedNow = DateTime(2026, 6, 3); // 30 days in June, day 3
+      expect(
+        computeProjectedMonthlySpend(
+          totalSpent: 30,
+          period: StatsPeriod.thisMonth,
+          now: fixedNow,
+        ),
+        closeTo(300.0, 1e-6),
+      );
+      expect(
+        computeProjectedMonthlySpend(
+          totalSpent: 70,
+          period: StatsPeriod.last7Days,
+          now: fixedNow,
+        ),
+        closeTo(300.0, 1e-6),
+      );
+      expect(
+        computeProjectedMonthlySpend(
+          totalSpent: 70,
+          period: StatsPeriod.lastMonth,
+          now: fixedNow,
+        ),
+        isNull,
+      );
+      expect(
+        computeProjectedMonthlySpend(
+          totalSpent: 70,
+          period: StatsPeriod.allTime,
+          now: fixedNow,
+        ),
+        isNull,
+      );
+    });
+
+    testWidgets(
+      'NotionBudgetCard uses 7-day pacing for last7Days and hides pacing banner for lastMonth/allTime',
+      (tester) async {
+        final fixedNow = DateTime(2026, 6, 3);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('ru'),
+            home: Scaffold(
+              body: NotionBudgetCard(
+                monthlyBudget: 500.0,
+                totalSpent: 70.0,
+                period: StatsPeriod.last7Days,
+                now: fixedNow,
+                onEditBudget: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 70 / 7 * 30 = $300 (< $500, в рамках бюджета — НЕ $700 от 70 / 3 * 30)
+        expect(find.byIcon(Icons.insights_rounded), findsOneWidget);
+        expect(find.textContaining('\$300'), findsOneWidget);
+        expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+
+        for (final nonPacingPeriod in const [
+          StatsPeriod.lastMonth,
+          StatsPeriod.allTime,
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: const Locale('ru'),
+              home: Scaffold(
+                body: NotionBudgetCard(
+                  monthlyBudget: 500.0,
+                  totalSpent: 70.0,
+                  period: nonPacingPeriod,
+                  now: fixedNow,
+                  onEditBudget: () {},
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byIcon(Icons.insights_rounded), findsNothing);
+          expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+        }
+      },
+    );
   });
 
   group('NotionInsightsCard Tests', () {

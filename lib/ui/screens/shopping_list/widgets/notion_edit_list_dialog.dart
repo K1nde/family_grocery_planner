@@ -13,11 +13,11 @@ import '../../../../models/shopping_list.dart';
 import '../../../components/buttons/springy_button.dart';
 import '../../../components/chips/app_segmented_control.dart';
 import '../../../components/fields/app_text_field.dart';
-import '../../../theme/app_colors.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_scroll_physics.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 import 'recipe_import_section.dart';
 
 enum _CreateListMode {
@@ -47,6 +47,7 @@ class NotionEditListDialog extends StatefulWidget {
     required this.initialName,
     required this.initialIcon,
     this.isCreate = false,
+    this.onDuplicate,
     this.onArchive,
     this.onDelete,
     this.recipeImportService,
@@ -55,6 +56,7 @@ class NotionEditListDialog extends StatefulWidget {
   final String initialName;
   final String initialIcon;
   final bool isCreate;
+  final VoidCallback? onDuplicate;
   final VoidCallback? onArchive;
   final VoidCallback? onDelete;
   final RecipeImportService? recipeImportService;
@@ -64,6 +66,7 @@ class NotionEditListDialog extends StatefulWidget {
     required String initialName,
     required String initialIcon,
     bool isCreate = false,
+    VoidCallback? onDuplicate,
     VoidCallback? onArchive,
     VoidCallback? onDelete,
     RecipeImportService? recipeImportService,
@@ -75,6 +78,7 @@ class NotionEditListDialog extends StatefulWidget {
           initialName: initialName,
           initialIcon: initialIcon,
           isCreate: isCreate,
+          onDuplicate: onDuplicate,
           onArchive: onArchive,
           onDelete: onDelete,
           recipeImportService: recipeImportService,
@@ -362,8 +366,11 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
   }
 
   Widget _buildTitleSection() {
+    final colors = AppThemeColors.of(context);
     final bgColor = ListIconResolver.resolveBackgroundColor(_selectedIcon);
     final iconColor = ListIconResolver.resolveColor(_selectedIcon);
+    final effectiveBg = colors.adaptIconBackground(bgColor, iconColor);
+    final effectiveFg = colors.adaptIconColor(iconColor);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -372,10 +379,10 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
           width: 52,
           height: 52,
           decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(10),
+            color: effectiveBg,
+            borderRadius: AppRadius.buttonBorder,
             border: Border.all(
-              color: iconColor.withValues(alpha: 0.25),
+              color: effectiveFg.withValues(alpha: 0.25),
               width: 1.0,
             ),
           ),
@@ -383,7 +390,7 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
             child: Icon(
               ListIconResolver.resolve(_selectedIcon),
               size: 26,
-              color: iconColor,
+              color: effectiveFg,
             ),
           ),
         ),
@@ -418,17 +425,18 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: colors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             size: 18,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           ),
           tooltip: context.l10n.cancel,
           onPressed: () => Navigator.of(context).pop(),
@@ -445,12 +453,12 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
           child: Divider(
             height: 1,
             thickness: 1,
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
           ),
         ),
       ),
@@ -547,7 +555,7 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
                           style: AppTextStyles.labelSmall.copyWith(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.textSecondary,
+                            color: colors.textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -557,10 +565,10 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(12),
+                            color: colors.surface,
+                            borderRadius: AppRadius.mediumBorder,
                             border: Border.all(
-                              color: AppColors.outlineVariant,
+                              color: colors.outlineVariant,
                               width: 1.0,
                             ),
                           ),
@@ -575,8 +583,11 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
                                 itemCount:
                                     ListIconResolver.availableIcons.length,
                                 gridDelegate:
-                                    const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 7,
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount:
+                                      MediaQuery.sizeOf(context).width <= 360
+                                          ? 5
+                                          : 7,
                                   crossAxisSpacing: 8,
                                   mainAxisSpacing: 8,
                                   childAspectRatio: 1,
@@ -585,33 +596,48 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
                                   final item =
                                       ListIconResolver.availableIcons[index];
                                   final isSelected = _selectedIcon == item.id;
-                                  return InkWell(
-                                    splashColor: Colors.transparent,
-                                    highlightColor: Colors.transparent,
-                                    borderRadius: BorderRadius.circular(8),
-                                    onTap: () {
-                                      setState(() => _selectedIcon = item.id);
-                                      unawaited(
-                                        HapticFeedback.selectionClick(),
-                                      );
-                                    },
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: item.backgroundColor,
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: isSelected
-                                              ? item.color
-                                              : item.color
-                                                  .withValues(alpha: 0.18),
-                                          width: isSelected ? 1.6 : 0.8,
+                                  final itemBg = colors.adaptIconBackground(
+                                    item.backgroundColor,
+                                    item.color,
+                                  );
+                                  final itemFg =
+                                      colors.adaptIconColor(item.color);
+                                  final itemLabel = item.localizedLabel(
+                                    Localizations.localeOf(context)
+                                        .languageCode,
+                                  );
+                                  return Semantics(
+                                    button: true,
+                                    selected: isSelected,
+                                    label: itemLabel,
+                                    excludeSemantics: true,
+                                    child: InkWell(
+                                      splashColor: Colors.transparent,
+                                      highlightColor: Colors.transparent,
+                                      borderRadius: AppRadius.smallBorder,
+                                      onTap: () {
+                                        setState(() => _selectedIcon = item.id);
+                                        unawaited(
+                                          HapticFeedback.selectionClick(),
+                                        );
+                                      },
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: itemBg,
+                                          borderRadius: AppRadius.smallBorder,
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? itemFg
+                                                : itemFg.withValues(alpha: 0.18),
+                                            width: isSelected ? 1.6 : 0.8,
+                                          ),
                                         ),
-                                      ),
-                                      child: Center(
-                                        child: Icon(
-                                          item.icon,
-                                          size: 20,
-                                          color: item.color,
+                                        child: Center(
+                                          child: Icon(
+                                            item.icon,
+                                            size: 20,
+                                            color: itemFg,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -622,61 +648,114 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
                           ),
                         ),
 
-                        if (widget.onArchive != null ||
+                        if (widget.onDuplicate != null ||
+                            widget.onArchive != null ||
                             widget.onDelete != null) ...[
                           const SizedBox(height: 20),
                           Container(
                             decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(12),
+                              color: colors.surface,
+                              borderRadius: AppRadius.mediumBorder,
                               border: Border.all(
-                                color: AppColors.outlineVariant,
+                                color: colors.outlineVariant,
                                 width: 1.0,
                               ),
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: Column(
                               children: [
+                                if (widget.onDuplicate != null) ...[
+                                  InkWell(
+                                    onTap: () {
+                                      Navigator.of(context).pop();
+                                      widget.onDuplicate?.call();
+                                    },
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 12,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.copy_rounded,
+                                              size: 18,
+                                              color: colors.textSecondary,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                context.l10n.duplicateListAction,
+                                                style: AppTextStyles.bodyPrimary
+                                                    .copyWith(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: colors.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  if (widget.onArchive != null ||
+                                      widget.onDelete != null)
+                                    Divider(
+                                      height: 1,
+                                      thickness: 1,
+                                      color: colors.outlineVariant,
+                                    ),
+                                ],
                                 if (widget.onArchive != null)
                                   InkWell(
                                     onTap: () {
                                       Navigator.of(context).pop();
                                       widget.onArchive?.call();
                                     },
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 12,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
                                       ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.archive_outlined,
-                                            size: 18,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              context.l10n.archiveListAction,
-                                              style: AppTextStyles.bodyPrimary
-                                                  .copyWith(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w500,
-                                                color: AppColors.textPrimary,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 12,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.archive_outlined,
+                                              size: 18,
+                                              color: colors.textSecondary,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                context.l10n.archiveListAction,
+                                                style: AppTextStyles.bodyPrimary
+                                                    .copyWith(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: colors.textPrimary,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 if (widget.onArchive != null &&
                                     widget.onDelete != null)
-                                  const Divider(
+                                  Divider(
                                     height: 1,
                                     thickness: 1,
-                                    color: AppColors.outlineVariant,
+                                    color: colors.outlineVariant,
                                   ),
                                 if (widget.onDelete != null)
                                   InkWell(
@@ -684,31 +763,36 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
                                       Navigator.of(context).pop();
                                       widget.onDelete?.call();
                                     },
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 12,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
                                       ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 18,
-                                            color: AppColors.error,
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              context.l10n.deleteListAction,
-                                              style: AppTextStyles.bodyPrimary
-                                                  .copyWith(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w500,
-                                                color: AppColors.error,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 12,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.delete_outline_rounded,
+                                              size: 18,
+                                              color: colors.error,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                context.l10n.deleteListAction,
+                                                style: AppTextStyles.bodyPrimary
+                                                    .copyWith(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: colors.error,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -734,6 +818,7 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
   }
 
   Widget _buildBottomActionBar(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final isRecipeMode = widget.isCreate && _mode == _CreateListMode.recipe;
     final hasRecipePreview =
         _parsedRecipe != null && _recipeIngredients.isNotEmpty;
@@ -760,24 +845,15 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
       icon = widget.isCreate ? Icons.add_rounded : Icons.check_rounded;
     }
 
-    return Container(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(
-          top: BorderSide(
-            color: AppColors.outlineVariant,
-            width: 1.0,
-          ),
-        ),
-      ),
       child: SpringyButton(
         scaleDown: 0.98,
         onTap: _isParsingRecipe ? null : _submit,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
-          decoration: const BoxDecoration(
-            color: AppColors.textPrimary,
+          decoration: BoxDecoration(
+            color: colors.textPrimary,
             borderRadius: AppRadius.mediumBorder,
           ),
           alignment: Alignment.center,
@@ -786,24 +862,24 @@ class _NotionEditListDialogState extends State<NotionEditListDialog> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (isRecipeMode && _isParsingRecipe)
-                const SizedBox(
+                SizedBox(
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    valueColor: AlwaysStoppedAnimation<Color>(colors.surface),
                   ),
                 )
               else
-                Icon(icon, color: Colors.white, size: 20),
+                Icon(icon, color: colors.surface, size: 20),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: AppTextStyles.labelLarge.copyWith(
+                    color: colors.surface,
                     fontWeight: FontWeight.w600,
                     fontSize: 15,
                   ),
@@ -843,7 +919,7 @@ class NotionIconPickerDialog extends StatelessWidget {
     return showGeneralDialog<String>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'IconPickerPopover',
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       barrierColor: buttonOffset != null
           ? Colors.transparent
           : Colors.black.withValues(alpha: 0.18),
@@ -917,16 +993,17 @@ class NotionIconPickerDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final resolvedSelectedId = ListIconResolver.resolveItem(selectedIcon).id;
     return Material(
       color: Colors.transparent,
       child: Container(
         width: 284,
         decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(10),
+          color: colors.surface,
+          borderRadius: AppRadius.buttonBorder,
           border: Border.all(
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
             width: 1.0,
           ),
           boxShadow: [
@@ -949,7 +1026,7 @@ class NotionIconPickerDialog extends StatelessWidget {
                 style: AppTextStyles.labelSmall.copyWith(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textTertiary,
+                  color: colors.textTertiary,
                 ),
               ),
             ),
@@ -959,35 +1036,49 @@ class NotionIconPickerDialog extends StatelessWidget {
               physics: const NeverScrollableScrollPhysics(),
               itemCount: ListIconResolver.availableIcons.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                crossAxisSpacing: 5,
-                mainAxisSpacing: 5,
+                crossAxisCount: 5,
+                crossAxisSpacing: 6,
+                mainAxisSpacing: 6,
                 childAspectRatio: 1,
               ),
               itemBuilder: (context, index) {
                 final item = ListIconResolver.availableIcons[index];
                 final isSelected = resolvedSelectedId == item.id;
-                return InkWell(
-                  splashColor: Colors.transparent,
-                  highlightColor: Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => onSelected(item.id),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: item.backgroundColor,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isSelected
-                            ? item.color
-                            : item.color.withValues(alpha: 0.18),
-                        width: isSelected ? 1.5 : 0.8,
+                final itemBg = colors.adaptIconBackground(
+                  item.backgroundColor,
+                  item.color,
+                );
+                final itemFg = colors.adaptIconColor(item.color);
+                final itemLabel = item.localizedLabel(
+                  Localizations.localeOf(context).languageCode,
+                );
+                return Semantics(
+                  button: true,
+                  selected: isSelected,
+                  label: itemLabel,
+                  excludeSemantics: true,
+                  child: InkWell(
+                    splashColor: Colors.transparent,
+                    highlightColor: Colors.transparent,
+                    borderRadius: AppRadius.smallBorder,
+                    onTap: () => onSelected(item.id),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: itemBg,
+                        borderRadius: AppRadius.smallBorder,
+                        border: Border.all(
+                          color: isSelected
+                              ? itemFg
+                              : itemFg.withValues(alpha: 0.18),
+                          width: isSelected ? 1.5 : 0.8,
+                        ),
                       ),
-                    ),
-                    child: Center(
-                      child: Icon(
-                        item.icon,
-                        size: 17,
-                        color: item.color,
+                      child: Center(
+                        child: Icon(
+                          item.icon,
+                          size: 18,
+                          color: itemFg,
+                        ),
                       ),
                     ),
                   ),

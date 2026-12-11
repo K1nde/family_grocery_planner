@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../models/shopping_list.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 import 'shopping_list_card.dart';
+import 'swipe_drag_controller.dart';
 
 class SwipeableShoppingListCard extends StatefulWidget {
   const SwipeableShoppingListCard({
@@ -25,6 +28,7 @@ class SwipeableShoppingListCard extends StatefulWidget {
     this.onEdit,
     this.onRename,
     this.onChangeIcon,
+    this.rightSwipeLabel,
   });
 
   final ShoppingList list;
@@ -42,6 +46,7 @@ class SwipeableShoppingListCard extends StatefulWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onRename;
   final VoidCallback? onChangeIcon;
+  final String? rightSwipeLabel;
 
   @override
   State<SwipeableShoppingListCard> createState() =>
@@ -50,76 +55,62 @@ class SwipeableShoppingListCard extends StatefulWidget {
 
 class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late Animation<double> _animation;
-  double _dragExtent = 0.0;
-  static const double _triggerThreshold = 80.0;
-  static const double _maxDrag = 140.0;
+  final SwipeDragController _drag = SwipeDragController();
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    )..addListener(() {
-        setState(() {
-          _dragExtent = _animation.value;
-        });
-      });
-  }
+  @visibleForTesting
+  bool get hasAllocatedAnimationController => _drag.hasAllocatedController;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _drag.dispose();
     super.dispose();
   }
 
+  void _onHorizontalDragStart(DragStartDetails details) {
+    _drag.handleDragStart();
+  }
+
   void _onHorizontalDragUpdate(DragUpdateDetails details) {
-    setState(() {
-      _dragExtent += details.primaryDelta ?? 0.0;
-      if (_dragExtent > _maxDrag) {
-        _dragExtent = _maxDrag + (_dragExtent - _maxDrag) * 0.2;
-      } else if (_dragExtent < -_maxDrag) {
-        _dragExtent = -_maxDrag + (_dragExtent + _maxDrag) * 0.2;
-      }
-    });
+    _drag.handleDragUpdate(
+      details.primaryDelta ?? 0.0,
+      hapticFeedback: false,
+    );
   }
 
   void _onHorizontalDragEnd(DragEndDetails details) {
-    if (_dragExtent >= _triggerThreshold) {
-      _animateBack(() {
-        widget.onToggle();
-      });
-    } else if (_dragExtent <= -_triggerThreshold) {
-      _animateBack(() {
+    _drag.handleDragEnd(
+      vsync: this,
+      isMounted: () => mounted,
+      onRightTriggered: widget.onToggle,
+      onLeftTriggered: () {
         if (widget.isDone && widget.onArchive != null) {
           widget.onArchive!();
         } else {
           widget.onDelete();
         }
-      });
-    } else {
-      _animateBack(null);
-    }
-  }
-
-  void _animateBack(VoidCallback? onComplete) {
-    _animation = Tween<double>(begin: _dragExtent, end: 0.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+      },
+      hapticOnTrigger: false,
     );
-    _controller.forward(from: 0.0).then((_) {
-      if (mounted && onComplete != null) {
-        onComplete();
-      }
-    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final isDone = widget.isDone;
-    final isRightSwipe = _dragExtent > 1.0;
-    final isLeftSwipe = _dragExtent < -1.0;
+    final showArchive = isDone && widget.onArchive != null;
+
+    final effectiveRightSwipeLabel = widget.rightSwipeLabel ??
+        (isDone
+            ? context.l10n.toBuyAction
+            : context.l10n.purchasedSummary);
+    final effectiveLeftSwipeLabel = showArchive
+        ? context.l10n.archiveAction
+        : context.l10n.deleteAction;
+    final customActions = <CustomSemanticsAction, VoidCallback>{
+      CustomSemanticsAction(label: effectiveRightSwipeLabel): widget.onToggle,
+      CustomSemanticsAction(label: effectiveLeftSwipeLabel):
+          showArchive ? widget.onArchive! : widget.onDelete,
+    };
 
     final card = ShoppingListCard(
       list: widget.list,
@@ -135,127 +126,131 @@ class _SwipeableShoppingListCardState extends State<SwipeableShoppingListCard>
       onDelete: widget.onDelete,
     );
 
-    if (_dragExtent == 0.0) {
-      return GestureDetector(
-        onHorizontalDragUpdate: _onHorizontalDragUpdate,
-        onHorizontalDragEnd: _onHorizontalDragEnd,
-        child: card,
-      );
-    }
-
     final borderRadius = BorderRadius.vertical(
-      top: widget.isFirst ? const Radius.circular(14) : Radius.zero,
-      bottom: widget.isLast ? const Radius.circular(14) : Radius.zero,
+      top: widget.isFirst ? const Radius.circular(AppRadius.large) : Radius.zero,
+      bottom:
+          widget.isLast ? const Radius.circular(AppRadius.large) : Radius.zero,
     );
 
-    return GestureDetector(
-      onHorizontalDragUpdate: _onHorizontalDragUpdate,
-      onHorizontalDragEnd: _onHorizontalDragEnd,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // Background action button
-          Positioned.fill(
-            child: isRightSwipe
-                ? Container(
-                    alignment: Alignment.centerLeft,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                    decoration: BoxDecoration(
-                      color: isDone
-                          ? AppColors.notionBlueBg
-                          : AppColors.notionGreenBg,
-                      borderRadius: borderRadius,
-                      border: Border.all(
-                        color: isDone
-                            ? AppColors.notionBlue.withValues(alpha: 0.25)
-                            : AppColors.notionGreen.withValues(alpha: 0.25),
-                        width: 1.0,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isDone
-                              ? Icons.replay_rounded
-                              : Icons.check_circle_outline_rounded,
-                          color: isDone
-                              ? AppColors.notionBlue
-                              : AppColors.notionGreen,
-                          size: 22,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          isDone
-                              ? context.l10n.toBuyAction
-                              : context.l10n.purchasedSummary,
-                          style: AppTextStyles.bodyPrimary.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: isDone
-                                ? AppColors.notionBlue
-                                : AppColors.notionGreen,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : isLeftSwipe
-                    ? Container(
-                        alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: isDone
-                              ? AppColors.notionWarmGreyBg
-                              : AppColors.notionRedBg,
-                          borderRadius: borderRadius,
-                          border: Border.all(
-                            color: isDone
-                                ? AppColors.outlineVariant
-                                : AppColors.notionRed.withValues(alpha: 0.25),
-                            width: 1.0,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Text(
-                              isDone
-                                  ? context.l10n.archiveAction
-                                  : context.l10n.deleteAction,
-                              style: AppTextStyles.bodyPrimary.copyWith(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: isDone
-                                    ? AppColors.textPrimary
-                                    : AppColors.notionRed,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              isDone
-                                  ? Icons.archive_outlined
-                                  : Icons.delete_outline_rounded,
-                              color: isDone
-                                  ? AppColors.textPrimary
-                                  : AppColors.notionRed,
-                              size: 22,
-                            ),
-                          ],
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-          ),
+    return Semantics(
+      customSemanticsActions: customActions,
+      child: GestureDetector(
+        onHorizontalDragStart: _onHorizontalDragStart,
+        onHorizontalDragUpdate: _onHorizontalDragUpdate,
+        onHorizontalDragEnd: _onHorizontalDragEnd,
+        child: ValueListenableBuilder<double>(
+          valueListenable: _drag.extent,
+          child: card,
+          builder: (context, dragExtent, child) {
+            final isRightSwipe = dragExtent > 1.0;
+            final isLeftSwipe = dragExtent < -1.0;
 
-          // Sliding list card
-          Transform.translate(
-            offset: Offset(_dragExtent, 0),
-            child: card,
-          ),
-        ],
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Background action button
+                Positioned.fill(
+                  child: isRightSwipe
+                      ? Container(
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDone
+                                ? colors.notionBlueBg
+                                : colors.notionGreenBg,
+                            borderRadius: borderRadius,
+                            border: Border.all(
+                              color: isDone
+                                  ? colors.notionBlue.withValues(alpha: 0.25)
+                                  : colors.notionGreen.withValues(alpha: 0.25),
+                              width: 1.0,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isDone
+                                    ? Icons.replay_rounded
+                                    : Icons.check_circle_outline_rounded,
+                                color: isDone
+                                    ? colors.notionBlue
+                                    : colors.notionGreen,
+                                size: 22,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Text(
+                                effectiveRightSwipeLabel,
+                                style: AppTextStyles.bodyPrimary.copyWith(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDone
+                                      ? colors.notionBlue
+                                      : colors.notionGreen,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : isLeftSwipe
+                          ? Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.lg,
+                              ),
+                              decoration: BoxDecoration(
+                                color: showArchive
+                                    ? colors.notionWarmGreyBg
+                                    : colors.notionRedBg,
+                                borderRadius: borderRadius,
+                                border: Border.all(
+                                  color: showArchive
+                                      ? colors.outlineVariant
+                                      : colors.notionRed.withValues(alpha: 0.25),
+                                  width: 1.0,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    effectiveLeftSwipeLabel,
+                                    style: AppTextStyles.bodyPrimary.copyWith(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: showArchive
+                                          ? colors.textPrimary
+                                          : colors.notionRed,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Icon(
+                                    showArchive
+                                        ? Icons.archive_outlined
+                                        : Icons.delete_outline_rounded,
+                                    color: showArchive
+                                        ? colors.textPrimary
+                                        : colors.notionRed,
+                                    size: 22,
+                                  ),
+                                ],
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                ),
+
+                // Sliding list card without rebuilding child
+                Transform.translate(
+                  offset: Offset(dragExtent, 0),
+                  child: child,
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

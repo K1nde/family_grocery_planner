@@ -3,7 +3,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../theme/app_radius.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_theme.dart';
 
 /// Чистый Dart-генератор QR-кодов стандарта ISO/IEC 18004 (Byte mode, ECC Level L,
 /// версии 1–4 для строк до 78 байт) в минималистичной рамке Notion.
@@ -17,24 +20,43 @@ class NotionQrCodeView extends StatelessWidget {
     this.size = 168,
   });
 
+  @visibleForTesting
+  static List<List<bool>> debugEncodeMatrix(String data) =>
+      _QrEncoder.encode(data);
+
+  @visibleForTesting
+  static void debugClearCache() => _QrEncoder.clearCache();
+
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final matrix = _QrEncoder.encode(data);
 
-    return Container(
-      width: size + 24,
-      height: size + 24,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.outlineVariant, width: 1.0),
-      ),
-      child: CustomPaint(
-        size: Size.square(size),
-        painter: _QrCodePainter(
-          matrix: matrix,
-          foregroundColor: AppColors.textPrimary,
+    return Semantics(
+      image: true,
+      label: Localizations.of<AppLocalizations>(
+            context,
+            AppLocalizations,
+          )?.inviteQrCodeSemantics ??
+          'QR code',
+      child: Container(
+        width: size + 24,
+        height: size + 24,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          // QR-код всегда на белой подложке с чёрными модулями для надёжного сканирования камерой.
+          color: Colors.white,
+          borderRadius: AppRadius.buttonBorder,
+          border: Border.all(color: colors.outlineVariant, width: 1.0),
+        ),
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size.square(size),
+            painter: _QrCodePainter(
+              matrix: matrix,
+              foregroundColor: Colors.black,
+            ),
+          ),
         ),
       ),
     );
@@ -186,7 +208,28 @@ class _QrEncoder {
     return padded.sublist(data.length);
   }
 
+  static const int _maxCacheEntries = 16;
+  static final Map<String, List<List<bool>>> _matrixCache =
+      <String, List<List<bool>>>{};
+
+  static void clearCache() => _matrixCache.clear();
+
   static List<List<bool>> encode(String input) {
+    final cached = _matrixCache.remove(input);
+    if (cached != null) {
+      _matrixCache[input] = cached;
+      return cached;
+    }
+
+    final matrix = _encodeUncached(input);
+    if (_matrixCache.length >= _maxCacheEntries) {
+      _matrixCache.remove(_matrixCache.keys.first);
+    }
+    _matrixCache[input] = matrix;
+    return matrix;
+  }
+
+  static List<List<bool>> _encodeUncached(String input) {
     final bytes = utf8.encode(input);
     final spec = _versions.firstWhere(
       (v) => 12 + bytes.length * 8 <= v.dataCodewords * 8,

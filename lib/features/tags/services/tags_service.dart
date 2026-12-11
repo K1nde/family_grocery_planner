@@ -1,7 +1,8 @@
 import 'dart:ui' show Locale, PlatformDispatcher;
 
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/logging/app_logger.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../family/data/family_repository.dart';
@@ -121,7 +122,11 @@ class TagsService {
       final list = p.getStringList(_prefKey);
       return list ?? [];
     } catch (e) {
-      debugPrint('⚠️ Error loading local tags: $e');
+      AppLogger.warning(
+        'Error loading local tags',
+        tag: 'TagsService',
+        error: e,
+      );
       return [];
     }
   }
@@ -133,7 +138,11 @@ class TagsService {
       await p.setStringList(_prefKey, rawTags);
       await p.setBool(_seededPrefKey, true);
     } catch (e) {
-      debugPrint('⚠️ Error saving local tags: $e');
+      AppLogger.warning(
+        'Error saving local tags',
+        tag: 'TagsService',
+        error: e,
+      );
     }
   }
 
@@ -144,7 +153,11 @@ class TagsService {
       await p.remove(_prefKey);
       await p.remove(_seededPrefKey);
     } catch (e) {
-      debugPrint('⚠️ Error clearing local tags: $e');
+      AppLogger.warning(
+        'Error clearing local tags',
+        tag: 'TagsService',
+        error: e,
+      );
     }
   }
 
@@ -215,7 +228,11 @@ class TagsService {
       try {
         await familyRepository!.updateCustomTags(familyId, rawList);
       } catch (e) {
-        debugPrint('⚠️ Error syncing tags to Firestore: $e');
+        AppLogger.warning(
+          'Error syncing tags to Firestore',
+          tag: 'TagsService',
+          error: e,
+        );
       }
     }
   }

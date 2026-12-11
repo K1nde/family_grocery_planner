@@ -7,17 +7,17 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:58227914220:android:ab29a29a3fa5f23e89bcc9",
+        "mobilesdk_app_id": "1:58227914220:android:2d8609e12f852ee089bcc9",
         "android_client_info": {
-          "package_name": "com.K1nde.family_grocery_planner"
+          "package_name": "com.sambask.app"
         }
       },
       "oauth_client": [
         {
-          "client_id": "58227914220-emb4dc9kqid95me7p4hstfv4070n95ed.apps.googleusercontent.com",
+          "client_id": "58227914220-so65q8kr4hikl3jtflq48o2hiqsm37gq.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.K1nde.family_grocery_planner",
+            "package_name": "com.sambask.app",
             "certificate_hash": "c3efbcc742d9c6e12dde4eab9874046cf48a93a3"
           }
         },
@@ -39,10 +39,10 @@
               "client_type": 3
             },
             {
-              "client_id": "58227914220-jptu863plc29g3ll4pql3qu7n0lt9548.apps.googleusercontent.com",
+              "client_id": "58227914220-d4mqclbko7o3mghlrs06c9bf1una2qt3.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.example.familyGroceryPlanner"
+                "bundle_id": "com.sambask.app"
               }
             }
           ]

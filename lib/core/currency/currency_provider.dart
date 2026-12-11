@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/family/data/family_repository.dart';
 import '../../features/family/presentation/providers/family_providers.dart';
 import '../../models/family.dart';
+import '../providers/shared_preferences_provider.dart';
 import 'app_currency.dart';
 
 const String currencyPrefKey = 'app_selected_currency';
@@ -49,6 +50,15 @@ class CurrencyNotifier extends Notifier<AppCurrency> {
       return resolved;
     }
 
+    final preloaded = ref.read(sharedPreferencesProvider);
+    if (preloaded != null) {
+      final code = preloaded.getString(currencyPrefKey);
+      if (code != null && code.isNotEmpty) {
+        return AppCurrency.fromCode(code);
+      }
+      return AppCurrency.usd;
+    }
+
     _loadSavedCurrency();
     return AppCurrency.usd;
   }
@@ -74,7 +84,9 @@ class CurrencyNotifier extends Notifier<AppCurrency> {
 
   Future<void> _cacheLocalCurrency(AppCurrency currency) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs =
+          ref.read(sharedPreferencesProvider) ??
+          await SharedPreferences.getInstance();
       await prefs.setString(currencyPrefKey, currency.code);
     } catch (_) {
       // Игнорируем ошибку сохранения в SharedPreferences.

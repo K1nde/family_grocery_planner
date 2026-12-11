@@ -1,6 +1,8 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../features/items/data/items_repository.dart';
 import '../../../../features/items/providers/items_providers.dart';
 import '../../../../features/items/utils/onboarding_starter_items.dart';
 import '../../../../features/stores/models/app_store.dart';
@@ -88,6 +90,9 @@ class StatisticsSummary {
     required this.totalSpent,
     required this.totalPlanned,
     required this.avgPrice,
+    this.pricedPurchasedCount = 0,
+    this.spentByCurrency = const <String, double>{},
+    this.plannedByCurrency = const <String, double>{},
     required this.storeBreakdowns,
     required this.tagBreakdowns,
     required this.combinedTagsMap,
@@ -98,14 +103,32 @@ class StatisticsSummary {
   final double totalSpent;
   final double totalPlanned;
   final double avgPrice;
+  final int pricedPurchasedCount;
+  final Map<String, double> spentByCurrency;
+  final Map<String, double> plannedByCurrency;
   final List<StoreBreakdownEntry> storeBreakdowns;
   final List<TagBreakdownEntry> tagBreakdowns;
   final Map<String, ItemTag> combinedTagsMap;
+
+  bool get hasMixedCurrencies {
+    final codes = <String>{
+      for (final entry in spentByCurrency.entries)
+        if (entry.value > 0) entry.key,
+      for (final entry in plannedByCurrency.entries)
+        if (entry.value > 0) entry.key,
+    };
+    return codes.length > 1;
+  }
 }
 
 /// Чистая функция расчёта статистики и разбивок для тестирования и провайдера.
+///
+/// Если передан список [transactions] из леджера `families/{familyId}/transactions`,
+/// купленные товары объединяются с устаревшими `isDone`-товарами из [allItems]
+/// с дедупликацией по `id` (приоритет у снимка транзакции и её `purchasedAt`).
 StatisticsSummary computeStatisticsSummary({
   required List<ShoppingItem> allItems,
+  List<ShoppingItem> transactions = const <ShoppingItem>[],
   required List<AppStore> allStores,
   required Map<String, String> storeRenames,
   required List<ItemTag> allTags,
@@ -129,8 +152,19 @@ StatisticsSummary computeStatisticsSummary({
       .where((i) => isItemInStatsPeriod(i, period, effectiveNow))
       .toList();
 
-  // Купленные и запланированные
-  final purchasedItems = periodItems.where((i) => i.isDone).toList()
+  // Купленные (леджер транзакций + мягкий фоллбэк на легаси isDone-товары) и запланированные
+  final purchasedById = <String, ShoppingItem>{};
+  for (final tx in transactions) {
+    if (OnboardingStarterItems.isOnboardingItem(tx)) continue;
+    if (selectedListId != null && tx.listId != selectedListId) continue;
+    if (!isItemInStatsPeriod(tx, period, effectiveNow)) continue;
+    purchasedById[tx.id] = tx;
+  }
+  for (final item in periodItems) {
+    if (!item.isDone) continue;
+    purchasedById.putIfAbsent(item.id, () => item);
+  }
+  final purchasedItems = purchasedById.values.toList()
     ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   final pendingItems = periodItems.where((i) => !i.isDone).toList();
 
@@ -143,18 +177,24 @@ StatisticsSummary computeStatisticsSummary({
     0.0,
     (sum, item) => sum + item.estimatedTotal,
   );
+  final pricedPurchasedCount = purchasedItems
+      .where((item) => item.estimatedPrice != null && item.estimatedPrice! > 0)
+      .length;
   final avgPrice =
-      purchasedItems.isEmpty ? 0.0 : totalSpent / purchasedItems.length;
+      pricedPurchasedCount == 0 ? 0.0 : totalSpent / pricedPurchasedCount;
 
   // 3. Подготовка данных магазинов
   final storeMap = <String, double>{};
   final storeCounts = <String, int>{};
+  final storeCache = <String, String>{};
   for (final item in purchasedItems) {
-    final syncedStore = resolveSyncedStoreKey(
-      item.storeKey,
-      storeRenames,
-      allStores,
-    );
+    final syncedStore = item.storeKey.isNotEmpty
+        ? (storeCache[item.storeKey] ??= resolveSyncedStoreKey(
+            item.storeKey,
+            storeRenames,
+            allStores,
+          ))
+        : '';
     final key = syncedStore.trim().toLowerCase();
     final canonicalKey = (key == 'другой') ? 'other' : key;
     storeMap[canonicalKey] = (storeMap[canonicalKey] ?? 0.0) + item.estimatedTotal;
@@ -236,13 +276,32 @@ StatisticsSummary computeStatisticsSummary({
   }
   storeBreakdowns.sort((a, b) => b.amount.compareTo(a.amount));
 
-  // 4. Подготовка данных тегов / категорий
+  // 4. Подготовка данных тегов / категорий и разбивки по валютам
   final allTagsMap = {for (final t in allTags) t.id: t};
   final tagMap = <String, double>{};
   final tagCounts = <String, int>{};
   final customTagInfo = <String, ItemTag>{};
+  final spentByCurrency = <String, double>{};
+  final plannedByCurrency = <String, double>{};
+
+  String normalizeCurrency(String raw) {
+    final clean = raw.trim().toUpperCase();
+    return clean.isEmpty ? 'USD' : clean;
+  }
+
+  for (final item in pendingItems) {
+    if (item.estimatedTotal <= 0) continue;
+    final code = normalizeCurrency(item.currency);
+    plannedByCurrency[code] =
+        (plannedByCurrency[code] ?? 0.0) + item.estimatedTotal;
+  }
 
   for (final item in purchasedItems) {
+    if (item.estimatedTotal > 0) {
+      final code = normalizeCurrency(item.currency);
+      spentByCurrency[code] =
+          (spentByCurrency[code] ?? 0.0) + item.estimatedTotal;
+    }
     final tagId = item.tagId?.trim() ?? '';
     tagMap[tagId] = (tagMap[tagId] ?? 0.0) + item.estimatedTotal;
     tagCounts[tagId] = (tagCounts[tagId] ?? 0) + 1;
@@ -298,6 +357,9 @@ StatisticsSummary computeStatisticsSummary({
     totalSpent: totalSpent,
     totalPlanned: totalPlanned,
     avgPrice: avgPrice,
+    pricedPurchasedCount: pricedPurchasedCount,
+    spentByCurrency: spentByCurrency,
+    plannedByCurrency: plannedByCurrency,
     storeBreakdowns: storeBreakdowns,
     tagBreakdowns: tagBreakdowns,
     combinedTagsMap: {...allTagsMap, ...customTagInfo},
@@ -310,20 +372,96 @@ typedef StatisticsQuery = ({
   StatsPeriod period,
 });
 
+typedef StatsTransactionsQuery = ({
+  String familyId,
+  StatsPeriod period,
+});
+
+/// Границы дат выборки транзакций на стороне Firestore для выбранного периода [period].
+({DateTime? startAt, DateTime? endBefore}) statsPeriodRange(
+  StatsPeriod period,
+  DateTime now,
+) {
+  return switch (period) {
+    StatsPeriod.thisMonth => (
+        startAt: DateTime(now.year, now.month, 1),
+        endBefore: null,
+      ),
+    StatsPeriod.lastMonth => (
+        startAt: DateTime(now.year, now.month - 1, 1),
+        endBefore: DateTime(now.year, now.month, 1),
+      ),
+    StatsPeriod.last7Days => (
+        startAt: now.subtract(const Duration(days: 7)),
+        endBefore: null,
+      ),
+    StatsPeriod.allTime => (
+        startAt: null,
+        endBefore: null,
+      ),
+  };
+}
+
+/// Поток снимков покупок из леджера `families/{familyId}/transactions` для статистики.
+///
+/// Для недельного/месячного периодов фильтрация выполняется на стороне Firestore;
+/// число читаемых записей ограничено лимитом для контроля памяти и стоимости чтения.
+final familyTransactionsStreamProvider = StreamProvider.autoDispose
+    .family<List<ShoppingItem>, StatsTransactionsQuery>((ref, query) {
+  if (Firebase.apps.isEmpty) {
+    return Stream.value(const <ShoppingItem>[]);
+  }
+  final repo = ref.watch(itemsRepositoryProvider);
+  final range = statsPeriodRange(query.period, DateTime.now());
+  final limit = query.period == StatsPeriod.allTime
+      ? ItemsRepository.defaultAllTimeTransactionsLimit
+      : ItemsRepository.defaultPeriodTransactionsLimit;
+  return repo.streamTransactionItems(
+    query.familyId,
+    startAt: range.startAt,
+    endBefore: range.endBefore,
+    limit: limit,
+  );
+});
+
 /// Мемоизированный провайдер статистики по семье, выбранному списку и периоду.
-final statisticsSummaryProvider =
-    Provider.family<AsyncValue<StatisticsSummary>, StatisticsQuery>((
+final statisticsSummaryProvider = Provider.autoDispose
+    .family<AsyncValue<StatisticsSummary>, StatisticsQuery>((
   ref,
   query,
 ) {
-  final allItemsAsync = ref.watch(familyAllItemsStreamProvider(query.familyId));
+  final pendingItemsAsync =
+      ref.watch(familyPendingItemsStreamProvider(query.familyId));
+  final transactionsAsync = ref.watch(
+    familyTransactionsStreamProvider((
+      familyId: query.familyId,
+      period: query.period,
+    )),
+  );
   final allStores = ref.watch(allStoresProvider);
   final storeRenames = ref.watch(storeRenamesProvider);
   final allTags = ref.watch(customTagsProvider);
 
-  return allItemsAsync.whenData(
-    (allItems) => computeStatisticsSummary(
-      allItems: allItems,
+  if (pendingItemsAsync.hasError && !pendingItemsAsync.hasValue) {
+    return AsyncValue.error(
+      pendingItemsAsync.error!,
+      pendingItemsAsync.stackTrace ?? StackTrace.current,
+    );
+  }
+  if (transactionsAsync.hasError && !transactionsAsync.hasValue) {
+    return AsyncValue.error(
+      transactionsAsync.error!,
+      transactionsAsync.stackTrace ?? StackTrace.current,
+    );
+  }
+  if (!pendingItemsAsync.hasValue) {
+    return const AsyncValue.loading();
+  }
+
+  return AsyncValue.data(
+    computeStatisticsSummary(
+      allItems: pendingItemsAsync.value ?? const <ShoppingItem>[],
+      transactions: transactionsAsync.value ?? const <ShoppingItem>[],
       allStores: allStores,
       storeRenames: storeRenames,
       allTags: allTags,

@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
-import '../../../theme/app_colors.dart';
+import '../../../../core/notifications/push_notification_service.dart';
+import '../../../../core/utils/app_settings_launcher.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 import '../controllers/settings_controller.dart';
 
 /// Открывает модальный экран настройки уведомлений в стиле Notion (Modal Page Sheet).
@@ -24,7 +27,7 @@ void showNotificationSettingsSheet(
 
 /// Экран детальной настройки уведомлений в стиле Notion.
 /// Выезжает снизу с единой карточкой свойств и мгновенным сохранением переключателей.
-class NotificationSettingsScreen extends StatelessWidget {
+class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({
     super.key,
     required this.controller,
@@ -33,18 +36,47 @@ class NotificationSettingsScreen extends StatelessWidget {
   final SettingsController controller;
 
   @override
+  State<NotificationSettingsScreen> createState() =>
+      _NotificationSettingsScreenState();
+}
+
+class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(widget.controller.refreshPushPermissionStatus());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(widget.controller.refreshPushPermissionStatus());
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
+    final controller = widget.controller;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: colors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             size: 18,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           ),
           tooltip: context.l10n.cancel,
           onPressed: () => Navigator.of(context).pop(),
@@ -55,16 +87,17 @@ class NotificationSettingsScreen extends StatelessWidget {
           style: AppTextStyles.titleMedium.copyWith(
             fontWeight: FontWeight.w700,
             fontSize: 18,
+            color: colors.textPrimary,
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
           child: Divider(
             height: 1,
             thickness: 1,
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
           ),
         ),
       ),
@@ -80,90 +113,119 @@ class NotificationSettingsScreen extends StatelessWidget {
             child: ListenableBuilder(
               listenable: controller,
               builder: (context, _) {
+                final perm = controller.pushPermissionState;
+                final showBanner = perm == PushPermissionState.denied ||
+                    perm == PushPermissionState.notDetermined;
                 return SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppColors.outlineVariant,
-                        width: 1.0,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildNotificationOptionTile(
-                          icon: Icons.add_shopping_cart_rounded,
-                          iconColor: const Color(0xFF2E7D5B),
-                          iconBackgroundColor: const Color(0xFFE8F5EE),
-                          title: context.l10n.notifyItemAdded,
-                          subtitle: context.l10n.notifyItemAddedSubtitle,
-                          value: controller.notifyItemAdded,
-                          onChanged: controller.setNotifyItemAdded,
-                          isFirst: true,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.xl,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (showBanner) ...[
+                        _buildPermissionStatusCard(
+                          context,
+                          colors,
+                          controller,
+                          perm,
                         ),
-                        const Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: AppColors.outlineVariant,
-                        ),
-                        _buildNotificationOptionTile(
-                          icon: Icons.remove_shopping_cart_rounded,
-                          iconColor: const Color(0xFFDC2626),
-                          iconBackgroundColor: const Color(0xFFFEF2F2),
-                          title: context.l10n.notifyItemDeleted,
-                          subtitle: context.l10n.notifyItemDeletedSubtitle,
-                          value: controller.notifyItemDeleted,
-                          onChanged: controller.setNotifyItemDeleted,
-                        ),
-                        const Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: AppColors.outlineVariant,
-                        ),
-                        _buildNotificationOptionTile(
-                          icon: Icons.edit_note_rounded,
-                          iconColor: const Color(0xFFD97706),
-                          iconBackgroundColor: const Color(0xFFFFFBEB),
-                          title: context.l10n.notifyItemEdited,
-                          subtitle: context.l10n.notifyItemEditedSubtitle,
-                          value: controller.notifyItemEdited,
-                          onChanged: controller.setNotifyItemEdited,
-                        ),
-                        const Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: AppColors.outlineVariant,
-                        ),
-                        _buildNotificationOptionTile(
-                          icon: Icons.check_circle_outline_rounded,
-                          iconColor: const Color(0xFF2563EB),
-                          iconBackgroundColor: const Color(0xFFEFF6FF),
-                          title: context.l10n.notifyItemStatusChanged,
-                          subtitle: context.l10n.notifyItemStatusChangedSubtitle,
-                          value: controller.notifyItemStatusChanged,
-                          onChanged: controller.setNotifyItemStatusChanged,
-                        ),
-                        const Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: AppColors.outlineVariant,
-                        ),
-                        _buildNotificationOptionTile(
-                          icon: Icons.group_add_outlined,
-                          iconColor: const Color(0xFF7C3AED),
-                          iconBackgroundColor: const Color(0xFFF5F3FF),
-                          title: context.l10n.notifyUserJoinedFamily,
-                          subtitle: context.l10n.notifyUserJoinedFamilySubtitle,
-                          value: controller.notifyUserJoinedFamily,
-                          onChanged: controller.setNotifyUserJoinedFamily,
-                          isLast: true,
-                        ),
+                        const SizedBox(height: AppSpacing.md),
                       ],
-                    ),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: colors.surface,
+                          borderRadius: AppRadius.mediumBorder,
+                          border: Border.all(
+                            color: colors.outlineVariant,
+                            width: 1.0,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildNotificationOptionTile(
+                              colors: colors,
+                              icon: Icons.add_shopping_cart_rounded,
+                              iconColor: colors.notionGreen,
+                              iconBackgroundColor: colors.notionGreenBg,
+                              title: context.l10n.notifyItemAdded,
+                              subtitle: context.l10n.notifyItemAddedSubtitle,
+                              value: controller.notifyItemAdded,
+                              onChanged: controller.setNotifyItemAdded,
+                              isFirst: true,
+                            ),
+                            Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: colors.outlineVariant,
+                            ),
+                            _buildNotificationOptionTile(
+                              colors: colors,
+                              icon: Icons.remove_shopping_cart_rounded,
+                              iconColor: colors.notionRed,
+                              iconBackgroundColor: colors.notionRedBg,
+                              title: context.l10n.notifyItemDeleted,
+                              subtitle: context.l10n.notifyItemDeletedSubtitle,
+                              value: controller.notifyItemDeleted,
+                              onChanged: controller.setNotifyItemDeleted,
+                            ),
+                            Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: colors.outlineVariant,
+                            ),
+                            _buildNotificationOptionTile(
+                              colors: colors,
+                              icon: Icons.edit_note_rounded,
+                              iconColor: colors.notionYellow,
+                              iconBackgroundColor: colors.notionYellowBg,
+                              title: context.l10n.notifyItemEdited,
+                              subtitle: context.l10n.notifyItemEditedSubtitle,
+                              value: controller.notifyItemEdited,
+                              onChanged: controller.setNotifyItemEdited,
+                            ),
+                            Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: colors.outlineVariant,
+                            ),
+                            _buildNotificationOptionTile(
+                              colors: colors,
+                              icon: Icons.check_circle_outline_rounded,
+                              iconColor: colors.notionBlue,
+                              iconBackgroundColor: colors.notionBlueBg,
+                              title: context.l10n.notifyItemStatusChanged,
+                              subtitle:
+                                  context.l10n.notifyItemStatusChangedSubtitle,
+                              value: controller.notifyItemStatusChanged,
+                              onChanged: controller.setNotifyItemStatusChanged,
+                            ),
+                            Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: colors.outlineVariant,
+                            ),
+                            _buildNotificationOptionTile(
+                              colors: colors,
+                              icon: Icons.group_add_outlined,
+                              iconColor: colors.notionPurple,
+                              iconBackgroundColor: colors.notionPurpleBg,
+                              title: context.l10n.notifyUserJoinedFamily,
+                              subtitle:
+                                  context.l10n.notifyUserJoinedFamilySubtitle,
+                              value: controller.notifyUserJoinedFamily,
+                              onChanged: controller.setNotifyUserJoinedFamily,
+                              isLast: true,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 );
               },
@@ -174,7 +236,125 @@ class NotificationSettingsScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildPermissionStatusCard(
+    BuildContext context,
+    AppThemeColors colors,
+    SettingsController controller,
+    PushPermissionState state,
+  ) {
+    final isDenied = state == PushPermissionState.denied;
+    final buttonLabel = isDenied
+        ? context.l10n.openSettingsAction
+        : context.l10n.enablePushNotificationsButton;
+    final subtitle = isDenied
+        ? context.l10n.pushNotificationsDeniedSubtitle
+        : context.l10n.pushNotificationsPromptSubtitle;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md + 2),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: AppRadius.mediumBorder,
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: 1.0,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: colors.notionYellowBg,
+                  borderRadius: BorderRadius.circular(AppRadius.xs + 1),
+                  border: Border.all(
+                    color: colors.notionYellow.withValues(alpha: 0.24),
+                    width: 0.9,
+                  ),
+                ),
+                child: Icon(
+                  Icons.notifications_off_outlined,
+                  size: 16,
+                  color: colors.notionYellow,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.l10n.pushNotificationsDisabledTitle,
+                      style: AppTextStyles.bodyPrimary.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: AppTextStyles.bodySecondary.copyWith(
+                        fontSize: 12,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: InkWell(
+              borderRadius: AppRadius.smallBorder,
+              splashColor: Colors.transparent,
+              highlightColor: colors.textPrimary.withValues(alpha: 0.05),
+              onTap: () {
+                unawaited(HapticFeedback.selectionClick());
+                if (isDenied) {
+                  unawaited(AppSettingsLauncher.openAppSettings());
+                } else {
+                  unawaited(controller.enablePushNotifications());
+                }
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.background,
+                  borderRadius: AppRadius.smallBorder,
+                  border: Border.all(
+                    color: colors.outlineVariant,
+                    width: 1.0,
+                  ),
+                ),
+                child: Text(
+                  buttonLabel,
+                  style: AppTextStyles.bodyPrimary.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: colors.primaryAccent,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildNotificationOptionTile({
+    required AppThemeColors colors,
     required IconData icon,
     required Color iconColor,
     required Color iconBackgroundColor,
@@ -186,8 +366,8 @@ class NotificationSettingsScreen extends StatelessWidget {
     bool isLast = false,
   }) {
     final borderRadius = BorderRadius.vertical(
-      top: isFirst ? const Radius.circular(12) : Radius.zero,
-      bottom: isLast ? const Radius.circular(12) : Radius.zero,
+      top: isFirst ? const Radius.circular(AppRadius.medium) : Radius.zero,
+      bottom: isLast ? const Radius.circular(AppRadius.medium) : Radius.zero,
     );
 
     return InkWell(
@@ -197,29 +377,32 @@ class NotificationSettingsScreen extends StatelessWidget {
         onChanged(!value);
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md + 2,
+          vertical: AppSpacing.md,
+        ),
         child: Row(
           children: [
             Container(
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: value ? iconBackgroundColor : AppColors.background,
-                borderRadius: BorderRadius.circular(7),
+                color: value ? iconBackgroundColor : colors.background,
+                borderRadius: BorderRadius.circular(AppRadius.xs + 1),
                 border: Border.all(
                   color: value
                       ? iconColor.withValues(alpha: 0.22)
-                      : AppColors.outlineVariant,
+                      : colors.outlineVariant,
                   width: 0.9,
                 ),
               ),
               child: Icon(
                 icon,
                 size: 16,
-                color: value ? iconColor : AppColors.textTertiary,
+                color: value ? iconColor : colors.textTertiary,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,7 +412,7 @@ class NotificationSettingsScreen extends StatelessWidget {
                     style: AppTextStyles.bodyPrimary.copyWith(
                       fontWeight: FontWeight.w600,
                       fontSize: 13.5,
-                      color: AppColors.textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -237,16 +420,16 @@ class NotificationSettingsScreen extends StatelessWidget {
                     subtitle,
                     style: AppTextStyles.bodySecondary.copyWith(
                       fontSize: 11.5,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Switch.adaptive(
               value: value,
-              activeTrackColor: AppColors.primaryAccent,
+              activeTrackColor: colors.primaryAccent,
               onChanged: (next) {
                 unawaited(HapticFeedback.selectionClick());
                 onChanged(next);

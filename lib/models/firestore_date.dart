@@ -4,6 +4,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 ///
 /// Основной формат хранения в Firestore — [Timestamp].
 /// [DateTime] поддерживается на случай локальных optimistic-обновлений.
+/// Детерминированный fallback для отсутствующих или повреждённых дат из Firestore,
+/// чтобы `copyWith`/сравнения не создавали искусственное «сейчас».
+final DateTime firestoreEpochFallback = DateTime.fromMillisecondsSinceEpoch(
+  0,
+  isUtc: true,
+);
+
 DateTime parseFirestoreDate(dynamic value) {
   if (value is Timestamp) {
     return value.toDate();
@@ -13,9 +20,16 @@ DateTime parseFirestoreDate(dynamic value) {
     return value;
   }
 
-  // Fallback для MVP.
-  // Если поле отсутствует, считаем, что это текущий момент.
-  return DateTime.now();
+  if (value is int) {
+    return DateTime.fromMillisecondsSinceEpoch(value);
+  }
+
+  if (value is String) {
+    final parsed = DateTime.tryParse(value.trim());
+    if (parsed != null) return parsed;
+  }
+
+  return firestoreEpochFallback;
 }
 
 /// Конвертирует DateTime в Firestore Timestamp.

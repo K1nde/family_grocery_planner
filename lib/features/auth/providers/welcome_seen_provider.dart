@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/providers/shared_preferences_provider.dart';
+
 const kWelcomeSeenPrefKey = 'pref_welcome_seen';
 
 /// Хранит флаг того, видел ли пользователь экран приветствия до авторизации.
@@ -10,6 +12,10 @@ class WelcomeSeenNotifier extends Notifier<bool?> {
 
   @override
   bool? build() {
+    final preloaded = ref.read(sharedPreferencesProvider);
+    if (preloaded != null) {
+      return preloaded.getBool(kWelcomeSeenPrefKey) ?? false;
+    }
     _load();
     return null;
   }

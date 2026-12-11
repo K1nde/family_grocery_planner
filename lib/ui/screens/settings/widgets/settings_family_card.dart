@@ -4,12 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
+import '../../../../features/family/presentation/providers/family_providers.dart';
 import '../../../../features/family/presentation/screens/invite_screen.dart';
 import '../../../../models/family.dart';
 import '../../../components/feedback/app_snackbar.dart';
+import '../../../components/media/app_cached_image.dart';
 import '../../../theme/app_avatars.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 import '../controllers/settings_controller.dart';
 
 /// Карточка семьи со списком участников и быстрым копированием кода приглашения в стиле Notion.
@@ -105,18 +108,13 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
         familyId: familyId,
         newName: newName,
       );
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          context.l10n.familyRenamedSuccess,
-        );
-      }
     } catch (_) {
       if (mounted) {
         _familyNameController.text = currentName;
         showAppSnackBar(
           context,
           context.l10n.familyUpdateFailed,
+          isError: true,
         );
       }
     }
@@ -124,6 +122,7 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final family = widget.family;
     final membersList = widget.membersList;
     final currentUserId = widget.currentUserId;
@@ -143,7 +142,7 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
             style: AppTextStyles.labelSmall.copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
               letterSpacing: 0.5,
             ),
           ),
@@ -152,10 +151,10 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
         // Карточка семейного пространства Notion
         Container(
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
+            color: colors.surface,
+            borderRadius: AppRadius.mediumBorder,
             border: Border.all(
-              color: AppColors.outlineVariant,
+              color: colors.outlineVariant,
               width: 1.0,
             ),
           ),
@@ -166,23 +165,24 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
-                  vertical: 12,
+                  vertical: 4,
                 ),
-                child: SizedBox(
-                  height: 30,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
                   child: Row(
                     children: [
                       Container(
                         width: 30,
                         height: 30,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEDF3EC),
-                          borderRadius: BorderRadius.circular(7),
+                          color: colors.notionGreenBg,
+                          borderRadius: AppRadius.smallBorder,
+                          border: colors.adaptIconBorder(),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.group_outlined,
                           size: 16,
-                          color: Color(0xFF448361),
+                          color: colors.notionGreen,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -197,7 +197,7 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                                       focusNode: _familyNameFocusNode,
                                       autofocus: true,
                                       maxLines: 1,
-                                      cursorColor: AppColors.primary,
+                                      cursorColor: colors.primary,
                                       textCapitalization:
                                           TextCapitalization.sentences,
                                       inputFormatters: [
@@ -210,14 +210,14 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                                       style: AppTextStyles.titleMedium.copyWith(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14.5,
-                                        color: AppColors.textPrimary,
+                                        color: colors.textPrimary,
                                       ),
                                       decoration: InputDecoration(
                                         hintText:
                                             context.l10n.renameFamilyDialogHint,
                                         hintStyle: AppTextStyles.bodySecondary
                                             .copyWith(
-                                          color: AppColors.textTertiary,
+                                          color: colors.textTertiary,
                                           fontSize: 14,
                                         ),
                                         isCollapsed: true,
@@ -236,20 +236,26 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                                   ),
                                   const SizedBox(width: 4),
                                   TextFieldTapRegion(
-                                    child: InkWell(
-                                      key: const ValueKey(
-                                        'family_name_save_button',
-                                      ),
-                                      splashColor: Colors.transparent,
-                                      highlightColor: Colors.transparent,
-                                      borderRadius: BorderRadius.circular(4),
-                                      onTap: _saveEditedFamilyName,
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(4),
-                                        child: Icon(
-                                          Icons.check_rounded,
-                                          size: 16,
-                                          color: AppColors.primary,
+                                    child: Tooltip(
+                                      message: context.l10n.saveAction,
+                                      child: InkWell(
+                                        key: const ValueKey(
+                                          'family_name_save_button',
+                                        ),
+                                        splashColor: Colors.transparent,
+                                        highlightColor: Colors.transparent,
+                                        borderRadius: BorderRadius.circular(4),
+                                        onTap: _saveEditedFamilyName,
+                                        child: SizedBox(
+                                          width: 44,
+                                          height: 44,
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.check_rounded,
+                                              size: 16,
+                                              color: colors.primary,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -270,7 +276,7 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                                             AppTextStyles.titleMedium.copyWith(
                                           fontWeight: FontWeight.w700,
                                           fontSize: 14.5,
-                                          color: AppColors.textPrimary,
+                                          color: colors.textPrimary,
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -279,20 +285,26 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                                   ),
                                   if (isCreator && family != null) ...[
                                     const SizedBox(width: 4),
-                                    InkWell(
-                                      key: const ValueKey(
-                                        'family_name_edit_button',
-                                      ),
-                                      splashColor: Colors.transparent,
-                                      highlightColor: Colors.transparent,
-                                      borderRadius: BorderRadius.circular(4),
-                                      onTap: _startEditingFamilyName,
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(4),
-                                        child: Icon(
-                                          Icons.edit_outlined,
-                                          size: 13,
-                                          color: AppColors.textTertiary,
+                                    Tooltip(
+                                      message: context.l10n.renameFamilyDialogTitle,
+                                      child: InkWell(
+                                        key: const ValueKey(
+                                          'family_name_edit_button',
+                                        ),
+                                        splashColor: Colors.transparent,
+                                        highlightColor: Colors.transparent,
+                                        borderRadius: BorderRadius.circular(4),
+                                        onTap: _startEditingFamilyName,
+                                        child: SizedBox(
+                                          width: 44,
+                                          height: 44,
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.edit_outlined,
+                                              size: 13,
+                                              color: colors.textTertiary,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -305,7 +317,7 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                 ),
               ),
 
-              const Divider(height: 1, thickness: 1, color: AppColors.divider),
+              Divider(height: 1, thickness: 1, color: colors.divider),
 
               // Список участников семьи
               if (membersList.isEmpty)
@@ -316,7 +328,7 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                       context.l10n.noFamilyMembersYet,
                       style: AppTextStyles.bodySecondary.copyWith(
                         fontSize: 12,
-                        color: AppColors.textTertiary,
+                        color: colors.textTertiary,
                       ),
                     ),
                   ),
@@ -327,31 +339,38 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                   children: [
                     for (int index = 0; index < membersList.length; index++) ...[
                       if (index > 0)
-                        const Divider(
+                        Divider(
                           height: 1,
                           thickness: 1,
-                          color: AppColors.divider,
+                          color: colors.divider,
                         ),
                       Builder(
                         builder: (context) {
                           final member = membersList[index];
                           final memberUid = member['uid'] as String? ?? '';
                           final memberEmail = member['email'] as String? ?? '';
+                          final isOwner =
+                              family != null && memberUid == family.ownerId;
                           final memberNameRaw = member['displayName'] as String?;
                           final memberName = (memberNameRaw != null &&
                                   memberNameRaw.isNotEmpty)
                               ? memberNameRaw
                               : (memberEmail.isNotEmpty
                                   ? memberEmail.split('@').first
-                                  : 'Member');
+                                  : (isOwner
+                                      ? context.l10n.familyCreator
+                                      : context.l10n.familyMember));
 
-                          final isOwner =
-                              family != null && memberUid == family.ownerId;
                           final isSelf = memberUid == currentUserId;
                           final canKick = isCreator && !isOwner && !isSelf;
 
                           final avatarIdx =
                               (member['avatarIndex'] as num?)?.toInt() ?? 0;
+                          final memberPhotoUrl =
+                              (member['photoUrl'] as String?)?.trim();
+                          final resolvedPhotoUrl = isSelf
+                              ? (controller.customAvatarUrl ?? memberPhotoUrl)
+                              : memberPhotoUrl;
 
                           return _buildFamilyMemberTile(
                             context: context,
@@ -362,6 +381,7 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                             avatarIndex: avatarIdx,
                             avatarFile:
                                 isSelf ? controller.customAvatarFile : null,
+                            avatarUrl: resolvedPhotoUrl,
                             isOwner: isOwner,
                             canKick: canKick,
                             onTap: canKick && family != null
@@ -380,17 +400,24 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                   ],
                 ),
               if (family != null && inviteCode.isNotEmpty) ...[
-                const Divider(
+                Divider(
                   height: 1,
                   thickness: 1,
-                  color: AppColors.divider,
+                  color: colors.divider,
                 ),
                 InkWell(
                   splashColor: Colors.transparent,
-                  highlightColor: AppColors.outlineVariant.withValues(alpha: 0.2),
+                  highlightColor: colors.outlineVariant.withValues(alpha: 0.2),
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    InviteScreen.show(context, family);
+                    InviteScreen.show(
+                      context,
+                      family,
+                      canRotateCode: widget.isCreator,
+                      onRotateCode: () => ref
+                          .read(familyRepositoryProvider)
+                          .rotateInviteCode(family.id),
+                    );
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -403,13 +430,13 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                           width: 30,
                           height: 30,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF4F0F7),
-                            borderRadius: BorderRadius.circular(7),
+                            color: colors.notionPurpleBg,
+                            borderRadius: AppRadius.smallBorder,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.qr_code_2_rounded,
                             size: 16,
-                            color: Color(0xFF9065B0),
+                            color: colors.notionPurple,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -419,17 +446,17 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                             style: AppTextStyles.bodyPrimary.copyWith(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
+                              color: colors.textPrimary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right,
                           size: 18,
-                          color: AppColors.textTertiary,
+                          color: colors.textTertiary,
                         ),
                       ],
                     ),
@@ -437,14 +464,14 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                 ),
               ],
               if (family != null && currentUserId.isNotEmpty) ...[
-                const Divider(
+                Divider(
                   height: 1,
                   thickness: 1,
-                  color: AppColors.divider,
+                  color: colors.divider,
                 ),
                 InkWell(
                   splashColor: Colors.transparent,
-                  highlightColor: const Color(0xFFFDEBEC).withValues(alpha: 0.45),
+                  highlightColor: colors.notionRedBg.withValues(alpha: 0.45),
                   borderRadius: const BorderRadius.vertical(
                     bottom: Radius.circular(11),
                   ),
@@ -465,13 +492,14 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                           width: 30,
                           height: 30,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFDEBEC),
-                            borderRadius: BorderRadius.circular(7),
+                            color: colors.notionRedBg,
+                            borderRadius: AppRadius.smallBorder,
+                            border: colors.adaptIconBorder(),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.group_remove_outlined,
                             size: 16,
-                            color: Color(0xFFD44C47),
+                            color: colors.notionRed,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -481,17 +509,17 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                             style: AppTextStyles.bodyPrimary.copyWith(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: const Color(0xFFD44C47),
+                              color: colors.notionRed,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right,
                           size: 18,
-                          color: AppColors.textTertiary,
+                          color: colors.textTertiary,
                         ),
                       ],
                     ),
@@ -511,11 +539,54 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
     required String email,
     required int avatarIndex,
     File? avatarFile,
+    String? avatarUrl,
     required bool isOwner,
     required bool canKick,
     VoidCallback? onTap,
   }) {
-    final avatarBg = AppAvatars.getAvatarBackgroundColor(avatarIndex);
+    final colors = AppThemeColors.of(context);
+    final avatarBg = AppAvatars.getAvatarBackgroundColor(
+      avatarIndex,
+      brightness: Theme.of(context).brightness,
+    );
+
+    Widget buildFallbackGlyph() => Center(
+          child: AppAvatarGlyph(
+            avatarIndex: avatarIndex,
+            size: 24,
+          ),
+        );
+
+    final trimmedAvatarUrl = avatarUrl?.trim();
+    final Widget leadingAvatar;
+    if (avatarFile != null) {
+      leadingAvatar = ClipRRect(
+        borderRadius: BorderRadius.circular(7),
+        child: Image.file(
+          avatarFile,
+          width: 30,
+          height: 30,
+          cacheWidth: 96,
+          cacheHeight: 96,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => buildFallbackGlyph(),
+        ),
+      );
+    } else if (trimmedAvatarUrl != null && trimmedAvatarUrl.isNotEmpty) {
+      leadingAvatar = ClipRRect(
+        borderRadius: BorderRadius.circular(7),
+        child: AppCachedImage(
+          imageUrl: trimmedAvatarUrl,
+          width: 30,
+          height: 30,
+          memCacheWidth: 96,
+          memCacheHeight: 96,
+          errorBuilder: (_) => buildFallbackGlyph(),
+        ),
+      );
+    } else {
+      leadingAvatar = buildFallbackGlyph();
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -529,22 +600,7 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
               color: avatarBg,
               borderRadius: BorderRadius.circular(7),
             ),
-            child: avatarFile != null
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(7),
-                    child: Image.file(
-                      avatarFile,
-                      width: 30,
-                      height: 30,
-                      fit: BoxFit.cover,
-                    ),
-                  )
-                : Center(
-                    child: AppAvatarGlyph(
-                      avatarIndex: avatarIndex,
-                      size: 24,
-                    ),
-                  ),
+            child: leadingAvatar,
           ),
           const SizedBox(width: 12),
 
@@ -558,7 +614,7 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                   style: AppTextStyles.bodyPrimary.copyWith(
                     fontWeight: FontWeight.w600,
                     fontSize: 13.5,
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -569,7 +625,7 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                     email,
                     style: AppTextStyles.bodySecondary.copyWith(
                       fontSize: 11.5,
-                      color: AppColors.textSecondary,
+                      color: colors.textSecondary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -585,9 +641,9 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
             padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2.5),
             decoration: BoxDecoration(
               color: isOwner
-                  ? const Color(0xFFEDF3EC)
-                  : const Color(0xFFF1F1EF),
-              borderRadius: BorderRadius.circular(5),
+                  ? colors.notionGreenBg
+                  : colors.notionWarmGreyBg,
+              borderRadius: AppRadius.xsBorder,
             ),
             child: Text(
               isOwner
@@ -597,8 +653,8 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
                 color: isOwner
-                    ? const Color(0xFF448361)
-                    : AppColors.textTertiary,
+                    ? colors.notionGreen
+                    : colors.textTertiary,
               ),
             ),
           ),
@@ -610,11 +666,11 @@ class _SettingsFamilyCardState extends ConsumerState<SettingsFamilyCard> {
               splashColor: Colors.transparent,
               highlightColor: Colors.transparent,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               tooltip: context.l10n.kick,
-              icon: const Icon(
+              icon: Icon(
                 Icons.person_remove_outlined,
-                color: AppColors.error,
+                color: colors.error,
                 size: 16,
               ),
               onPressed: onTap,

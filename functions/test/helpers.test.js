@@ -14,6 +14,7 @@ const {
   bumpWindow,
   evaluateAttempt,
   evaluateAppCheck,
+  evaluateVerifiedAuth,
 } = require('../helpers');
 
 function makeRecord(email, code, overrides = {}) {
@@ -134,4 +135,43 @@ test('evaluateAppCheck различает valid, missing и invalid в режи�
     status: 'invalid',
     appId: null,
   });
+});
+
+test('evaluateVerifiedAuth требует uid и подтверждённый email', () => {
+  assert.deepEqual(evaluateVerifiedAuth({}), {
+    ok: false,
+    reason: 'auth-required',
+    uid: null,
+  });
+  assert.deepEqual(evaluateVerifiedAuth({ auth: null }), {
+    ok: false,
+    reason: 'auth-required',
+    uid: null,
+  });
+  assert.deepEqual(evaluateVerifiedAuth({ auth: { uid: '   ', token: { email_verified: true } } }), {
+    ok: false,
+    reason: 'auth-required',
+    uid: null,
+  });
+  assert.deepEqual(
+    evaluateVerifiedAuth({ auth: { uid: 'u1', token: { email_verified: false } } }),
+    {
+      ok: false,
+      reason: 'email-not-verified',
+      uid: 'u1',
+    },
+  );
+  assert.deepEqual(evaluateVerifiedAuth({ auth: { uid: 'u1', token: {} } }), {
+    ok: false,
+    reason: 'email-not-verified',
+    uid: 'u1',
+  });
+  assert.deepEqual(
+    evaluateVerifiedAuth({ auth: { uid: 'u1', token: { email_verified: true } } }),
+    {
+      ok: true,
+      reason: null,
+      uid: 'u1',
+    },
+  );
 });

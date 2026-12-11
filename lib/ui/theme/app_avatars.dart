@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'app_colors.dart';
-
 class AppAvatars {
+  /// Естественный графитовый цвет штриха для портретных аватаров и иллюстраций (без негативной инверсии).
+  static const Color portraitInk = Color(0xFF111111);
+  static const Color mutedPortraitInk = Color(0xFF525250);
+  static const Color mutedPortraitBg = Color(0xFFA8A7A2);
+
   /// Пути к 16 портретным аватарам в стиле Notion Faces (прозрачный ink-слой).
   static const List<String> presetAssets = [
     'lib/assets/images/avatar_00.png',
@@ -43,7 +46,7 @@ class AppAvatars {
     Icons.person_rounded,
   ];
 
-  /// Акцентные цвета рамок/иконок аватарок в каноничной приглушённой палитре Notion.
+  /// Акцентные цвета рамок/иконок аватарок в приглушённой палитре Notion (Light).
   static const List<Color> presetColors = [
     Color(0xFF448361), // 0: Notion Green
     Color(0xFFC14C8A), // 1: Notion Pink
@@ -63,7 +66,7 @@ class AppAvatars {
     Color(0xFFCB912F), // 15: Notion Yellow
   ];
 
-  /// Мягкие бумажно-пастельные подложки аватарок в каноничной палитре Notion.
+  /// Мягкие бумажно-пастельные подложки аватарок (Light).
   static const List<Color> presetBackgrounds = [
     Color(0xFFEDF3EC), // 0: Notion Green BG
     Color(0xFFF9F0F5), // 1: Notion Pink BG
@@ -83,6 +86,47 @@ class AppAvatars {
     Color(0xFFFBF3DB), // 15: Notion Yellow BG
   ];
 
+  /// Акцентные цвета рамок/иконок аватарок для Dark Mode.
+  static const List<Color> presetColorsDark = [
+    Color(0xFF6BB389), // 0: Notion Green
+    Color(0xFFDE76AE), // 1: Notion Pink
+    Color(0xFF62A8D1), // 2: Notion Blue
+    Color(0xFFE0AB4E), // 3: Notion Yellow
+    Color(0xFFC97387), // 4: Dusty Berry
+    Color(0xFFB38BD4), // 5: Notion Purple
+    Color(0xFF5FB8B5), // 6: Muted Teal
+    Color(0xFFE89A4B), // 7: Notion Orange
+    Color(0xFFC48F76), // 8: Notion Brown
+    Color(0xFF8195D4), // 9: Muted Indigo
+    Color(0xFFA2B565), // 10: Olive Moss
+    Color(0xFFB8B7B2), // 11: Notion Ink
+    Color(0xFFE86F6A), // 12: Notion Red
+    Color(0xFF9B9A97), // 13: Warm Grey
+    Color(0xFF62A8D1), // 14: Notion Blue
+    Color(0xFFE0AB4E), // 15: Notion Yellow
+  ];
+
+  /// Мягкие, приглушённые тёпло-пастельные подложки аватарок для Dark Mode
+  /// (высокая светлота ~80–85%, чтобы тёмный графитовый контур лица читался естественно).
+  static const List<Color> presetBackgroundsDark = [
+    Color(0xFFCFE0CE), // 0: Notion Green BG
+    Color(0xFFE5CFD9), // 1: Notion Pink BG
+    Color(0xFFC9DCE6), // 2: Notion Blue BG
+    Color(0xFFE6D9B8), // 3: Notion Yellow BG
+    Color(0xFFE2CCD1), // 4: Dusty Berry BG
+    Color(0xFFDAD0E3), // 5: Notion Purple BG
+    Color(0xFFC9DFDD), // 6: Muted Teal BG
+    Color(0xFFE7D0BC), // 7: Notion Orange BG
+    Color(0xFFDED2D0), // 8: Notion Brown BG
+    Color(0xFFCFD4E4), // 9: Muted Indigo BG
+    Color(0xFFD9DEC8), // 10: Olive Moss BG
+    Color(0xFFD8D8D4), // 11: Notion Ink BG
+    Color(0xFFE8CECE), // 12: Notion Red BG
+    Color(0xFFDADAD6), // 13: Warm Grey BG
+    Color(0xFFC9DCE6), // 14: Notion Blue BG
+    Color(0xFFE6D9B8), // 15: Notion Yellow BG
+  ];
+
   static int normalizeIndex(int? index) {
     if (index == null || index < 0 || index >= presetAssets.length) {
       return 0;
@@ -98,12 +142,24 @@ class AppAvatars {
     return presets[normalizeIndex(index)];
   }
 
-  static Color getAvatarColor(int? index) {
-    return presetColors[normalizeIndex(index)];
+  static Color getAvatarColor(
+    int? index, {
+    Brightness brightness = Brightness.light,
+  }) {
+    final idx = normalizeIndex(index);
+    return brightness == Brightness.dark
+        ? presetColorsDark[idx]
+        : presetColors[idx];
   }
 
-  static Color getAvatarBackgroundColor(int? index) {
-    return presetBackgrounds[normalizeIndex(index)];
+  static Color getAvatarBackgroundColor(
+    int? index, {
+    Brightness brightness = Brightness.light,
+  }) {
+    final idx = normalizeIndex(index);
+    return brightness == Brightness.dark
+        ? presetBackgroundsDark[idx]
+        : presetBackgrounds[idx];
   }
 
   static int indexOfIcon(IconData? icon) {
@@ -112,12 +168,18 @@ class AppAvatars {
     return idx >= 0 ? idx : 0;
   }
 
-  static Color getColorForIcon(IconData? icon) {
-    return getAvatarColor(indexOfIcon(icon));
+  static Color getColorForIcon(
+    IconData? icon, {
+    Brightness brightness = Brightness.light,
+  }) {
+    return getAvatarColor(indexOfIcon(icon), brightness: brightness);
   }
 
-  static Color getBackgroundColorForIcon(IconData? icon) {
-    return getAvatarBackgroundColor(indexOfIcon(icon));
+  static Color getBackgroundColorForIcon(
+    IconData? icon, {
+    Brightness brightness = Brightness.light,
+  }) {
+    return getAvatarBackgroundColor(indexOfIcon(icon), brightness: brightness);
   }
 }
 
@@ -137,7 +199,7 @@ class AppAvatarGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final normalized = AppAvatars.normalizeIndex(avatarIndex);
-    final inkColor = color ?? AppColors.textPrimary;
+    final inkColor = color ?? AppAvatars.portraitInk;
     final cachePx = size.isFinite && size > 0 ? (size * 3).round() : null;
 
     return Image.asset(
@@ -154,7 +216,11 @@ class AppAvatarGlyph extends StatelessWidget {
       errorBuilder: (_, _, _) => Icon(
         AppAvatars.getAvatarIcon(normalized),
         size: size * 0.72,
-        color: color ?? AppAvatars.getAvatarColor(normalized),
+        color: color ??
+            AppAvatars.getAvatarColor(
+              normalized,
+              brightness: Theme.of(context).brightness,
+            ),
       ),
     );
   }

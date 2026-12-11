@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/currency/currency_provider.dart';
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/logging/app_logger.dart';
 import '../../../core/utils/user_display_name.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
@@ -20,11 +22,13 @@ import '../../components/feedback/sync_status_banner.dart';
 import '../../components/states/empty_state.dart';
 import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 import 'archived_lists_screen.dart';
+import 'providers/shopping_list_providers.dart';
 import 'widgets/notion_edit_list_dialog.dart';
 import 'widgets/overview_list_section.dart';
 
@@ -39,13 +43,13 @@ class ShoppingListsOverviewScreen extends ConsumerStatefulWidget {
 
 class _ShoppingListsOverviewScreenState
     extends ConsumerState<ShoppingListsOverviewScreen> {
-  final Set<String> _pendingDeleteListIds = <String>{};
   final Map<String, Timer> _pendingDeleteTimers = <String, Timer>{};
   final Map<String, Future<void> Function()> _pendingDeleteCommits =
       <String, Future<void> Function()>{};
 
   bool _hadActiveLists = false;
   bool _shouldCelebrateAllListsDone = false;
+  bool _isCreatingList = false;
 
   @override
   void dispose() {
@@ -60,33 +64,44 @@ class _ShoppingListsOverviewScreenState
     super.dispose();
   }
 
-  Future<void> _createList(String familyId) async {
-    unawaited(HapticFeedback.selectionClick());
-    final result = await NotionEditListDialog.show(
-      context,
-      initialName: '',
-      initialIcon: 'cart',
-      isCreate: true,
+  void _openList(ShoppingList list) {
+    ref.read(activeShoppingListProvider.notifier).selectList(list);
+    GoRouter.maybeOf(context)?.go(
+      '/shopping-list/${Uri.encodeComponent(list.id)}',
+      extra: list,
     );
-    if (result == null || !mounted) return;
-    final name = result.name.trim();
-    if (name.isEmpty) return;
+  }
 
-    final l10n = context.l10n;
-    final repo = ref.read(shoppingListsRepositoryProvider);
-    final itemsRepo = ref.read(itemsRepositoryProvider);
-    final userProfile = ref.read(authStateProvider).value;
-    final existingLists =
-        ref.read(shoppingListsStreamProvider(familyId)).value ??
-            const <ShoppingList>[];
-    final family = ref.read(currentFamilyProvider).value;
-    final userId = userProfile?.uid ?? '';
-    final isFamilyCreator = family == null ||
-        userId.isEmpty ||
-        family.ownerId.isEmpty ||
-        family.ownerId == userId;
-
+  Future<void> _createList(String familyId) async {
+    if (_isCreatingList) return;
+    _isCreatingList = true;
     try {
+      unawaited(HapticFeedback.selectionClick());
+      final result = await NotionEditListDialog.show(
+        context,
+        initialName: '',
+        initialIcon: 'cart',
+        isCreate: true,
+      );
+      if (result == null || !mounted) return;
+      final name = result.name.trim();
+      if (name.isEmpty) return;
+
+      final l10n = context.l10n;
+      final repo = ref.read(shoppingListsRepositoryProvider);
+      final itemsRepo = ref.read(itemsRepositoryProvider);
+      final userProfile = ref.read(authStateProvider).value;
+      final existingLists =
+          ref.read(shoppingListsStreamProvider(familyId)).value ??
+              const <ShoppingList>[];
+      final family = ref.read(currentFamilyProvider).value;
+      final activeCurrencyCode = ref.read(currencyProvider).code;
+      final userId = userProfile?.uid ?? '';
+      final isFamilyCreator = family == null ||
+          userId.isEmpty ||
+          family.ownerId.isEmpty ||
+          family.ownerId == userId;
+
       final shouldSeedOnboarding =
           await OnboardingStarterItems.shouldSeedFirstList(
         userId: userId,
@@ -104,7 +119,6 @@ class _ShoppingListsOverviewScreenState
 
       final addedBy = resolveDisplayName(userProfile);
       final hasRecipeItems = result.initialItems.isNotEmpty;
-      final activeCurrencyCode = ref.read(currencyProvider).code;
 
       if (hasRecipeItems) {
         final baseTime = DateTime.now();
@@ -150,12 +164,6 @@ class _ShoppingListsOverviewScreenState
       }
 
       if (mounted) {
-        showAppSnackBar(
-          context,
-          hasRecipeItems
-              ? l10n.listCreatedWithItems(result.initialItems.length)
-              : l10n.listCreated,
-        );
         final newList = ShoppingList(
           id: listId,
           familyId: familyId,
@@ -167,13 +175,20 @@ class _ShoppingListsOverviewScreenState
           updatedAt: DateTime.now(),
         );
         // Сразу переходим в созданный список
-        ref.read(activeShoppingListProvider.notifier).selectList(newList);
+        _openList(newList);
       }
     } catch (e, st) {
-      debugPrint('Error creating list: $e\n$st');
+      AppLogger.error(
+        'Error creating shopping list',
+        tag: 'ListsOverview',
+        error: e,
+        stackTrace: st,
+      );
       if (mounted) {
-        showAppSnackBar(context, context.l10n.addItemFailed);
+        showAppSnackBar(context, context.l10n.createListFailed, isError: true);
       }
+    } finally {
+      _isCreatingList = false;
     }
   }
 
@@ -182,6 +197,7 @@ class _ShoppingListsOverviewScreenState
       context,
       initialName: list.name,
       initialIcon: list.emoji,
+      onDuplicate: () => _duplicateList(list),
       onArchive: () => _archiveList(list),
       onDelete: () => _deleteList(list),
     );
@@ -196,17 +212,39 @@ class _ShoppingListsOverviewScreenState
         name: result.name.trim(),
         icon: result.icon,
       );
-      if (mounted) {
-        showAppSnackBar(context, context.l10n.listUpdated);
-      }
     } catch (_) {
       if (mounted) {
-        showAppSnackBar(context, context.l10n.addItemFailed);
+        showAppSnackBar(context, context.l10n.updateListFailed, isError: true);
       }
     }
   }
 
-  Future<void> _commitDeleteList(String listId) async {
+  Future<void> _duplicateList(ShoppingList list) async {
+    final repo = ref.read(shoppingListsRepositoryProvider);
+    final userProfile = ref.read(authStateProvider).value;
+    final l10n = context.l10n;
+    final copyName = l10n.listCopyName(list.name);
+
+    try {
+      await repo.duplicateList(
+        sourceList: list,
+        newName: copyName,
+        userId: userProfile?.uid ?? '',
+        addedBy: resolveDisplayName(userProfile),
+        authorAvatarIndex: userProfile?.avatarIndex ?? 0,
+      );
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          l10n.duplicateListFailed,
+          isError: true,
+        );
+      }
+    }
+  }
+
+  Future<void> _commitDeleteList(String familyId, String listId) async {
     _pendingDeleteTimers.remove(listId)?.cancel();
     final commit = _pendingDeleteCommits.remove(listId);
     if (commit == null) return;
@@ -215,36 +253,37 @@ class _ShoppingListsOverviewScreenState
       await commit();
     } catch (_) {
       if (mounted) {
-        setState(() {
-          _pendingDeleteListIds.remove(listId);
-        });
-        showAppSnackBar(context, context.l10n.addItemFailed);
+        ref
+            .read(overviewPendingDeleteListIdsProvider(familyId).notifier)
+            .removePendingDelete(listId);
+        showAppSnackBar(context, context.l10n.deleteListFailed, isError: true);
       }
       return;
     }
 
     if (mounted) {
-      setState(() {
-        _pendingDeleteListIds.remove(listId);
-      });
+      ref
+          .read(overviewPendingDeleteListIdsProvider(familyId).notifier)
+          .removePendingDelete(listId);
     }
   }
 
   void _deleteList(ShoppingList list) {
     final repo = ref.read(shoppingListsRepositoryProvider);
+    final familyId = list.familyId;
     _pendingDeleteTimers.remove(list.id)?.cancel();
 
-    setState(() {
-      _pendingDeleteListIds.add(list.id);
-    });
+    ref
+        .read(overviewPendingDeleteListIdsProvider(familyId).notifier)
+        .addPendingDelete(list.id);
 
     _pendingDeleteCommits[list.id] = () => repo.deleteList(
-          familyId: list.familyId,
+          familyId: familyId,
           listId: list.id,
         );
     _pendingDeleteTimers[list.id] = Timer(
       const Duration(milliseconds: 4500),
-      () => unawaited(_commitDeleteList(list.id)),
+      () => unawaited(_commitDeleteList(familyId, list.id)),
     );
 
     showAppSnackBar(
@@ -255,9 +294,9 @@ class _ShoppingListsOverviewScreenState
         _pendingDeleteTimers.remove(list.id)?.cancel();
         _pendingDeleteCommits.remove(list.id);
         if (mounted) {
-          setState(() {
-            _pendingDeleteListIds.remove(list.id);
-          });
+          ref
+              .read(overviewPendingDeleteListIdsProvider(familyId).notifier)
+              .removePendingDelete(list.id);
         }
       },
     );
@@ -265,15 +304,17 @@ class _ShoppingListsOverviewScreenState
 
   Future<void> _toggleListDone(ShoppingList list, bool currentDone) async {
     final repo = ref.read(shoppingListsRepositoryProvider);
-    final currentItems =
-        ref.read(familyAllItemsStreamProvider(list.familyId)).value ??
-            const <ShoppingItem>[];
-    final previousItemStates = <String, bool>{
-      for (final item in currentItems)
-        if (item.listId == list.id) item.id: item.isDone,
-    };
+    final itemsRepo = ref.read(itemsRepositoryProvider);
 
     try {
+      final currentItems = await itemsRepo.getItemsByListOnce(
+        familyId: list.familyId,
+        listId: list.id,
+      );
+      final previousItemStates = <String, bool>{
+        for (final item in currentItems) item.id: item.isDone,
+      };
+
       await repo.toggleListDone(
         familyId: list.familyId,
         listId: list.id,
@@ -301,7 +342,7 @@ class _ShoppingListsOverviewScreenState
       }
     } catch (_) {
       if (mounted) {
-        showAppSnackBar(context, context.l10n.updateStatusFailed);
+        showAppSnackBar(context, context.l10n.updateStatusFailed, isError: true);
       }
     }
   }
@@ -332,7 +373,7 @@ class _ShoppingListsOverviewScreenState
       }
     } catch (_) {
       if (mounted) {
-        showAppSnackBar(context, context.l10n.updateStatusFailed);
+        showAppSnackBar(context, context.l10n.updateStatusFailed, isError: true);
       }
     }
   }
@@ -365,7 +406,7 @@ class _ShoppingListsOverviewScreenState
       }
     } catch (_) {
       if (mounted) {
-        showAppSnackBar(context, context.l10n.updateStatusFailed);
+        showAppSnackBar(context, context.l10n.updateStatusFailed, isError: true);
       }
     }
   }
@@ -373,19 +414,13 @@ class _ShoppingListsOverviewScreenState
   @override
   Widget build(BuildContext context) {
     final familyId = ref.watch(currentFamilyIdProvider);
-    final listsAsync = familyId != null
-        ? ref.watch(shoppingListsStreamProvider(familyId))
-        : const AsyncValue<List<ShoppingList>>.loading();
-    final allItems = familyId != null
-        ? (ref.watch(familyAllItemsStreamProvider(familyId)).value ??
-            <ShoppingItem>[])
-        : <ShoppingItem>[];
-    final currentUser = ref.watch(authStateProvider).value;
-    final familyMembers =
-        ref.watch(familyMembersStreamProvider).value ?? const [];
+    final overviewAsync = familyId != null
+        ? ref.watch(shoppingListsOverviewProvider(familyId))
+        : const AsyncValue<ShoppingListsOverviewState>.loading();
+    final colors = AppThemeColors.of(context);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
@@ -400,9 +435,7 @@ class _ShoppingListsOverviewScreenState
               scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
               keyboardDismissBehavior:
                   ScrollViewKeyboardDismissBehavior.onDrag,
-              physics: (listsAsync.value ?? <ShoppingList>[]).isEmpty
-                  ? const NeverScrollableScrollPhysics()
-                  : const SnappyBouncingScrollPhysics(),
+              physics: const SnappyBouncingScrollPhysics(),
               slivers: [
                 NotionSliverHeader(
                   title: context.l10n.shoppingListsTitle,
@@ -413,7 +446,7 @@ class _ShoppingListsOverviewScreenState
                 ),
 
                 // Содержимое экрана
-                listsAsync.when(
+                overviewAsync.when(
                   loading: () => const SliverFillRemaining(
                     child: LoadingState(),
                   ),
@@ -427,21 +460,17 @@ class _ShoppingListsOverviewScreenState
                       },
                     ),
                   ),
-                  data: (lists) {
-                    final visibleLists = lists
-                        .where((l) => !_pendingDeleteListIds.contains(l.id))
-                        .toList();
-                    final unarchivedLists =
-                        visibleLists.where((l) => !l.isArchived).toList();
-                    final archivedLists =
-                        visibleLists.where((l) => l.isArchived).toList();
-
-                    if (unarchivedLists.isEmpty && archivedLists.isEmpty) {
-                      return SliverFillRemaining(
-                        hasScrollBody: false,
+                  data: (overview) {
+                    if (!overview.hasAnyUnarchivedOrArchived) {
+                      return SliverToBoxAdapter(
                         child: Center(
                           child: Padding(
-                            padding: const EdgeInsets.all(24),
+                            padding: EdgeInsets.fromLTRB(
+                              24,
+                              24,
+                              24,
+                              MediaQuery.viewPaddingOf(context).bottom + 96,
+                            ),
                             child: EmptyState(
                               imageAsset: MascotAssets.emptyLists,
                               title: context.l10n.emptyListsTitle,
@@ -457,23 +486,9 @@ class _ShoppingListsOverviewScreenState
                       );
                     }
 
-                    final itemsByListId = <String, List<ShoppingItem>>{};
-                    for (final item in allItems) {
-                      itemsByListId.putIfAbsent(item.listId, () => []).add(item);
-                    }
-
-                    bool checkIsListDone(ShoppingList list) {
-                      final listItems =
-                          itemsByListId[list.id] ?? const <ShoppingItem>[];
-                      return list.isDone ||
-                          (listItems.isNotEmpty &&
-                              listItems.every((i) => i.isDone));
-                    }
-
-                    final activeLists =
-                        unarchivedLists.where((l) => !checkIsListDone(l)).toList();
-                    final purchasedLists =
-                        unarchivedLists.where((l) => checkIsListDone(l)).toList();
+                    final activeLists = overview.activeLists;
+                    final purchasedLists = overview.purchasedLists;
+                    final archivedLists = overview.archivedLists;
 
                     if (activeLists.isNotEmpty) {
                       _hadActiveLists = true;
@@ -481,12 +496,11 @@ class _ShoppingListsOverviewScreenState
                     } else if (purchasedLists.isNotEmpty && _hadActiveLists) {
                       _hadActiveLists = false;
                       _shouldCelebrateAllListsDone =
+                          (ModalRoute.of(context)?.isCurrent ?? true) &&
                           ref.read(activeShoppingListProvider) == null;
                     }
 
-                    void selectList(ShoppingList list) {
-                      ref.read(activeShoppingListProvider.notifier).selectList(list);
-                    }
+                    void selectList(ShoppingList list) => _openList(list);
 
                     return SliverMainAxisGroup(
                       slivers: [
@@ -506,7 +520,7 @@ class _ShoppingListsOverviewScreenState
                                 style: AppTextStyles.bodyPrimary.copyWith(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
+                                  color: colors.textPrimary,
                                 ),
                               ),
                             ),
@@ -515,9 +529,7 @@ class _ShoppingListsOverviewScreenState
                         if (activeLists.isNotEmpty)
                           OverviewListsSliver(
                             lists: activeLists,
-                            itemsByListId: itemsByListId,
-                            currentUser: currentUser,
-                            familyMembers: familyMembers,
+                            summariesByListId: overview.summariesByListId,
                             isDone: false,
                             topPadding: purchasedLists.isEmpty ? 6 : 4,
                             bottomPadding: 4,
@@ -562,42 +574,53 @@ class _ShoppingListsOverviewScreenState
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    '${context.l10n.purchasedSection} (${purchasedLists.length})',
-                                    style: AppTextStyles.bodyPrimary.copyWith(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textSecondary,
+                                  Expanded(
+                                    child: Text(
+                                      '${context.l10n.purchasedSection} (${purchasedLists.length})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.bodyPrimary.copyWith(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.textSecondary,
+                                      ),
                                     ),
                                   ),
-                                  InkWell(
-                                    borderRadius: BorderRadius.circular(6),
-                                    onTap: () =>
-                                        _archiveAllCompleted(purchasedLists),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 3,
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            Icons.archive_outlined,
-                                            size: 14,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            context.l10n.archiveAllAction,
-                                            style: AppTextStyles.labelSmall
-                                                .copyWith(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: AppColors.textSecondary,
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: InkWell(
+                                      borderRadius: AppRadius.xsBorder,
+                                      onTap: () =>
+                                          _archiveAllCompleted(purchasedLists),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 3,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.archive_outlined,
+                                              size: 14,
+                                              color: colors.textSecondary,
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 4),
+                                            Flexible(
+                                              child: Text(
+                                                context.l10n.archiveAllAction,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTextStyles.labelSmall
+                                                    .copyWith(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: colors.textSecondary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -607,9 +630,7 @@ class _ShoppingListsOverviewScreenState
                           ),
                           OverviewListsSliver(
                             lists: purchasedLists,
-                            itemsByListId: itemsByListId,
-                            currentUser: currentUser,
-                            familyMembers: familyMembers,
+                            summariesByListId: overview.summariesByListId,
                             isDone: true,
                             topPadding: 4,
                             bottomPadding: archivedLists.isEmpty ? 24 : 8,

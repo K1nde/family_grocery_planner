@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/auth/providers/auth_providers.dart';
 import '../../features/family/presentation/providers/family_providers.dart';
 import '../../features/items/providers/items_providers.dart';
 
@@ -43,6 +46,30 @@ class FirestoreSyncMeta {
 
 bool get _isFlutterTest =>
     !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+typedef SyncReachabilityProbe = Future<bool> Function();
+
+/// Опциональный probe доступности сети для юнит-тестов [SyncStatusNotifier].
+@visibleForTesting
+final syncReachabilityProbeProvider = Provider<SyncReachabilityProbe?>(
+  (ref) => null,
+);
+
+typedef SyncPendingWritesWaiter = Future<void> Function();
+
+/// Позволяет активировать recovery-таймер в среде `flutter_test`.
+@visibleForTesting
+final syncStatusTestTimerEnabledProvider = Provider<bool>((ref) => false);
+
+/// Опциональный хук `FirebaseFirestore.waitForPendingWrites()` для
+/// подтверждения завершения локальных записей (переопределяется в тестах).
+@visibleForTesting
+final syncWaitForPendingWritesProvider =
+    Provider<SyncPendingWritesWaiter?>((ref) {
+  if (_isFlutterTest || Firebase.apps.isEmpty) return null;
+  final firestore = ref.watch(firestoreProvider);
+  return firestore.waitForPendingWrites;
+});
 
 /// Стрим метаданных синхронизации коллекций `lists` и `items` текущей семьи
 /// без открытия дублирующих подписок Firestore.
@@ -95,19 +122,57 @@ final firestoreSyncMetaStreamProvider =
 /// Управляет отображаемым статусом синхронизации (`SyncStatus`) с антидребезгом
 /// быстрых онлайн-записей и проверкой доступности сети при работе из кэша.
 class SyncStatusNotifier extends Notifier<SyncStatus> {
-  static const Duration _writeDebounceDuration = Duration(milliseconds: 450);
+  static const Duration _writeDebounceDuration = Duration(milliseconds: 1000);
   static const Duration _recoveryCheckInterval = Duration(seconds: 5);
   static const Duration _lookupTimeout = Duration(seconds: 2);
+  static const int _maxPendingWriteRewaits = 5;
 
   Timer? _debounceTimer;
   Timer? _recoveryTimer;
   FirestoreSyncMeta _latestMeta = const FirestoreSyncMeta();
   bool _disposed = false;
+  bool _isAppInForeground = true;
   int _evaluationVersion = 0;
+  int _pendingWritesVersion = 0;
+  bool _isWaitingForPendingWrites = false;
+
+  @visibleForTesting
+  bool get isRecoveryTimerActive => _recoveryTimer != null;
+
+  @visibleForTesting
+  bool get isAppInForeground => _isAppInForeground;
+
+  @visibleForTesting
+  void debugHandleMetaChanged(FirestoreSyncMeta meta) => _onMetaChanged(meta);
+
+  bool get _allowTimers =>
+      !_isFlutterTest || ref.read(syncStatusTestTimerEnabledProvider);
+
+  /// Приостанавливает фоновый DNS-поллинг, когда приложение уходит в фон,
+  /// и возобновляет проверку при возврате на передний план.
+  void handleAppLifecycleState(AppLifecycleState lifecycleState) {
+    if (lifecycleState == AppLifecycleState.resumed) {
+      _isAppInForeground = true;
+      if (_disposed) return;
+      if (state != SyncStatus.synced) {
+        _evaluateWithReachability();
+        _syncRecoveryTimer();
+      }
+      return;
+    }
+
+    _isAppInForeground = false;
+    _recoveryTimer?.cancel();
+    _recoveryTimer = null;
+  }
 
   @override
   SyncStatus build() {
     _disposed = false;
+    _isAppInForeground = true;
+    _evaluationVersion = 0;
+    _pendingWritesVersion = 0;
+    _isWaitingForPendingWrites = false;
     _debounceTimer?.cancel();
     _recoveryTimer?.cancel();
     _debounceTimer = null;
@@ -149,14 +214,23 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
     // 1. Все данные подтверждены сервером и нет ожидающих записей.
     if (!meta.isFromCache && !meta.hasPendingWrites) {
       _evaluationVersion++;
+      _pendingWritesVersion++;
+      _isWaitingForPendingWrites = false;
       _setState(SyncStatus.synced);
       return;
     }
 
-    // 2. Есть локальные несинхронизированные записи — ждём 450мс, чтобы
-    // не мигать плашкой на мгновенных онлайн-изменениях.
+    // 2. Есть локальные несинхронизированные записи — ждём 1000мс, чтобы
+    // не мигать плашкой на быстрых онлайн-изменениях; если уже в syncing,
+    // сразу переподписываемся на завершение новой пачки записей.
     if (meta.hasPendingWrites) {
-      if (_isFlutterTest) return;
+      _pendingWritesVersion++;
+      _isWaitingForPendingWrites = false;
+      if (!_allowTimers) return;
+      if (state == SyncStatus.syncing) {
+        unawaited(_watchPendingWritesCompletion());
+        return;
+      }
       _debounceTimer = Timer(_writeDebounceDuration, () {
         if (_disposed || !_latestMeta.hasPendingWrites) return;
         _evaluateWithReachability();
@@ -171,7 +245,7 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
   }
 
   Future<void> _evaluateWithReachability() async {
-    if (_disposed || _isFlutterTest) return;
+    if (_disposed || !_allowTimers) return;
     final version = ++_evaluationVersion;
     final metaSnapshot = _latestMeta;
 
@@ -187,8 +261,66 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       _setState(SyncStatus.offline);
     } else if (metaSnapshot.hasPendingWrites) {
       _setState(SyncStatus.syncing);
+      unawaited(_watchPendingWritesCompletion());
     } else {
       _setState(SyncStatus.synced);
+    }
+  }
+
+  int _readPendingWriteEpoch() {
+    var epoch = 0;
+    try {
+      epoch += ref.read(itemsRepositoryProvider).pendingWriteEpoch;
+    } catch (_) {}
+    try {
+      epoch += ref.read(shoppingListsRepositoryProvider).pendingWriteEpoch;
+    } catch (_) {}
+    return epoch;
+  }
+
+  void _clearRepositoryPendingWrites() {
+    try {
+      ref.read(itemsRepositoryProvider).clearPendingWritesSyncMeta();
+    } catch (_) {}
+    try {
+      ref.read(shoppingListsRepositoryProvider).clearPendingWritesSyncMeta();
+    } catch (_) {}
+  }
+
+  Future<void> _watchPendingWritesCompletion() async {
+    if (_disposed || !_allowTimers || _isWaitingForPendingWrites) return;
+    final waiter = ref.read(syncWaitForPendingWritesProvider);
+    if (waiter == null) return;
+
+    final watchVersion = _pendingWritesVersion;
+    _isWaitingForPendingWrites = true;
+
+    for (var attempt = 0; attempt < _maxPendingWriteRewaits; attempt++) {
+      final epochBefore = _readPendingWriteEpoch();
+      try {
+        await waiter();
+      } catch (_) {
+        if (!_disposed && watchVersion == _pendingWritesVersion) {
+          _isWaitingForPendingWrites = false;
+        }
+        return;
+      }
+      if (_disposed || watchVersion != _pendingWritesVersion) return;
+      final epochAfter = _readPendingWriteEpoch();
+      if (epochAfter == epochBefore) break;
+    }
+
+    _isWaitingForPendingWrites = false;
+    _clearRepositoryPendingWrites();
+    _latestMeta = FirestoreSyncMeta(
+      hasPendingWrites: false,
+      isFromCache: _latestMeta.isFromCache,
+    );
+    if (!_latestMeta.isFromCache) {
+      _evaluationVersion++;
+      _setState(SyncStatus.synced);
+    } else {
+      unawaited(_evaluateWithReachability());
     }
   }
 
@@ -201,9 +333,9 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
   }
 
   void _syncRecoveryTimer() {
-    if (_disposed || _isFlutterTest) return;
+    if (_disposed || !_allowTimers) return;
 
-    if (state == SyncStatus.synced) {
+    if (!_isAppInForeground || state == SyncStatus.synced) {
       _recoveryTimer?.cancel();
       _recoveryTimer = null;
       return;
@@ -211,7 +343,7 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
 
     if (_recoveryTimer != null) return;
     _recoveryTimer = Timer.periodic(_recoveryCheckInterval, (_) {
-      if (_disposed || state == SyncStatus.synced) {
+      if (_disposed || !_isAppInForeground || state == SyncStatus.synced) {
         _recoveryTimer?.cancel();
         _recoveryTimer = null;
         return;
@@ -221,6 +353,14 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
   }
 
   Future<bool> _checkReachability() async {
+    final customProbe = ref.read(syncReachabilityProbeProvider);
+    if (customProbe != null) {
+      try {
+        return await customProbe().timeout(_lookupTimeout);
+      } catch (_) {
+        return false;
+      }
+    }
     if (kIsWeb || _isFlutterTest) return true;
     try {
       final result = await InternetAddress.lookup('firestore.googleapis.com')

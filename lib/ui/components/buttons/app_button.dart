@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_theme.dart';
 import 'springy_button.dart';
 
 enum AppButtonVariant {
@@ -85,24 +85,30 @@ class _AppButtonState extends State<AppButton> {
 
   void _syncControllerStates() {
     final controller = _effectiveStatesController;
+    final isDisabled = !widget.isLoading && widget.onPressed == null;
     controller.update(WidgetState.error, _hasActiveError);
-    controller.update(
-      WidgetState.disabled,
-      !widget.isLoading && widget.onPressed == null,
-    );
+    controller.update(WidgetState.disabled, isDisabled);
+    if (_effectiveOnPressed == null) {
+      controller.update(WidgetState.hovered, false);
+      controller.update(WidgetState.focused, false);
+      controller.update(WidgetState.pressed, false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = AppThemeColors.of(context);
     final effectiveOnPressed = _effectiveOnPressed;
     final statesController = _effectiveStatesController;
 
-    final child = widget.isLoading
-        ? _buildLoadingLabel(theme)
-        : _buildLabel();
+    final child = ExcludeSemantics(
+      child: widget.isLoading
+          ? _buildLoadingLabel(theme, colors)
+          : _buildLabel(),
+    );
 
-    final style = _getStyle(context);
+    final style = _getStyle(context, colors);
 
     Widget button;
     if (widget.variant == AppButtonVariant.text) {
@@ -122,28 +128,27 @@ class _AppButtonState extends State<AppButton> {
     }
 
     if (effectiveOnPressed != null) {
-      button = MouseRegion(
-        onEnter: (_) => statesController.update(WidgetState.hovered, true),
-        onExit: (_) => statesController.update(WidgetState.hovered, false),
-        child: Focus(
-          onFocusChange: (focused) =>
-              statesController.update(WidgetState.focused, focused),
-          child: SpringyButton(
-            onTap: effectiveOnPressed,
-            onPressedChanged: (pressed) =>
-                statesController.update(WidgetState.pressed, pressed),
-            child: IgnorePointer(child: button),
-          ),
+      button = SpringyButton(
+        semanticLabel: widget.label,
+        onTap: effectiveOnPressed,
+        onPressedChanged: (pressed) =>
+            statesController.update(WidgetState.pressed, pressed),
+        onHoverChanged: (hovered) =>
+            statesController.update(WidgetState.hovered, hovered),
+        onFocusChange: (focused) =>
+            statesController.update(WidgetState.focused, focused),
+        child: ExcludeFocus(
+          child: IgnorePointer(child: button),
         ),
       );
+    } else {
+      button = Semantics(
+        button: true,
+        enabled: false,
+        label: widget.label,
+        child: button,
+      );
     }
-
-    button = Semantics(
-      button: true,
-      enabled: effectiveOnPressed != null,
-      label: widget.label,
-      child: button,
-    );
 
     if (widget.expand) {
       return SizedBox(
@@ -180,8 +185,8 @@ class _AppButtonState extends State<AppButton> {
     );
   }
 
-  Widget _buildLoadingLabel(ThemeData theme) {
-    final spinnerColor = _activeForegroundColor(theme);
+  Widget _buildLoadingLabel(ThemeData theme, AppThemeColors colors) {
+    final spinnerColor = _activeForegroundColor(theme, colors);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -200,47 +205,48 @@ class _AppButtonState extends State<AppButton> {
     );
   }
 
-  Color _activeBackgroundColor(ThemeData theme) {
+  Color _activeBackgroundColor(ThemeData theme, AppThemeColors colors) {
     return switch (widget.variant) {
       AppButtonVariant.primary => theme.colorScheme.primary,
-      AppButtonVariant.obsidian => AppColors.textPrimary,
+      AppButtonVariant.obsidian => colors.textPrimary,
       AppButtonVariant.secondary => theme.colorScheme.secondaryContainer,
       AppButtonVariant.destructive => theme.colorScheme.error,
       AppButtonVariant.text => Colors.transparent,
     };
   }
 
-  Color _activeForegroundColor(ThemeData theme) {
+  Color _activeForegroundColor(ThemeData theme, AppThemeColors colors) {
     return switch (widget.variant) {
       AppButtonVariant.primary => theme.colorScheme.onPrimary,
-      AppButtonVariant.obsidian => AppColors.surface,
+      AppButtonVariant.obsidian => colors.surface,
       AppButtonVariant.secondary => theme.colorScheme.onSecondaryContainer,
       AppButtonVariant.destructive => theme.colorScheme.onError,
-      AppButtonVariant.text => theme.colorScheme.primary,
+      AppButtonVariant.text =>
+        colors.isDark ? colors.primaryAccent : theme.colorScheme.primary,
     };
   }
 
-  Color _hoveredBackgroundColor() {
+  Color _hoveredBackgroundColor(AppThemeColors colors) {
     return switch (widget.variant) {
-      AppButtonVariant.primary => AppColors.primaryHovered,
-      AppButtonVariant.obsidian => AppColors.obsidianHovered,
-      AppButtonVariant.secondary => AppColors.secondaryHovered,
-      AppButtonVariant.destructive => AppColors.destructiveHovered,
-      AppButtonVariant.text => AppColors.textButtonHovered,
+      AppButtonVariant.primary => colors.primaryHovered,
+      AppButtonVariant.obsidian => colors.obsidianHovered,
+      AppButtonVariant.secondary => colors.secondaryHovered,
+      AppButtonVariant.destructive => colors.destructiveHovered,
+      AppButtonVariant.text => colors.textButtonHovered,
     };
   }
 
-  Color _pressedBackgroundColor() {
+  Color _pressedBackgroundColor(AppThemeColors colors) {
     return switch (widget.variant) {
-      AppButtonVariant.primary => AppColors.primaryPressed,
-      AppButtonVariant.obsidian => AppColors.obsidianPressed,
-      AppButtonVariant.secondary => AppColors.secondaryPressed,
-      AppButtonVariant.destructive => AppColors.destructivePressed,
-      AppButtonVariant.text => AppColors.textButtonPressed,
+      AppButtonVariant.primary => colors.primaryPressed,
+      AppButtonVariant.obsidian => colors.obsidianPressed,
+      AppButtonVariant.secondary => colors.secondaryPressed,
+      AppButtonVariant.destructive => colors.destructivePressed,
+      AppButtonVariant.text => colors.textButtonPressed,
     };
   }
 
-  ButtonStyle _getStyle(BuildContext context) {
+  ButtonStyle _getStyle(BuildContext context, AppThemeColors colors) {
     final theme = Theme.of(context);
 
     const shape = RoundedRectangleBorder(
@@ -283,46 +289,46 @@ class _AppButtonState extends State<AppButton> {
           if (widget.variant == AppButtonVariant.text) {
             return Colors.transparent;
           }
-          return _activeBackgroundColor(theme).withValues(alpha: 0.88);
+          return _activeBackgroundColor(theme, colors).withValues(alpha: 0.88);
         }
         if (states.contains(WidgetState.disabled)) {
           return widget.variant == AppButtonVariant.text
               ? Colors.transparent
-              : AppColors.disabledBackground;
+              : colors.disabledBackground;
         }
         if (widget.hasError || states.contains(WidgetState.error)) {
           final isPressed = states.contains(WidgetState.pressed);
           final isHovered = states.contains(WidgetState.hovered);
           if (widget.variant == AppButtonVariant.text) {
-            if (isPressed) return AppColors.errorPressed;
-            if (isHovered) return AppColors.errorHovered;
+            if (isPressed) return colors.errorPressed;
+            if (isHovered) return colors.errorHovered;
             return Colors.transparent;
           }
-          if (isPressed) return AppColors.errorPressed;
-          if (isHovered) return AppColors.errorHovered;
-          return AppColors.errorContainer;
+          if (isPressed) return colors.errorPressed;
+          if (isHovered) return colors.errorHovered;
+          return colors.errorContainer;
         }
         if (states.contains(WidgetState.pressed)) {
-          return _pressedBackgroundColor();
+          return _pressedBackgroundColor(colors);
         }
         if (states.contains(WidgetState.hovered)) {
-          return _hoveredBackgroundColor();
+          return _hoveredBackgroundColor(colors);
         }
-        return _activeBackgroundColor(theme);
+        return _activeBackgroundColor(theme, colors);
       }),
       foregroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
         if (widget.isLoading) {
-          return _activeForegroundColor(theme);
+          return _activeForegroundColor(theme, colors);
         }
         if (states.contains(WidgetState.disabled)) {
-          return AppColors.disabledForeground;
+          return colors.disabledForeground;
         }
         if (widget.hasError || states.contains(WidgetState.error)) {
           return widget.variant == AppButtonVariant.text
-              ? AppColors.error
-              : AppColors.onErrorContainer;
+              ? colors.error
+              : colors.onErrorContainer;
         }
-        return _activeForegroundColor(theme);
+        return _activeForegroundColor(theme, colors);
       }),
       overlayColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
       elevation: const WidgetStatePropertyAll<double>(0),
@@ -338,19 +344,19 @@ class _AppButtonState extends State<AppButton> {
         if (states.contains(WidgetState.disabled)) {
           return widget.variant == AppButtonVariant.text
               ? BorderSide.none
-              : const BorderSide(color: AppColors.disabledBorder, width: 1.0);
+              : BorderSide(color: colors.disabledBorder, width: 1.0);
         }
         if (widget.hasError || states.contains(WidgetState.error)) {
           return BorderSide(
-            color: AppColors.error,
+            color: colors.error,
             width: states.contains(WidgetState.focused) ? 1.5 : 1.0,
           );
         }
         if (states.contains(WidgetState.focused)) {
           return BorderSide(
             color: widget.variant == AppButtonVariant.obsidian
-                ? AppColors.primary
-                : AppColors.textPrimary,
+                ? colors.primary
+                : colors.textPrimary,
             width: 1.5,
           );
         }

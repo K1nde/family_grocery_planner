@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:family_grocery_planner/core/network/sync_status_provider.dart';
 import 'package:family_grocery_planner/features/auth/providers/auth_providers.dart';
 import 'package:family_grocery_planner/features/family/presentation/providers/family_providers.dart';
@@ -17,10 +16,6 @@ import 'package:family_grocery_planner/ui/theme/app_colors.dart';
 import 'package:family_grocery_planner/ui/theme/app_radius.dart';
 
 void main() {
-  setUpAll(() {
-    GoogleFonts.config.allowRuntimeFetching = false;
-  });
-
   group('Obsidian CTA & EmptyState Tests', () {
     testWidgets('AppButtonVariant.obsidian uses #111111, 8px radius, 46px height, no splash',
         (tester) async {

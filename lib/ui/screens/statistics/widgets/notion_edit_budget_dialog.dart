@@ -6,12 +6,12 @@ import 'package:flutter/services.dart';
 import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/utils/string_utils.dart';
-import '../../../components/buttons/springy_button.dart';
-import '../../../theme/app_colors.dart';
+import '../../../components/buttons/app_button.dart';
 import '../../../theme/app_radius.dart';
 import '../../../theme/app_scroll_physics.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 /// Модальный экран установки и редактирования месячного бюджета семьи в стиле Notion (Modal Page Sheet).
 /// Выезжает снизу с карточкой свойств и фиксированной нижней кнопкой сохранения,
@@ -112,13 +112,13 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
             width: 125,
             child: Row(
               children: [
-                Icon(icon, size: 16, color: AppColors.textTertiary),
+                Icon(icon, size: 16, color: AppThemeColors.of(context).textTertiary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     label,
                     style: AppTextStyles.bodySecondary.copyWith(
-                      color: AppColors.textSecondary,
+                      color: AppThemeColors.of(context).textSecondary,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       height: 1.15,
@@ -139,29 +139,29 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final currency = AppCurrencyScope.of(context);
     final presetBudgets = currency.budgetPresets;
     final currentValue = double.tryParse(
       _controller.text.trim().replaceAll(',', '.'),
     );
-    final hasKeyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final affixStyle = AppTextStyles.bodyPrimary.copyWith(
       fontSize: 15,
       fontWeight: FontWeight.w500,
-      color: AppColors.textSecondary,
+      color: colors.textSecondary,
     );
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: colors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             size: 18,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           ),
           tooltip: context.l10n.cancel,
           onPressed: () => Navigator.of(context).pop(),
@@ -176,12 +176,12 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
           child: Divider(
             height: 1,
             thickness: 1,
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
           ),
         ),
       ),
@@ -203,9 +203,7 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                 child: SingleChildScrollView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  physics: hasKeyboard
-                      ? const SnappyBouncingScrollPhysics()
-                      : const NeverScrollableScrollPhysics(),
+                  physics: const SnappyBouncingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -213,10 +211,10 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                       // Notion Property Card
                       Container(
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
+                          color: colors.surface,
+                          borderRadius: AppRadius.mediumBorder,
                           border: Border.all(
-                            color: AppColors.outlineVariant,
+                            color: colors.outlineVariant,
                             width: 1.0,
                           ),
                         ),
@@ -244,7 +242,7 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                               style: AppTextStyles.bodyPrimary.copyWith(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 15,
-                                color: AppColors.textPrimary,
+                                color: colors.textPrimary,
                               ),
                               decoration: InputDecoration(
                                 border: InputBorder.none,
@@ -260,17 +258,17 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                                 hintText: presetBudgets[1].toString(),
                                 hintStyle: AppTextStyles.bodySecondary.copyWith(
                                   fontSize: 15,
-                                  color: AppColors.textTertiary,
+                                  color: colors.textTertiary,
                                 ),
                               ),
                               onChanged: (_) => setState(() {}),
                               onSubmitted: (_) => _handleSave(),
                             ),
                           ),
-                          const Divider(
+                          Divider(
                             height: 1,
                             thickness: 1,
-                            color: AppColors.outlineVariant,
+                            color: colors.outlineVariant,
                           ),
 
                           // Свойство 2: Быстрые пресеты суммы
@@ -284,7 +282,7 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                                     currentValue != null &&
                                     currentValue.round() == preset;
                                 return InkWell(
-                                  borderRadius: BorderRadius.circular(6),
+                                  borderRadius: AppRadius.xsBorder,
                                   onTap: () {
                                     setState(() {
                                       _controller.text = preset.toString();
@@ -302,15 +300,15 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: isSelected
-                                          ? AppColors.primaryAccent
+                                          ? colors.primaryAccent
                                               .withValues(alpha: 0.14)
-                                          : AppColors.surfaceVariant
+                                          : colors.surfaceVariant
                                               .withValues(alpha: 0.4),
-                                      borderRadius: BorderRadius.circular(6),
+                                      borderRadius: AppRadius.xsBorder,
                                       border: Border.all(
                                         color: isSelected
-                                            ? AppColors.primaryAccent
-                                            : AppColors.outlineVariant,
+                                            ? colors.primaryAccent
+                                            : colors.outlineVariant,
                                         width: isSelected ? 1.2 : 0.8,
                                       ),
                                     ),
@@ -326,8 +324,8 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                                             ? FontWeight.w600
                                             : FontWeight.w500,
                                         color: isSelected
-                                            ? AppColors.primaryAccent
-                                            : AppColors.textPrimary,
+                                            ? colors.primaryText
+                                            : colors.textPrimary,
                                       ),
                                     ),
                                   ),
@@ -345,15 +343,15 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                       const SizedBox(height: 12),
                       Container(
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
+                          color: colors.surface,
+                          borderRadius: AppRadius.mediumBorder,
                           border: Border.all(
-                            color: AppColors.outlineVariant,
+                            color: colors.outlineVariant,
                             width: 1.0,
                           ),
                         ),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppRadius.mediumBorder,
                           onTap: _handleReset,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
@@ -362,10 +360,10 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                             ),
                             child: Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.delete_outline_rounded,
                                   size: 17,
-                                  color: AppColors.error,
+                                  color: colors.error,
                                 ),
                                 const SizedBox(width: 10),
                                 Text(
@@ -373,7 +371,7 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
                                   style: AppTextStyles.bodyPrimary.copyWith(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.error,
+                                    color: colors.error,
                                   ),
                                 ),
                               ],
@@ -389,48 +387,14 @@ class _NotionEditBudgetDialogState extends State<NotionEditBudgetDialog> {
           ),
 
             // Фиксированная нижняя контрастная кнопка сохранения
-            Container(
+            Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: AppColors.outlineVariant,
-                    width: 1.0,
-                  ),
-                ),
-              ),
-              child: SpringyButton(
-                scaleDown: 0.98,
-                onTap: _handleSave,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  decoration: const BoxDecoration(
-                    color: AppColors.textPrimary,
-                    borderRadius: AppRadius.mediumBorder,
-                  ),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.check_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        context.l10n.statsBudgetDialogSave,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              child: AppButton(
+                label: context.l10n.statsBudgetDialogSave,
+                icon: Icons.check_rounded,
+                variant: AppButtonVariant.obsidian,
+                expand: true,
+                onPressed: _handleSave,
               ),
             ),
           ],

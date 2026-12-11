@@ -4,17 +4,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:family_grocery_planner/core/currency/currency_provider.dart';
 import 'package:family_grocery_planner/features/auth/controllers/auth_controller.dart';
 import 'package:family_grocery_planner/features/auth/data/auth_service.dart';
 import 'package:family_grocery_planner/features/auth/providers/auth_providers.dart';
 import 'package:family_grocery_planner/features/auth/providers/pending_invite_provider.dart';
 import 'package:family_grocery_planner/features/family/presentation/providers/family_providers.dart';
 import 'package:family_grocery_planner/features/items/providers/items_providers.dart';
+import 'package:family_grocery_planner/features/items/services/barcode_catalog_service.dart';
+import 'package:family_grocery_planner/features/items/services/barcode_local_cache.dart';
 import 'package:family_grocery_planner/features/stores/providers/stores_provider.dart';
 import 'package:family_grocery_planner/features/stores/services/stores_service.dart';
 import 'package:family_grocery_planner/features/tags/services/tags_service.dart';
 import 'package:family_grocery_planner/models/shopping_list.dart';
 import 'package:family_grocery_planner/models/user_profile.dart';
+import 'package:family_grocery_planner/ui/components/fields/store_selector.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -24,13 +28,22 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Session isolation on signOut and user switch', () {
-    test('AuthController.signOut clears active list, invite code, and local stores/tags caches', () async {
+    test('AuthController.signOut clears active list, invite code, barcode caches, and user prefs while keeping device locale/welcome', () async {
       SharedPreferences.setMockInitialValues({
         'pending_invite_code': 'INV123',
         'pref_custom_stores': ['Costco'],
         'pref_store_renames': '{"target":"Walmart"}',
         'pref_custom_tags': ['{"id":"t1","name":"Еда","colorValue":4282680161}'],
+        currencyPrefKey: 'RUB',
+        'pref_notify_item_added': false,
+        'pref_notify_item_deleted': false,
+        'pref_notify_item_edited': false,
+        'pref_notify_item_status_changed': false,
+        'pref_notify_user_joined_family': false,
+        'app_selected_locale': 'ru',
+        'welcome_seen': true,
       });
+      addTearDown(BarcodeCatalogService.clearMemoryCache);
 
       final mockAuth = _MockAuthService();
       when(() => mockAuth.signOut()).thenAnswer((_) async {});
@@ -41,6 +54,16 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+
+      await container.read(barcodeCatalogServiceProvider).saveCustomBarcode(
+            const BarcodeProductInfo(
+              barcode: '012345678905',
+              name: 'Secret Family Snack',
+              suggestedStore: StoreType.walmart,
+              source: 'Custom',
+            ),
+          );
+      expect(BarcodeCatalogService.lookup('012345678905'), isNotNull);
 
       container.read(activeShoppingListProvider.notifier).selectList(
             ShoppingList(
@@ -60,6 +83,18 @@ void main() {
       expect(container.read(activeShoppingListProvider), isNull);
       expect(container.read(pendingInviteCodeProvider), isNull);
       expect(container.read(storeRenamesProvider), isEmpty);
+      expect(BarcodeCatalogService.lookup('012345678905'), isNull);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey(BarcodeLocalCache.prefsKey), isFalse);
+      expect(prefs.containsKey(currencyPrefKey), isFalse);
+      expect(prefs.containsKey('pref_notify_item_added'), isFalse);
+      expect(prefs.containsKey('pref_notify_item_deleted'), isFalse);
+      expect(prefs.containsKey('pref_notify_item_edited'), isFalse);
+      expect(prefs.containsKey('pref_notify_item_status_changed'), isFalse);
+      expect(prefs.containsKey('pref_notify_user_joined_family'), isFalse);
+      expect(prefs.getString('app_selected_locale'), 'ru');
+      expect(prefs.getBool('welcome_seen'), isTrue);
 
       final storesService = StoresService();
       final tagsService = TagsService();

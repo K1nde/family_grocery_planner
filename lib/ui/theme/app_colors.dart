@@ -65,24 +65,29 @@ abstract class AppColors {
   // Notion Surfaces & Muted Elements
   static const Color surfaceCompleted = Color(0xFFFAFAFA);
   static const Color strikethrough = Color(0xFFB4B3AE);
-  static const Color notionWarmGrey = Color(0xFF787774);
+  static const Color notionWarmGrey = Color(0xFF686764);
   static const Color notionWarmGreyBg = Color(0xFFF1F1EF);
 
-  // Notion Semantic Pastel Pairs (Foreground & Background)
-  static const Color notionGreen = Color(0xFF448361);
+  // Notion Semantic Pastel Pairs (Foreground & Background — WCAG AA >= 4.5:1)
+  static const Color notionGreen = Color(0xFF356B4E);
   static const Color notionGreenBg = Color(0xFFEDF3EC);
-  static const Color notionBlue = Color(0xFF337EA9);
+  static const Color notionBlue = Color(0xFF24668C);
   static const Color notionBlueBg = Color(0xFFE7F3F8);
-  static const Color notionPurple = Color(0xFF9065B0);
+  static const Color notionPurple = Color(0xFF744D92);
   static const Color notionPurpleBg = Color(0xFFF4F0F7);
-  static const Color notionYellow = Color(0xFFCB912F);
+  static const Color notionYellow = Color(0xFF8A6012);
   static const Color notionYellowBg = Color(0xFFFBF3DB);
-  static const Color notionRed = Color(0xFFD44C47);
+  static const Color notionRed = Color(0xFFB83834);
   static const Color notionRedBg = Color(0xFFFDEBEC);
-  static const Color notionPink = Color(0xFFC14C8A);
+  static const Color notionPink = Color(0xFFA63774);
   static const Color notionPinkBg = Color(0xFFF9F0F5);
-  static const Color notionBrown = Color(0xFF9F6B53);
+  static const Color notionBrown = Color(0xFF82523D);
   static const Color notionBrownBg = Color(0xFFF4EEEE);
+  static const Color notionTeal = Color(0xFF246B69);
+  static const Color notionTealBg = Color(0xFFE8F4F3);
+  static const Color notionOrange = Color(0xFFA65306);
+  static const Color notionOrangeBg = Color(0xFFFAEBDD);
+  static const Color scannerSurface = Color(0xFF1E2022);
 
   // States
   static const Color error = Color(0xFFDC2626); // WCAG AA 4.54:1 на #F8F8F6 (было #EF4444, 3.54:1)

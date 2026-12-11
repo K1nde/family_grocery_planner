@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,19 +7,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/logging/app_logger.dart';
+import '../../../features/family/presentation/providers/family_providers.dart';
+import '../../../features/items/providers/items_providers.dart';
 import '../../../features/stores/models/app_store.dart';
 import '../../../features/stores/models/branded_store_spec.dart';
 import '../../../features/stores/providers/stores_provider.dart';
 import '../../../features/stores/services/stores_service.dart';
-import '../../components/buttons/springy_button.dart';
+import '../../components/buttons/app_button.dart';
+import '../../components/dialogs/confirm_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/app_text_field.dart';
 import '../../components/fields/store_selector.dart';
-import '../../theme/app_colors.dart';
+import '../../components/media/app_cached_image.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 
 /// Модальный экран создания и редактирования магазина в стиле Notion (Modal Page Sheet).
 /// Выезжает снизу с понятной структурой свойств и прижатой кнопкой действия,
@@ -65,8 +71,18 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
   String? _selectedImagePath;
   String? _errorText;
   bool _isSaving = false;
+  bool _allowPop = false;
+
+  late final String _baselineName;
+  late final String _baselineIcon;
+  late final String? _baselineImagePath;
 
   bool get _isEditing => widget.initialStore != null;
+
+  bool get _hasUnsavedChanges =>
+      _nameController.text != _baselineName ||
+      _selectedIcon != _baselineIcon ||
+      _selectedImagePath != _baselineImagePath;
 
   @override
   void initState() {
@@ -77,6 +93,9 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
 
     _selectedIcon = StoreIcons.resolvePickerKey(widget.initialStore?.iconName);
     _selectedImagePath = widget.initialStore?.customImagePath;
+    _baselineName = initialName;
+    _baselineIcon = _selectedIcon;
+    _baselineImagePath = _selectedImagePath;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -106,8 +125,36 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
           _selectedImagePath = image.path;
         });
       }
+    } on PlatformException catch (e) {
+      AppLogger.warning(
+        'Error picking store image',
+        tag: 'StoreForm',
+        error: e,
+      );
+      if (mounted) {
+        final isDenied = e.code == 'camera_access_denied' ||
+            e.code == 'photo_access_denied';
+        showAppSnackBar(
+          context,
+          isDenied
+              ? context.l10n.photoPermissionDeniedError
+              : context.l10n.uploadImageFailed,
+          isError: true,
+        );
+      }
     } catch (e) {
-      debugPrint('Error picking store image: $e');
+      AppLogger.warning(
+        'Error picking store image',
+        tag: 'StoreForm',
+        error: e,
+      );
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          context.l10n.uploadImageFailed,
+          isError: true,
+        );
+      }
     }
   }
 
@@ -115,6 +162,50 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
     setState(() {
       _selectedImagePath = null;
     });
+  }
+
+  static bool _isRemoteUrl(String path) {
+    final lower = path.trim().toLowerCase();
+    return lower.startsWith('https://') || lower.startsWith('http://');
+  }
+
+  static String _inferContentType(String path) {
+    final lower = path.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  Future<String?> _resolvePersistedImagePath() async {
+    final selected = _selectedImagePath?.trim();
+    if (selected == null || selected.isEmpty) return null;
+    if (_isRemoteUrl(selected)) return selected;
+
+    final familyId = ref.read(currentFamilyIdProvider);
+    final storageService = ref.read(itemImageStorageServiceProvider);
+    if (familyId == null ||
+        familyId.isEmpty ||
+        !storageService.isAvailable) {
+      return selected;
+    }
+
+    try {
+      final bytes = await File(selected).readAsBytes();
+      final uploadedUrl = await storageService.uploadStoreIcon(
+        familyId: familyId,
+        bytes: bytes,
+        contentType: _inferContentType(selected),
+      );
+      return uploadedUrl ?? selected;
+    } catch (e, stackTrace) {
+      AppLogger.warning(
+        'Failed to upload store icon to Storage',
+        tag: 'StoreForm',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return selected;
+    }
   }
 
   Future<void> _save() async {
@@ -128,9 +219,9 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
       return;
     }
 
-    if (name.length > 8) {
+    if (name.length > 24) {
       setState(() {
-        _errorText = context.l10n.tagNameTooLongError;
+        _errorText = context.l10n.storeNameTooLongError;
       });
       return;
     }
@@ -160,22 +251,40 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
       }
 
       setState(() => _isSaving = true);
-      await ref.read(customStoresProvider.notifier).renameStore(
-            oldName: oldName,
-            newName: name,
-            newIconName: _selectedImagePath != null ? null : _selectedIcon,
-            newCustomImagePath: _selectedImagePath,
-          );
+      try {
+        final effectiveImagePath = await _resolvePersistedImagePath();
+        final shouldClearImage = effectiveImagePath == null &&
+            (widget.initialStore?.customImagePath?.isNotEmpty ?? false);
+        await ref.read(customStoresProvider.notifier).renameStore(
+              oldName: oldName,
+              newName: name,
+              newIconName: effectiveImagePath != null ? null : _selectedIcon,
+              newCustomImagePath: effectiveImagePath,
+              clearCustomImage: shouldClearImage,
+            );
 
-      if (mounted) {
-        showAppSnackBar(context, context.l10n.storeUpdated(name));
-        Navigator.of(context).pop(
-          AppStore.custom(
-            name,
-            iconName: _selectedImagePath != null ? null : _selectedIcon,
-            customImagePath: _selectedImagePath,
-          ),
-        );
+        if (mounted) {
+          _allowPop = true;
+          Navigator.of(context).pop(
+            AppStore.custom(
+              name,
+              iconName: effectiveImagePath != null ? null : _selectedIcon,
+              customImagePath: effectiveImagePath,
+            ),
+          );
+        }
+      } catch (_) {
+        if (mounted) {
+          showAppSnackBar(
+            context,
+            context.l10n.somethingWentWrong,
+            isError: true,
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isSaving = false);
+        }
       }
     } else {
       final isDuplicate = isReserved ||
@@ -192,30 +301,96 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
       }
 
       setState(() => _isSaving = true);
-      await ref.read(customStoresProvider.notifier).addStore(
-            name,
-            iconName: _selectedImagePath != null ? null : _selectedIcon,
-            customImagePath: _selectedImagePath,
-          );
+      try {
+        final effectiveImagePath = await _resolvePersistedImagePath();
+        await ref.read(customStoresProvider.notifier).addStore(
+              name,
+              iconName: effectiveImagePath != null ? null : _selectedIcon,
+              customImagePath: effectiveImagePath,
+            );
 
+        if (mounted) {
+          _allowPop = true;
+          Navigator.of(context).pop(
+            AppStore.custom(
+              name,
+              iconName: effectiveImagePath != null ? null : _selectedIcon,
+              customImagePath: effectiveImagePath,
+            ),
+          );
+        }
+      } catch (_) {
+        if (mounted) {
+          showAppSnackBar(
+            context,
+            context.l10n.somethingWentWrong,
+            isError: true,
+          );
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isSaving = false);
+        }
+      }
+    }
+  }
+
+  Future<void> _confirmAndDelete() async {
+    final store = widget.initialStore;
+    if (store == null || _isSaving) return;
+
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: context.l10n.delete,
+      message: context.l10n.deleteStoreConfirm(store.name),
+      confirmLabel: context.l10n.delete,
+      cancelLabel: context.l10n.cancel,
+      isDestructive: true,
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isSaving = true);
+    try {
+      await ref.read(customStoresProvider.notifier).deleteStore(store.name);
       if (mounted) {
-        showAppSnackBar(context, context.l10n.storeAdded(name));
-        Navigator.of(context).pop(
-          AppStore.custom(
-            name,
-            iconName: _selectedImagePath != null ? null : _selectedIcon,
-            customImagePath: _selectedImagePath,
-          ),
+        _allowPop = true;
+        Navigator.of(context).pop(null);
+      }
+    } catch (_) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          context.l10n.somethingWentWrong,
+          isError: true,
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
       }
     }
   }
 
   Widget _buildTitleSection() {
+    final colors = AppThemeColors.of(context);
     final previewName = _nameController.text.trim();
-    final showBrandedLogo = _selectedImagePath == null &&
-        _selectedIcon == 'storefront' &&
+    final selectedImagePath = _selectedImagePath?.trim();
+    final hasSelectedImage =
+        selectedImagePath != null && selectedImagePath.isNotEmpty;
+    final showBrandedLogo = _selectedIcon == 'storefront' &&
         BrandedStoreCatalog.hasBrandedLogo(previewName);
+
+    Widget buildFallbackPreview() {
+      if (showBrandedLogo) {
+        return StoreSelector.buildStoreLogoForName(previewName, size: 48);
+      }
+      return Icon(
+        StoreIcons.getIcon(_selectedIcon),
+        size: 24,
+        color: colors.primary,
+      );
+    }
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,35 +407,28 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(10),
+                  color: colors.surface,
+                  borderRadius: AppRadius.buttonBorder,
                   border: Border.all(
-                    color: AppColors.outlineVariant,
+                    color: colors.outlineVariant,
                     width: 0.8,
                   ),
                 ),
                 child: Center(
-                  child: _selectedImagePath != null &&
-                          File(_selectedImagePath!).existsSync()
+                  child: hasSelectedImage
                       ? ClipRRect(
-                          borderRadius: BorderRadius.circular(9),
-                          child: Image.file(
-                            File(_selectedImagePath!),
+                          borderRadius: AppRadius.smallBorder,
+                          child: AppCachedImage(
+                            imageUrl: selectedImagePath,
                             width: 50,
                             height: 50,
+                            memCacheWidth: 160,
+                            memCacheHeight: 160,
                             fit: BoxFit.cover,
+                            errorBuilder: (_) => buildFallbackPreview(),
                           ),
                         )
-                      : showBrandedLogo
-                          ? StoreSelector.buildStoreLogoForName(
-                              previewName,
-                              size: 48,
-                            )
-                          : Icon(
-                              StoreIcons.getIcon(_selectedIcon),
-                              size: 24,
-                              color: AppColors.primary,
-                            ),
+                      : buildFallbackPreview(),
                 ),
               ),
               Positioned(
@@ -269,17 +437,17 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: Colors.white,
+                      color: colors.surface,
                       width: 1.5,
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.camera_alt_rounded,
                     size: 10,
-                    color: Colors.white,
+                    color: colors.surface,
                   ),
                 ),
               ),
@@ -292,9 +460,9 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
             variant: AppTextFieldVariant.title,
             controller: _nameController,
             focusNode: _nameFocusNode,
-            maxLength: 8,
+            maxLength: 24,
             inputFormatters: [
-              LengthLimitingTextInputFormatter(8),
+              LengthLimitingTextInputFormatter(24),
             ],
             hintText: context.l10n.storeNameLabel,
             errorText: _errorText,
@@ -310,22 +478,47 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
     );
   }
 
+  Future<void> _handleCloseAttempt() async {
+    if (_isSaving) return;
+    if (!_hasUnsavedChanges) {
+      if (mounted) {
+        _allowPop = true;
+        Navigator.of(context).pop();
+      }
+      return;
+    }
+
+    final shouldDiscard = await showAppConfirmDialog(
+      context,
+      title: context.l10n.unsavedChangesTitle,
+      message: context.l10n.unsavedChangesMessage,
+      confirmLabel: context.l10n.discardChangesButton,
+      cancelLabel: context.l10n.keepEditingButton,
+      isDestructive: true,
+    );
+    if (shouldDiscard == true && mounted) {
+      _allowPop = true;
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    final colors = AppThemeColors.of(context);
+    final scaffold = Scaffold(
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: colors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             size: 18,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           ),
           tooltip: context.l10n.cancel,
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _handleCloseAttempt,
         ),
         titleSpacing: 0,
         title: Text(
@@ -339,12 +532,24 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
+        actions: [
+          if (_isEditing)
+            IconButton(
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 20,
+                color: colors.error,
+              ),
+              tooltip: context.l10n.delete,
+              onPressed: _isSaving ? null : _confirmAndDelete,
+            ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
           child: Divider(
             height: 1,
             thickness: 1,
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
           ),
         ),
       ),
@@ -378,7 +583,7 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                       style: AppTextStyles.labelSmall.copyWith(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -387,10 +592,10 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
+                        color: colors.surface,
+                        borderRadius: AppRadius.mediumBorder,
                         border: Border.all(
-                          color: AppColors.outlineVariant,
+                          color: colors.outlineVariant,
                           width: 1.0,
                         ),
                       ),
@@ -426,7 +631,7 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                                     child: InkWell(
                                       splashColor: Colors.transparent,
                                       highlightColor: Colors.transparent,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: AppRadius.smallBorder,
                                       onTap: () {
                                         setState(() {
                                           _selectedImagePath = null;
@@ -437,16 +642,15 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                                       child: Container(
                                         decoration: BoxDecoration(
                                           color: isSelected
-                                              ? AppColors.primary
+                                              ? colors.primary
                                                   .withValues(alpha: 0.12)
-                                              : AppColors.surfaceVariant
+                                              : colors.surfaceVariant
                                                   .withValues(alpha: 0.4),
-                                          borderRadius:
-                                              BorderRadius.circular(8),
+                                          borderRadius: AppRadius.smallBorder,
                                           border: Border.all(
                                             color: isSelected
-                                                ? AppColors.primary
-                                                : AppColors.outlineVariant,
+                                                ? colors.primary
+                                                : colors.outlineVariant,
                                             width: isSelected ? 1.5 : 0.8,
                                           ),
                                         ),
@@ -455,8 +659,8 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                                             StoreIcons.getIcon(iconName),
                                             size: 20,
                                             color: isSelected
-                                                ? AppColors.primary
-                                                : AppColors.textSecondary,
+                                                ? colors.primary
+                                                : colors.textSecondary,
                                           ),
                                         ),
                                       ),
@@ -467,10 +671,10 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          const Divider(
+                          Divider(
                             height: 1,
                             thickness: 1,
-                            color: AppColors.outlineVariant,
+                            color: colors.outlineVariant,
                           ),
                           const SizedBox(height: 10),
                           Row(
@@ -483,14 +687,14 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                                 child: OutlinedButton.icon(
                                   onPressed: _pickFromGallery,
                                   style: OutlinedButton.styleFrom(
-                                    backgroundColor: AppColors.surface,
-                                    foregroundColor: AppColors.textPrimary,
-                                    side: const BorderSide(
-                                      color: AppColors.outlineVariant,
+                                    backgroundColor: colors.surface,
+                                    foregroundColor: colors.textPrimary,
+                                    side: BorderSide(
+                                      color: colors.outlineVariant,
                                       width: 1.0,
                                     ),
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: AppRadius.smallBorder,
                                     ),
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
@@ -507,9 +711,10 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                                     _selectedImagePath != null
                                         ? context.l10n.changePhotoAction
                                         : context.l10n.storeIconLabel,
-                                    style: const TextStyle(
+                                    style: AppTextStyles.labelSmall.copyWith(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500,
+                                      color: colors.textPrimary,
                                     ),
                                   ),
                                 ),
@@ -517,10 +722,10 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
                               if (_selectedImagePath != null) ...[
                                 const SizedBox(width: 8),
                                 IconButton(
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.delete_outline_rounded,
                                     size: 18,
-                                    color: AppColors.error,
+                                    color: colors.error,
                                   ),
                                   tooltip: context.l10n.removeStorePhoto,
                                   onPressed: _removePhoto,
@@ -542,63 +747,17 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
             ),
 
             // Фиксированная нижняя контрастная кнопка действия
-            Container(
+            Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: AppColors.outlineVariant,
-                    width: 1.0,
-                  ),
-                ),
-              ),
-              child: SpringyButton(
-                scaleDown: 0.98,
-                onTap: _save,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  decoration: const BoxDecoration(
-                    color: AppColors.textPrimary,
-                    borderRadius: AppRadius.mediumBorder,
-                  ),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: _isSaving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
-                          ),
-                        )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              _isEditing
-                                  ? Icons.check_rounded
-                                  : Icons.add_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _isEditing
-                                  ? context.l10n.saveAction
-                                  : context.l10n.addCustomStore,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
+              child: AppButton(
+                label: _isEditing
+                    ? context.l10n.saveAction
+                    : context.l10n.addCustomStore,
+                icon: _isEditing ? Icons.check_rounded : Icons.add_rounded,
+                variant: AppButtonVariant.obsidian,
+                isLoading: _isSaving,
+                expand: true,
+                onPressed: _save,
               ),
             ),
           ],
@@ -607,5 +766,21 @@ class _StoreFormScreenState extends ConsumerState<StoreFormScreen> {
     ),
   ),
 );
+
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _nameController,
+      child: scaffold,
+      builder: (context, _, child) {
+        return PopScope(
+          canPop: _allowPop || !_hasUnsavedChanges,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && !_allowPop) {
+              unawaited(_handleCloseAttempt());
+            }
+          },
+          child: child!,
+        );
+      },
+    );
   }
 }

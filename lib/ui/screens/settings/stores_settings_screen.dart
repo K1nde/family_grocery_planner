@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,14 +13,14 @@ import '../../components/app_top_bar.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/cards/swipeable_settings_tile.dart';
 import '../../components/dialogs/confirm_dialog.dart';
-import '../../components/feedback/app_snackbar.dart';
 import '../../components/fields/store_selector.dart';
+import '../../components/media/app_cached_image.dart';
 import '../../components/states/empty_state.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 import 'store_form_screen.dart';
 
 /// Полноценный экран управления магазинами семьи в стиле Notion.
@@ -78,13 +77,11 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
 
     if (confirmed == true) {
       await ref.read(customStoresProvider.notifier).deleteStore(storeName);
-      if (mounted) {
-        showAppSnackBar(context, context.l10n.storeDeleted(storeName));
-      }
     }
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(BuildContext context, String title) {
+    final colors = AppThemeColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(left: 2, bottom: 8),
       child: Text(
@@ -92,7 +89,7 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
         style: AppTextStyles.labelSmall.copyWith(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: AppColors.textSecondary,
+          color: colors.textSecondary,
           letterSpacing: 0.5,
         ),
       ),
@@ -100,16 +97,43 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
   }
 
   Widget _buildStoreTile({
+    required BuildContext context,
     required String rawStore,
     required bool isFirst,
     required bool isLast,
   }) {
+    final colors = AppThemeColors.of(context);
     final store = StoresService.deserializeStore(rawStore);
-    final hasCustomImage = store.customImagePath != null &&
-        File(store.customImagePath!).existsSync();
-    final isBrandedDefaultLogo = !hasCustomImage &&
+    final customImagePath = store.customImagePath?.trim();
+    final hasCustomImage =
+        customImagePath != null && customImagePath.isNotEmpty;
+    final isBrandedDefaultLogo =
         BrandedStoreCatalog.hasBrandedLogo(store.name) &&
-        (store.iconName == null || store.iconName == 'storefront');
+            (store.iconName == null || store.iconName == 'storefront');
+
+    Widget buildFallbackLeading() {
+      if (isBrandedDefaultLogo) {
+        return StoreSelector.buildStoreLogoForName(
+          store.name,
+          size: 32,
+        );
+      }
+      return Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: colors.primary.withValues(alpha: 0.10),
+          borderRadius: AppRadius.smallBorder,
+        ),
+        child: Center(
+          child: Icon(
+            StoreIcons.getIcon(store.iconName),
+            size: 18,
+            color: colors.primary,
+          ),
+        ),
+      );
+    }
 
     return SwipeableSettingsTile(
       key: ValueKey(rawStore),
@@ -118,10 +142,10 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
       onDelete: () => _confirmDelete(rawStore),
       child: InkWell(
         splashColor: Colors.transparent,
-        highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
+        highlightColor: colors.outlineVariant.withValues(alpha: 0.15),
         borderRadius: BorderRadius.vertical(
-          top: isFirst ? const Radius.circular(12) : Radius.zero,
-          bottom: isLast ? const Radius.circular(12) : Radius.zero,
+          top: isFirst ? const Radius.circular(AppRadius.medium) : Radius.zero,
+          bottom: isLast ? const Radius.circular(AppRadius.medium) : Radius.zero,
         ),
         onTap: () => _openEditStore(rawStore),
         child: Padding(
@@ -131,35 +155,19 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
               // Иконка, брендовый логотип или фото магазина
               if (hasCustomImage)
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(7),
-                  child: Image.file(
-                    File(store.customImagePath!),
+                  borderRadius: AppRadius.smallBorder,
+                  child: AppCachedImage(
+                    imageUrl: customImagePath,
                     width: 32,
                     height: 32,
+                    memCacheWidth: 112,
+                    memCacheHeight: 112,
                     fit: BoxFit.cover,
+                    errorBuilder: (_) => buildFallbackLeading(),
                   ),
-                )
-              else if (isBrandedDefaultLogo)
-                StoreSelector.buildStoreLogoForName(
-                  store.name,
-                  size: 32,
                 )
               else
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  child: Center(
-                    child: Icon(
-                      StoreIcons.getIcon(store.iconName),
-                      size: 18,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
+                buildFallbackLeading(),
               const SizedBox(width: 12),
 
               // Название магазина
@@ -177,10 +185,10 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
               const SizedBox(width: 8),
 
               // Иконка перехода к редактированию в стиле Notion
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
                 size: 20,
-                color: AppColors.textTertiary,
+                color: colors.textTertiary,
               ),
             ],
           ),
@@ -191,19 +199,20 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final stores = ref.watch(customStoresProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: colors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             size: 18,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           ),
           onPressed: () {
             unawaited(HapticFeedback.selectionClick());
@@ -221,12 +230,12 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
           child: Divider(
             height: 1,
             thickness: 1,
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
           ),
         ),
       ),
@@ -244,98 +253,144 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
             Expanded(
               child: Stack(
                 children: [
-                  SingleChildScrollView(
+                  CustomScrollView(
                     controller: _scrollController,
                     physics: const SnappyBouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Информационная плашка Notion
-                        RepaintBoundary(
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.outlineVariant,
-                            width: 1.0,
-                          ),
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.lg,
+                          AppSpacing.lg,
+                          0,
                         ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.info_outline_rounded,
-                              size: 18,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                context.l10n.addCustomStorePrompt,
-                                style: AppTextStyles.bodySecondary.copyWith(
-                                  fontSize: 13,
-                                  color: AppColors.textSecondary,
-                                  height: 1.35,
+                        sliver: SliverToBoxAdapter(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Информационная плашка Notion
+                              RepaintBoundary(
+                                child: Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: colors.surface,
+                                    borderRadius: AppRadius.mediumBorder,
+                                    border: Border.all(
+                                      color: colors.outlineVariant,
+                                      width: 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        Icons.info_outline_rounded,
+                                        size: 18,
+                                        color: colors.primary,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          context.l10n.addCustomStorePrompt,
+                                          style: AppTextStyles.bodySecondary
+                                              .copyWith(
+                                            fontSize: 13,
+                                            color: colors.textSecondary,
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // ЕДИНЫЙ СПИСОК МАГАЗИНОВ
-                    _buildSectionHeader(context.l10n.storesSettings),
-                    if (stores.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: EmptyState(
-                          imageAsset: MascotAssets.emptyStores,
-                          fallbackIcon: Icons.storefront_outlined,
-                          title: context.l10n.noCustomStoresYet,
-                          message: context.l10n.addCustomStorePrompt,
-                        ),
-                      )
-                    else
-                      RepaintBoundary(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.outlineVariant,
-                              width: 1.0,
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              for (int i = 0; i < stores.length; i++) ...[
-                                if (i > 0)
-                                  const Divider(
-                                    height: 1,
-                                    thickness: 1,
-                                    color: AppColors.outlineVariant,
-                                  ),
-                                RepaintBoundary(
-                                  child: _buildStoreTile(
-                                    rawStore: stores[i],
-                                    isFirst: i == 0,
-                                    isLast: i == stores.length - 1,
-                                  ),
-                                ),
-                              ],
+                              const SizedBox(height: 20),
+                              _buildSectionHeader(
+                                context,
+                                context.l10n.storesSettings,
+                              ),
                             ],
                           ),
                         ),
                       ),
-                  ],
-                ),
-              ),
+
+                      if (stores.isEmpty)
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                            vertical: AppSpacing.xl,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: EmptyState(
+                              imageAsset: MascotAssets.emptyStores,
+                              fallbackIcon: Icons.storefront_outlined,
+                              title: context.l10n.noCustomStoresYet,
+                              message: context.l10n.addCustomStorePrompt,
+                            ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.lg,
+                            0,
+                            AppSpacing.lg,
+                            AppSpacing.xl,
+                          ),
+                          sliver: SliverList.builder(
+                            itemCount: stores.length,
+                            itemBuilder: (context, index) {
+                              final isFirst = index == 0;
+                              final isLast = index == stores.length - 1;
+                              final radius = BorderRadius.vertical(
+                                top: isFirst
+                                    ? const Radius.circular(AppRadius.medium)
+                                    : Radius.zero,
+                                bottom: isLast
+                                    ? const Radius.circular(AppRadius.medium)
+                                    : Radius.zero,
+                              );
+                              return DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: colors.surface,
+                                  borderRadius: radius,
+                                  border: Border(
+                                    top: BorderSide(
+                                      color: colors.outlineVariant,
+                                      width: 1.0,
+                                    ),
+                                    left: BorderSide(
+                                      color: colors.outlineVariant,
+                                      width: 1.0,
+                                    ),
+                                    right: BorderSide(
+                                      color: colors.outlineVariant,
+                                      width: 1.0,
+                                    ),
+                                    bottom: isLast
+                                        ? BorderSide(
+                                            color: colors.outlineVariant,
+                                            width: 1.0,
+                                          )
+                                        : BorderSide.none,
+                                  ),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: radius,
+                                  child: _buildStoreTile(
+                                    context: context,
+                                    rawStore: stores[index],
+                                    isFirst: isFirst,
+                                    isLast: isLast,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
               const Positioned(
                 top: 0,
                 left: 0,
@@ -347,24 +402,15 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
         ),
 
             // Фиксированная нижняя панель с кнопкой добавления магазина
-            Container(
+            Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: AppColors.outlineVariant,
-                    width: 1.0,
-                  ),
-                ),
-              ),
               child: SpringyButton(
                 scaleDown: 0.98,
                 onTap: _openAddStore,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 48),
-                  decoration: const BoxDecoration(
-                    color: AppColors.textPrimary,
+                  decoration: BoxDecoration(
+                    color: colors.textPrimary,
                     borderRadius: AppRadius.mediumBorder,
                   ),
                   alignment: Alignment.center,
@@ -372,16 +418,16 @@ class _StoresSettingsScreenState extends ConsumerState<StoresSettingsScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.add_rounded,
-                        color: Colors.white,
+                        color: colors.surface,
                         size: 20,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         context.l10n.addCustomStore,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: AppTextStyles.labelLarge.copyWith(
+                          color: colors.surface,
                           fontWeight: FontWeight.w600,
                           fontSize: 15,
                         ),

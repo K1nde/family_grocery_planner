@@ -1,0 +1,89 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true;
+    }
+
+    function isFamilyDocMember(familyId) {
+      let familyDoc = firestore.get(
+        /databases/(default)/documents/families/$(familyId)
+      );
+      return familyDoc != null && (
+        ('memberIds' in familyDoc.data &&
+         familyDoc.data.memberIds is list &&
+         request.auth.uid in familyDoc.data.memberIds) ||
+        ('ownerId' in familyDoc.data &&
+         familyDoc.data.ownerId == request.auth.uid)
+      );
+    }
+
+    function isFamilyMember(familyId) {
+      return isSignedIn() &&
+          familyId is string &&
+          familyId.size() > 0 &&
+          isFamilyDocMember(familyId);
+    }
+
+    function isSameFamilyUser(targetUserId) {
+      let callerDoc = firestore.get(
+        /databases/(default)/documents/users/$(request.auth.uid)
+      );
+      let targetDoc = firestore.get(
+        /databases/(default)/documents/users/$(targetUserId)
+      );
+      return callerDoc != null &&
+          targetDoc != null &&
+          'familyId' in callerDoc.data &&
+          'familyId' in targetDoc.data &&
+          callerDoc.data.familyId is string &&
+          callerDoc.data.familyId.size() > 0 &&
+          callerDoc.data.familyId == targetDoc.data.familyId &&
+          isFamilyDocMember(callerDoc.data.familyId);
+    }
+
+    match /families/{familyId}/item_thumbnails/{fileName} {
+      allow read, delete: if isFamilyMember(familyId);
+      allow create, update: if isFamilyMember(familyId) &&
+          fileName.size() <= 128 &&
+          request.resource != null &&
+          request.resource.size > 0 &&
+          request.resource.size <= 512 * 1024 &&
+          request.resource.contentType != null &&
+          request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+    }
+
+    match /families/{familyId}/store_icons/{fileName} {
+      allow read, delete: if isFamilyMember(familyId);
+      allow create, update: if isFamilyMember(familyId) &&
+          fileName.size() <= 128 &&
+          request.resource != null &&
+          request.resource.size > 0 &&
+          request.resource.size <= 512 * 1024 &&
+          request.resource.contentType != null &&
+          request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+    }
+
+    match /users/{userId}/profile_avatars/{fileName} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == userId || isSameFamilyUser(userId)
+      );
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+      allow create, update: if isSignedIn() &&
+          request.auth.uid == userId &&
+          fileName.size() <= 128 &&
+          request.resource != null &&
+          request.resource.size > 0 &&
+          request.resource.size <= 512 * 1024 &&
+          request.resource.contentType != null &&
+          request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

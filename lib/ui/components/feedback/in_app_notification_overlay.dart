@@ -9,9 +9,9 @@ import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/data/family_activity_repository.dart';
 import '../../../models/family_event.dart';
 import '../../theme/app_avatars.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 
 class InAppNotificationOverlay extends ConsumerStatefulWidget {
   const InAppNotificationOverlay({
@@ -29,7 +29,17 @@ class InAppNotificationOverlay extends ConsumerStatefulWidget {
 class _InAppNotificationOverlayState
     extends ConsumerState<InAppNotificationOverlay>
     with SingleTickerProviderStateMixin {
+  static const int _maxSeenEventIds = 200;
+
   final Set<String> _seenEventIds = {};
+
+  void _markEventSeen(String id) {
+    if (id.isEmpty) return;
+    _seenEventIds.add(id);
+    while (_seenEventIds.length > _maxSeenEventIds) {
+      _seenEventIds.remove(_seenEventIds.first);
+    }
+  }
   bool _isInitialLoad = true;
   DateTime _appStartTime = DateTime.now();
   String _trackedScopeKey = '';
@@ -84,6 +94,16 @@ class _InAppNotificationOverlayState
     });
   }
 
+  void _dismissNotificationImmediately() {
+    _autoDismissTimer?.cancel();
+    _animController.stop();
+    if (mounted && _currentNotification != null) {
+      setState(() {
+        _currentNotification = null;
+      });
+    }
+  }
+
   Future<bool> _isNotificationTypeAllowed(FamilyEventType type) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -110,7 +130,7 @@ class _InAppNotificationOverlayState
   ) async {
     if (_isInitialLoad) {
       for (final ev in events) {
-        _seenEventIds.add(ev.id);
+        _markEventSeen(ev.id);
       }
       _isInitialLoad = false;
       return;
@@ -118,7 +138,7 @@ class _InAppNotificationOverlayState
 
     for (final event in events) {
       if (_seenEventIds.contains(event.id)) continue;
-      _seenEventIds.add(event.id);
+      _markEventSeen(event.id);
 
       // Пропускаем собственные действия
       if (event.authorId == currentUserId) continue;
@@ -128,6 +148,7 @@ class _InAppNotificationOverlayState
 
       // Проверяем пользовательские настройки из шторки
       final isAllowed = await _isNotificationTypeAllowed(event.type);
+      if (!mounted) return;
       if (!isAllowed) continue;
 
       _showNotification(event);
@@ -136,6 +157,7 @@ class _InAppNotificationOverlayState
   }
 
   void _showNotification(FamilyEvent event) {
+    if (!mounted) return;
     _autoDismissTimer?.cancel();
     setState(() {
       _currentNotification = event;
@@ -200,26 +222,30 @@ class _InAppNotificationOverlayState
     }
   }
 
-  Color _getNotificationColor(FamilyEventType type) {
+  Color _getNotificationColor(FamilyEventType type, AppThemeColors colors) {
     switch (type) {
       case FamilyEventType.itemAdded:
-        return AppColors.primaryAccent;
+        return colors.primaryAccent;
       case FamilyEventType.itemDeleted:
-        return AppColors.error;
+        return colors.error;
       case FamilyEventType.itemEdited:
-        return AppColors.secondary;
+        return colors.secondary;
       case FamilyEventType.itemStatusChanged:
-        return const Color(0xFF10B981); // Emerald green
+        return colors.notionGreen;
       case FamilyEventType.userJoined:
-        return const Color(0xFF6366F1); // Indigo
+        return colors.notionPurple;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authStateProvider).value;
-    final familyId = user?.familyId ?? '';
-    final scopeKey = '${user?.uid ?? ''}:$familyId';
+    final colors = AppThemeColors.of(context);
+    final (uid, familyId) = ref.watch(
+      authStateProvider.select(
+        (async) => (async.value?.uid ?? '', async.value?.familyId ?? ''),
+      ),
+    );
+    final scopeKey = '$uid:$familyId';
 
     if (scopeKey != _trackedScopeKey) {
       _trackedScopeKey = scopeKey;
@@ -230,22 +256,27 @@ class _InAppNotificationOverlayState
       _currentNotification = null;
     }
 
-    if (familyId.isNotEmpty && user != null) {
+    if (familyId.isNotEmpty && uid.isNotEmpty) {
       ref.listen<AsyncValue<List<FamilyEvent>>>(
         familyActivitiesStreamProvider(familyId),
         (previous, next) {
           final events = next.value;
           if (events != null && events.isNotEmpty) {
-            _handleNewEvents(events, user.uid);
+            _handleNewEvents(events, uid);
           }
         },
       );
     }
 
+    final notification = _currentNotification;
+    final accentColor = notification != null
+        ? _getNotificationColor(notification.type, colors)
+        : colors.primaryAccent;
+
     return Stack(
       children: [
         widget.child,
-        if (_currentNotification != null)
+        if (notification != null)
           Positioned(
             top: 0,
             left: 0,
@@ -260,11 +291,15 @@ class _InAppNotificationOverlayState
                   position: _offsetAnim,
                   child: FadeTransition(
                     opacity: _fadeAnim,
-                    child: Dismissible(
-                      key: ValueKey(_currentNotification!.id),
-                      direction: DismissDirection.up,
-                      onDismissed: (_) => _dismissNotification(),
-                      child: GestureDetector(
+                    child: Semantics(
+                      liveRegion: true,
+                      container: true,
+                      child: RepaintBoundary(
+                        child: Dismissible(
+                        key: ValueKey(notification.id),
+                        direction: DismissDirection.up,
+                        onDismissed: (_) => _dismissNotificationImmediately(),
+                        child: GestureDetector(
                         onTap: _dismissNotification,
                         child: Material(
                           color: Colors.transparent,
@@ -274,18 +309,17 @@ class _InAppNotificationOverlayState
                               vertical: 12,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.background,
+                              color: colors.background,
                               borderRadius: AppRadius.largeBorder,
                               border: Border.all(
-                                color: _getNotificationColor(
-                                  _currentNotification!.type,
-                                ).withValues(alpha: 0.6),
+                                color: accentColor.withValues(alpha: 0.6),
                                 width: 1.5,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppColors.primaryShadow
-                                      .withValues(alpha: 0.16),
+                                  color: Colors.black.withValues(
+                                    alpha: colors.isDark ? 0.36 : 0.14,
+                                  ),
                                   offset: const Offset(0, 6),
                                   blurRadius: 16,
                                 ),
@@ -299,24 +333,20 @@ class _InAppNotificationOverlayState
                                   height: 42,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: _getNotificationColor(
-                                      _currentNotification!.type,
-                                    ).withValues(alpha: 0.15),
+                                    color: AppAvatars.getAvatarBackgroundColor(
+                                      notification.authorAvatarIndex,
+                                      brightness: Theme.of(context).brightness,
+                                    ),
                                     border: Border.all(
-                                      color: _getNotificationColor(
-                                        _currentNotification!.type,
-                                      ).withValues(alpha: 0.3),
+                                      color: accentColor.withValues(alpha: 0.55),
                                       width: 1.5,
                                     ),
                                   ),
                                   child: Center(
                                     child: AppAvatarGlyph(
-                                      avatarIndex: _currentNotification!
-                                          .authorAvatarIndex,
+                                      avatarIndex:
+                                          notification.authorAvatarIndex,
                                       size: 32,
-                                      color: _getNotificationColor(
-                                        _currentNotification!.type,
-                                      ),
                                     ),
                                   ),
                                 ),
@@ -333,24 +363,22 @@ class _InAppNotificationOverlayState
                                         children: [
                                           Icon(
                                             _getNotificationIcon(
-                                              _currentNotification!.type,
+                                              notification.type,
                                             ),
                                             size: 14,
-                                            color: _getNotificationColor(
-                                              _currentNotification!.type,
-                                            ),
+                                            color: accentColor,
                                           ),
                                           const SizedBox(width: 6),
                                           Expanded(
                                             child: Text(
                                               _getNotificationTitle(
                                                 context,
-                                                _currentNotification!,
+                                                notification,
                                               ),
                                               style: AppTextStyles.labelLarge
                                                   .copyWith(
                                                 fontWeight: FontWeight.w700,
-                                                color: AppColors.textPrimary,
+                                                color: colors.textPrimary,
                                               ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
@@ -358,19 +386,17 @@ class _InAppNotificationOverlayState
                                           ),
                                         ],
                                       ),
-                                      if (_currentNotification!.itemTitle !=
-                                              null &&
-                                          _currentNotification!
-                                              .itemTitle!.isNotEmpty) ...[
+                                      if (notification.itemTitle != null &&
+                                          notification.itemTitle!.isNotEmpty) ...[
                                         const SizedBox(height: 2),
                                         Text(
                                           _formatNotificationSubtitle(
                                             context,
-                                            _currentNotification!,
+                                            notification,
                                           ),
                                           style: AppTextStyles.bodySecondary
                                               .copyWith(
-                                            color: AppColors.textSecondary,
+                                            color: colors.textSecondary,
                                             fontSize: 13,
                                             fontWeight: FontWeight.w500,
                                           ),
@@ -386,26 +412,29 @@ class _InAppNotificationOverlayState
 
                                 // Крестик закрытия
                                 IconButton(
+                                  tooltip: context.l10n.closeButton,
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(
                                     minWidth: 44,
                                     minHeight: 44,
                                   ),
                                   visualDensity: VisualDensity.compact,
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.close_rounded,
                                     size: 18,
-                                    color: AppColors.textTertiary,
+                                    color: colors.textTertiary,
                                   ),
                                   onPressed: _dismissNotification,
                                 ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
+                ),
                 ),
               ),
             ),

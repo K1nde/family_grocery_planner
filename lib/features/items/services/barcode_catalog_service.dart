@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import '../../../ui/components/fields/store_selector.dart';
+
+import '../../../core/logging/app_logger.dart';
+import '../../../core/network/http_retry.dart';
+import '../models/store_type.dart';
+import 'barcode_local_cache.dart';
 import 'kroger_product_service.dart';
 import 'open_food_facts_service.dart';
 import 'walmart_product_service.dart';
@@ -39,6 +45,19 @@ Future<Map<String, dynamic>> defaultBarcodeCloudCaller(
   return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
 }
 
+const Set<String> _retryableCloudCodes = <String>{
+  'unavailable',
+  'deadline-exceeded',
+  'internal',
+};
+
+bool _isTransientBarcodeCloudError(Object error) {
+  if (error is FirebaseFunctionsException) {
+    return _retryableCloudCodes.contains(error.code);
+  }
+  return isRetryableNetworkError(error);
+}
+
 /// Запрашивает товар у серверной функции `lookupStoreBarcode` с фолбэком в null при сбое.
 Future<BarcodeProductInfo?> lookupBarcodeViaCloud({
   required String provider,
@@ -47,13 +66,20 @@ Future<BarcodeProductInfo?> lookupBarcodeViaCloud({
   required String defaultSource,
   required BarcodeCloudCaller cloudCaller,
   required bool shouldTryCloud,
+  RetrySleepFn? sleep,
 }) async {
   if (!shouldTryCloud) return null;
   try {
-    final raw = await cloudCaller('lookupStoreBarcode', {
-      'provider': provider,
-      'barcode': barcode,
-    });
+    final raw = await runWithRetry(
+      () => cloudCaller('lookupStoreBarcode', {
+        'provider': provider,
+        'barcode': barcode,
+      }),
+      shouldRetry: _isTransientBarcodeCloudError,
+      maxAttempts: 2,
+      initialDelay: const Duration(milliseconds: 250),
+      sleep: sleep,
+    );
     final productRaw = raw['product'];
     if (productRaw is Map) {
       final productMap = Map<String, dynamic>.from(productRaw);
@@ -66,7 +92,11 @@ Future<BarcodeProductInfo?> lookupBarcodeViaCloud({
       }
     }
   } catch (e) {
-    debugPrint('Cloud lookupStoreBarcode ($provider) fallback: $e');
+    AppLogger.warning(
+      'Cloud lookupStoreBarcode ($provider) fallback',
+      tag: 'BarcodeCatalog',
+      error: e,
+    );
   }
   return null;
 }
@@ -119,7 +149,7 @@ class BarcodeProductInfo {
   final String? category;
   final String source;
 
-  Map<String, dynamic> toMap() {
+  Map<String, dynamic> toJsonMap() {
     return {
       'barcode': barcode,
       'name': name,
@@ -130,6 +160,12 @@ class BarcodeProductInfo {
       'imageUrl': imageUrl,
       'category': category,
       'source': source,
+    };
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      ...toJsonMap(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
   }
@@ -186,16 +222,34 @@ class BarcodeCatalogService {
     OpenFoodFactsService? openFoodFactsService,
     KrogerProductService? krogerProductService,
     WalmartProductService? walmartProductService,
+    BarcodeLocalCache? localCache,
+    this.defaultFirestore,
+    this.defaultFamilyId,
   })  : _openFoodFacts = openFoodFactsService ?? OpenFoodFactsService(),
         _krogerService = krogerProductService ?? KrogerProductService(),
-        _walmartService = walmartProductService ?? WalmartProductService();
+        _walmartService = walmartProductService ?? WalmartProductService(),
+        _localCache = localCache ?? BarcodeLocalCache();
 
   final OpenFoodFactsService _openFoodFacts;
   final KrogerProductService _krogerService;
   final WalmartProductService _walmartService;
+  final BarcodeLocalCache _localCache;
+  final FirebaseFirestore? defaultFirestore;
+  final String? defaultFamilyId;
 
   static const int _maxMemoryCacheEntries = 200;
   static final Map<String, BarcodeProductInfo> _memoryCache = {};
+
+  static void clearMemoryCache() => _memoryCache.clear();
+
+  @visibleForTesting
+  static void clearMemoryCacheForTesting() => clearMemoryCache();
+
+  /// Очищает как in-memory кэш, так и дисковый кэш штрихкодов на устройстве.
+  Future<void> clearAllCaches() async {
+    clearMemoryCache();
+    await _localCache.clear();
+  }
 
   static void _putInMemoryCache(String key, BarcodeProductInfo info) {
     if (_memoryCache.containsKey(key)) {
@@ -268,6 +322,35 @@ class BarcodeCatalogService {
     return variants.where((c) => c.isNotEmpty).toList();
   }
 
+  /// Ограничивает внешний сетевой поиск (Kroger/Walmart/OFF) максимум 2 каноническими вариантами:
+  /// исходным кодом и при необходимости 1 вариантом с/без ведущего нуля (UPC-12 <-> EAN-13).
+  static List<String> selectExternalBarcodeVariants(
+    String cleanCode,
+    List<String> candidateCodes,
+  ) {
+    if (candidateCodes.isEmpty) {
+      return cleanCode.isEmpty ? const <String>[] : <String>[cleanCode];
+    }
+    final digitsOnly = cleanCode.replaceAll(RegExp(r'\D'), '');
+    final primary = digitsOnly.isNotEmpty ? digitsOnly : cleanCode;
+    final selected = <String>[primary];
+
+    String? toggleVariant;
+    if (digitsOnly.length == 12) {
+      toggleVariant = '0$digitsOnly';
+    } else if ((digitsOnly.length == 13 || digitsOnly.length == 14) &&
+        digitsOnly.startsWith('0')) {
+      toggleVariant = digitsOnly.substring(1);
+    }
+
+    if (toggleVariant != null &&
+        toggleVariant.isNotEmpty &&
+        toggleVariant != primary) {
+      selected.add(toggleVariant);
+    }
+    return selected.take(2).toList(growable: false);
+  }
+
   /// Вычисляет контрольную цифру по алгоритму UPC/EAN (Modulo 10)
   static int _computeUpcCheckDigit(String codeWithoutCheck) {
     int sum = 0;
@@ -279,7 +362,7 @@ class BarcodeCatalogService {
     return (10 - (sum % 10)) % 10;
   }
 
-  /// Многоуровневый онлайн-поиск (Memory Cache -> Firestore -> Store APIs -> Open Food Facts)
+  /// Многоуровневый онлайн-поиск (Memory -> Local Cache -> Firestore -> Store APIs -> Open Food Facts)
   Future<BarcodeProductInfo?> lookupOnline(
     String barcode, {
     StoreType? preferredStore,
@@ -290,6 +373,8 @@ class BarcodeCatalogService {
     if (cleanCode.isEmpty) return null;
 
     final candidateCodes = _generateBarcodeVariants(cleanCode);
+    final effectiveFirestore = firestore ?? defaultFirestore;
+    final effectiveFamilyId = familyId ?? defaultFamilyId;
 
     // 1. Проверяем кеш в оперативной памяти
     for (final code in candidateCodes) {
@@ -299,13 +384,25 @@ class BarcodeCatalogService {
       }
     }
 
-    // 2. Проверяем семейный кеш в Firestore
-    if (firestore != null && familyId != null && familyId.isNotEmpty) {
+    // 2. Проверяем локальный дисковый кеш устройства (SharedPreferences)
+    final localProduct = await _localCache.get(candidateCodes);
+    if (localProduct != null) {
+      _putInMemoryCache(cleanCode, localProduct);
+      if (localProduct.barcode.isNotEmpty) {
+        _putInMemoryCache(localProduct.barcode, localProduct);
+      }
+      return localProduct;
+    }
+
+    // 3. Проверяем семейный кеш в Firestore
+    if (effectiveFirestore != null &&
+        effectiveFamilyId != null &&
+        effectiveFamilyId.isNotEmpty) {
       for (final code in candidateCodes) {
         try {
-          final doc = await firestore
+          final doc = await effectiveFirestore
               .collection('families')
-              .doc(familyId)
+              .doc(effectiveFamilyId)
               .collection('barcode_cache')
               .doc(code)
               .get();
@@ -314,6 +411,7 @@ class BarcodeCatalogService {
             final info = BarcodeProductInfo.fromMap(doc.data()!);
             _putInMemoryCache(cleanCode, info);
             _putInMemoryCache(code, info);
+            await _localCache.put([cleanCode, code, info.barcode], info);
             return info;
           }
         } catch (_) {
@@ -322,10 +420,12 @@ class BarcodeCatalogService {
       }
     }
 
-    // 3. Параллельный запрос ко всем базам данных (Store APIs и Open Food Facts)
+    // 4. Параллельный запрос ко всем базам данных (Store APIs и Open Food Facts)
+    // Для внешних API используем не более 2 канонических вариантов, чтобы избежать водопада запросов.
+    final externalCodes = selectExternalBarcodeVariants(cleanCode, candidateCodes);
     BarcodeProductInfo? found;
 
-    for (final code in candidateCodes) {
+    for (final code in externalCodes) {
       // Запускаем запросы ко всем сервисам одновременно
       final results = await Future.wait([
         _krogerService.lookup(code),
@@ -356,26 +456,37 @@ class BarcodeCatalogService {
     }
 
     if (found != null) {
-      _cacheAndPersist(found, firestore: firestore, familyId: familyId);
+      await _cacheAndPersist(
+        found,
+        requestedCode: cleanCode,
+        firestore: effectiveFirestore,
+        familyId: effectiveFamilyId,
+      );
       return found;
     }
 
     return null;
   }
 
-  /// Сохраняет товар в память и в семейный кеш Firestore (автообучение базы)
+  /// Сохраняет товар в память, локальный кеш устройства и в семейный кеш Firestore (автообучение базы)
   Future<void> saveCustomBarcode(
     BarcodeProductInfo info, {
     FirebaseFirestore? firestore,
     String? familyId,
   }) async {
-    _putInMemoryCache(info.barcode, info);
+    final effectiveFirestore = firestore ?? defaultFirestore;
+    final effectiveFamilyId = familyId ?? defaultFamilyId;
 
-    if (firestore != null && familyId != null && familyId.isNotEmpty) {
+    _putInMemoryCache(info.barcode, info);
+    await _localCache.put([info.barcode], info);
+
+    if (effectiveFirestore != null &&
+        effectiveFamilyId != null &&
+        effectiveFamilyId.isNotEmpty) {
       try {
-        await firestore
+        await effectiveFirestore
             .collection('families')
-            .doc(familyId)
+            .doc(effectiveFamilyId)
             .collection('barcode_cache')
             .doc(info.barcode)
             .set(info.toMap(), SetOptions(merge: true));
@@ -385,20 +496,36 @@ class BarcodeCatalogService {
     }
   }
 
-  void _cacheAndPersist(
+  Future<void> _cacheAndPersist(
     BarcodeProductInfo info, {
+    String? requestedCode,
     FirebaseFirestore? firestore,
     String? familyId,
-  }) {
+  }) async {
     _putInMemoryCache(info.barcode, info);
+    if (requestedCode != null && requestedCode.isNotEmpty) {
+      _putInMemoryCache(requestedCode, info);
+    }
+    await _localCache.put(
+      [?requestedCode, info.barcode],
+      info,
+    );
     if (firestore != null && familyId != null && familyId.isNotEmpty) {
-      firestore
-          .collection('families')
-          .doc(familyId)
-          .collection('barcode_cache')
-          .doc(info.barcode)
-          .set(info.toMap(), SetOptions(merge: true))
-          .ignore();
+      unawaited(
+        firestore
+            .collection('families')
+            .doc(familyId)
+            .collection('barcode_cache')
+            .doc(info.barcode)
+            .set(info.toMap(), SetOptions(merge: true))
+            .catchError((Object e) {
+          AppLogger.warning(
+            'Failed to persist barcode to Firestore cache',
+            tag: 'BarcodeCatalog',
+            error: e,
+          );
+        }),
+      );
     }
   }
 }

@@ -7,7 +7,7 @@
 -keep class io.flutter.plugins.** { *; }
 
 # Keep app MainActivity & platform channel entrypoint
--keep class com.K1nde.family_grocery_planner.MainActivity { *; }
+-keep class com.sambask.app.MainActivity { *; }
 
 # Keep plugins without consumer ProGuard rules
 -keep class com.csdcorp.speech_to_text.** { *; }

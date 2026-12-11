@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
-import '../buttons/springy_button.dart';
+import '../../theme/app_theme.dart';
+import '../buttons/app_button.dart';
 
 /// Плавающий диалог подтверждения действия в стиле Notion.
 Future<bool?> showAppConfirmDialog(
@@ -20,103 +22,79 @@ Future<bool?> showAppConfirmDialog(
   return showGeneralDialog<bool?>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'AppConfirmDialog',
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.black.withValues(alpha: 0.25),
     transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (dialogCtx, anim1, anim2) {
+      final colors = AppThemeColors.of(dialogCtx);
       return Center(
         child: Material(
           color: Colors.transparent,
           child: Container(
-            width: MediaQuery.of(dialogCtx).size.width * 0.88,
+            width: MediaQuery.sizeOf(dialogCtx).width * 0.88,
             constraints: const BoxConstraints(maxWidth: 350),
             decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
+              color: colors.surface,
+              borderRadius: AppRadius.mediumBorder,
               border: Border.all(
-                color: AppColors.outlineVariant,
+                color: colors.outlineVariant,
                 width: 1.0,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.10),
+                  color: Colors.black.withValues(alpha: colors.isDark ? 0.35 : 0.10),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
               ],
             ),
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  title,
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15.5,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  message,
-                  style: AppTextStyles.bodyPrimary.copyWith(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => Navigator.of(dialogCtx).pop(false),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        child: Text(
-                          effectiveCancel,
-                          style: AppTextStyles.bodySecondary.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
+            padding: const EdgeInsets.all(AppSpacing.lg + 2),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    title,
+                    style: AppTextStyles.titleMedium.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15.5,
+                      color: colors.textPrimary,
                     ),
-                    const SizedBox(width: 8),
-                    SpringyButton(
-                      scaleDown: 0.96,
-                      onTap: () => Navigator.of(dialogCtx).pop(true),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isDestructive
-                              ? AppColors.error
-                              : AppColors.textPrimary,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          effectiveConfirm,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    message,
+                    style: AppTextStyles.bodyPrimary.copyWith(
+                      fontSize: 13,
+                      color: colors.textSecondary,
+                      height: 1.45,
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      AppButton(
+                        label: effectiveCancel,
+                        variant: AppButtonVariant.text,
+                        size: AppButtonSize.medium,
+                        onPressed: () => Navigator.of(dialogCtx).pop(false),
+                      ),
+                      AppButton(
+                        label: effectiveConfirm,
+                        variant: isDestructive
+                            ? AppButtonVariant.destructive
+                            : AppButtonVariant.obsidian,
+                        size: AppButtonSize.medium,
+                        onPressed: () => Navigator.of(dialogCtx).pop(true),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

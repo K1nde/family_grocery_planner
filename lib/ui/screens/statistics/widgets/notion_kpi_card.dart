@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 /// Лаконичная карточка ключевого показателя (KPI) в стиле Notion.
 class NotionKpiCard extends StatelessWidget {
@@ -24,7 +25,8 @@ class NotionKpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveBadgeColor = badgeColor ?? AppColors.notionGreen;
+    final colors = AppThemeColors.of(context);
+    final effectiveBadgeColor = badgeColor ?? colors.notionGreen;
     final effectiveBadgeBg = effectiveBadgeColor.withValues(alpha: 0.12);
 
     return Semantics(
@@ -34,20 +36,20 @@ class NotionKpiCard extends StatelessWidget {
       label: badgeText != null ? '$label: $value, $badgeText' : '$label: $value',
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
+          color: colors.surface,
+          borderRadius: AppRadius.mediumBorder,
           border: Border.all(
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
             width: 1.0,
           ),
         ),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadius.mediumBorder,
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppRadius.mediumBorder,
             splashColor: Colors.transparent,
-            highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
+            highlightColor: colors.outlineVariant.withValues(alpha: 0.15),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -58,11 +60,11 @@ class NotionKpiCard extends StatelessWidget {
                   // Спокойный микро-лейбл в стиле Notion
                   Text(
                     label,
-                    style: const TextStyle(
+                    style: AppTextStyles.labelSmall.copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.6,
-                      color: AppColors.textTertiary,
+                      color: colors.textTertiary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -78,7 +80,7 @@ class NotionKpiCard extends StatelessWidget {
                       style: AppTextStyles.headlineMedium.copyWith(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                        color: colors.textPrimary,
                         letterSpacing: -0.3,
                       ),
                     ),
@@ -93,7 +95,7 @@ class NotionKpiCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: effectiveBadgeBg,
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: AppRadius.xsBorder,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,

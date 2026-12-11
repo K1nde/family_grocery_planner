@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Camera is used to scan product barcodes, invite QR codes, receipts, and item photos.";
+"NSPhotoLibraryUsageDescription" = "Photo library access is used to choose photos for items, stores, receipts, and your profile avatar.";
+"NSMicrophoneUsageDescription" = "Microphone is used to add shopping items by voice.";
+"NSSpeechRecognitionUsageDescription" = "Speech recognition is used to convert voice input into shopping list items.";

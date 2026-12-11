@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../theme/app_colors.dart';
 import '../../theme/app_control_states.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 
 /// Вариант оформления поля ввода в стиле Notion.
 enum AppTextFieldVariant {
@@ -98,6 +98,7 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final effectiveEnabled = _effectiveEnabled;
     final preview = widget.previewState;
     final isTitle = widget.variant == AppTextFieldVariant.title;
@@ -108,28 +109,29 @@ class _AppTextFieldState extends State<AppTextField> {
                 fontWeight: FontWeight.w700,
                 fontSize: 18,
                 height: 1.25,
+                color: colors.textPrimary,
               )
-            : AppTextStyles.authFieldText);
+            : AppTextStyles.authFieldText.copyWith(color: colors.textPrimary));
 
     final effectiveTextStyle = effectiveEnabled
         ? baseTextStyle
-        : baseTextStyle.copyWith(color: AppColors.disabledText);
+        : baseTextStyle.copyWith(color: colors.disabledText);
 
     final baseHintStyle = widget.hintStyle ??
         (isTitle
             ? AppTextStyles.titleMedium.copyWith(
                 fontWeight: FontWeight.w700,
                 fontSize: 18,
-                color: AppColors.textTertiary,
+                color: colors.textTertiary,
               )
             : AppTextStyles.authFieldHint.copyWith(
-                color: AppColors.textTertiary,
+                color: colors.textTertiary,
                 fontSize: 14,
               ));
 
     final effectiveHintStyle = effectiveEnabled
         ? baseHintStyle
-        : baseHintStyle.copyWith(color: AppColors.disabledForeground);
+        : baseHintStyle.copyWith(color: colors.disabledForeground);
 
     final effectiveHovered =
         effectiveEnabled && (_isHovered || preview == AppControlState.hovered);
@@ -152,52 +154,52 @@ class _AppTextFieldState extends State<AppTextField> {
       );
       enabledBorder = AppControlStates.resolveUnderlineBorder(
         color: hasForcedFocus
-            ? (hasError ? AppColors.error : AppColors.outline)
-            : (effectiveHovered ? AppColors.outlineVariant : Colors.transparent),
+            ? (hasError ? colors.error : colors.outline)
+            : (effectiveHovered ? colors.outlineVariant : Colors.transparent),
         width: hasForcedFocus ? (hasError ? 1.6 : 1.2) : 1.0,
       );
       focusedBorder = AppControlStates.resolveUnderlineBorder(
-        color: AppColors.outline,
+        color: colors.outline,
         width: 1.2,
       );
       disabledBorder = AppControlStates.resolveUnderlineBorder(
-        color: AppColors.disabledBorder,
+        color: colors.disabledBorder,
         width: 1.0,
       );
       errorBorder = AppControlStates.resolveUnderlineBorder(
-        color: AppColors.error,
+        color: colors.error,
         width: hasForcedFocus ? 1.6 : 1.2,
       );
       focusedErrorBorder = AppControlStates.resolveUnderlineBorder(
-        color: AppColors.error,
+        color: colors.error,
         width: 1.6,
       );
       contentPadding = const EdgeInsets.symmetric(vertical: 4, horizontal: 0);
     } else {
       restBorder = AppControlStates.resolveUnderlineBorder(
-        color: AppColors.outlineVariant,
+        color: colors.outlineVariant,
         width: 1.0,
       );
       enabledBorder = AppControlStates.resolveUnderlineBorder(
         color: hasForcedFocus
-            ? (hasError ? AppColors.error : AppColors.textPrimary)
-            : (effectiveHovered ? AppColors.outline : AppColors.outlineVariant),
+            ? (hasError ? colors.error : colors.textPrimary)
+            : (effectiveHovered ? colors.outline : colors.outlineVariant),
         width: hasForcedFocus ? (hasError ? 1.6 : 1.4) : 1.0,
       );
       focusedBorder = AppControlStates.resolveUnderlineBorder(
-        color: AppColors.textPrimary,
+        color: colors.textPrimary,
         width: 1.4,
       );
       disabledBorder = AppControlStates.resolveUnderlineBorder(
-        color: AppColors.disabledBorder,
+        color: colors.disabledBorder,
         width: 1.0,
       );
       errorBorder = AppControlStates.resolveUnderlineBorder(
-        color: AppColors.error,
+        color: colors.error,
         width: hasForcedFocus ? 1.6 : 1.2,
       );
       focusedErrorBorder = AppControlStates.resolveUnderlineBorder(
-        color: AppColors.error,
+        color: colors.error,
         width: 1.6,
       );
       contentPadding = const EdgeInsets.symmetric(horizontal: 0, vertical: 10);
@@ -209,7 +211,7 @@ class _AppTextFieldState extends State<AppTextField> {
       if (effectiveHovered) resolved.add(WidgetState.hovered);
       if (hasForcedFocus) resolved.add(WidgetState.focused);
       if (hasError) resolved.add(WidgetState.error);
-      return AppControlStates.resolveInputIconColor(resolved);
+      return AppControlStates.resolveInputIconColor(resolved, palette: colors);
     });
 
     return MouseRegion(
@@ -251,13 +253,13 @@ class _AppTextFieldState extends State<AppTextField> {
           hintStyle: effectiveHintStyle,
           helperText: widget.helperText,
           helperStyle: AppTextStyles.bodySecondary.copyWith(
-            color: AppColors.textSecondary,
+            color: colors.textSecondary,
             fontSize: 12,
             height: 1.3,
           ),
           errorText: widget.errorText,
           errorStyle: AppTextStyles.bodySecondary.copyWith(
-            color: AppColors.error,
+            color: colors.error,
             fontSize: 12,
             fontWeight: FontWeight.w500,
             height: 1.3,

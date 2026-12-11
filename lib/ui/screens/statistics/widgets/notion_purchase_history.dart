@@ -10,8 +10,10 @@ import '../../../../features/stores/models/app_store.dart';
 import '../../../../features/tags/models/item_tag.dart';
 import '../../../../models/shopping_item.dart';
 import '../../../components/states/empty_state.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
+import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 /// История совершенных покупок с группировкой по дням в стиле Notion.
 class NotionPurchaseHistory extends StatefulWidget {
@@ -34,10 +36,43 @@ class NotionPurchaseHistory extends StatefulWidget {
 
 class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
   static final Map<String, DateFormat> _dayFormatCache = {};
+  static const int _virtualizeThreshold = 8;
 
   // По умолчанию раскрываем первый (самый свежий) день
   final Set<DateTime> _expandedDays = {};
   bool _didInitExpanded = false;
+  late Map<DateTime, List<ShoppingItem>> _grouped;
+  late List<DateTime> _sortedDays;
+  late int _visibleDayLimit;
+
+  @override
+  void initState() {
+    super.initState();
+    _visibleDayLimit = widget.maxDays;
+    _rebuildGroups();
+  }
+
+  @override
+  void didUpdateWidget(covariant NotionPurchaseHistory oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.maxDays != widget.maxDays) {
+      _visibleDayLimit = widget.maxDays;
+    }
+    if (!identical(oldWidget.purchasedItems, widget.purchasedItems)) {
+      _rebuildGroups();
+    }
+  }
+
+  void _rebuildGroups() {
+    final grouped = _groupByDay(widget.purchasedItems);
+    final sortedDays = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+    _grouped = grouped;
+    _sortedDays = sortedDays;
+    if (!_didInitExpanded && _sortedDays.isNotEmpty) {
+      _expandedDays.add(_sortedDays.first);
+      _didInitExpanded = true;
+    }
+  }
 
   Map<DateTime, List<ShoppingItem>> _groupByDay(List<ShoppingItem> items) {
     final Map<DateTime, List<ShoppingItem>> grouped = {};
@@ -70,13 +105,14 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     if (widget.purchasedItems.isEmpty) {
       return Container(
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
+          color: colors.surface,
+          borderRadius: AppRadius.mediumBorder,
           border: Border.all(
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
             width: 1.0,
           ),
         ),
@@ -91,21 +127,16 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
       );
     }
 
-    final grouped = _groupByDay(widget.purchasedItems);
-    final days = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
-    final visibleDays = days.take(widget.maxDays).toList();
-
-    if (!_didInitExpanded && visibleDays.isNotEmpty) {
-      _expandedDays.add(visibleDays.first);
-      _didInitExpanded = true;
-    }
+    final visibleDays =
+        _sortedDays.take(_visibleDayLimit).toList(growable: false);
+    final remainingDays = _sortedDays.length - visibleDays.length;
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: colors.surface,
+        borderRadius: AppRadius.mediumBorder,
         border: Border.all(
-          color: AppColors.outlineVariant,
+          color: colors.outlineVariant,
           width: 1.0,
         ),
       ),
@@ -120,7 +151,7 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
             style: AppTextStyles.labelSmall.copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary,
+              color: colors.textSecondary,
               letterSpacing: 0.5,
             ),
           ),
@@ -129,14 +160,51 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
           // Список дней с покупками
           for (int i = 0; i < visibleDays.length; i++) ...[
             if (i > 0)
-              const Divider(
+              Divider(
                 height: 1,
                 thickness: 1,
-                color: AppColors.outlineVariant,
+                color: colors.outlineVariant,
               ),
             _buildDayGroup(
               day: visibleDays[i],
-              items: grouped[visibleDays[i]]!,
+              items: _grouped[visibleDays[i]]!,
+            ),
+          ],
+
+          if (remainingDays > 0) ...[
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: colors.outlineVariant,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: Alignment.center,
+              child: TextButton(
+                key: const ValueKey('history_show_more_days_button'),
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.textSecondary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () {
+                  setState(() {
+                    _visibleDayLimit += widget.maxDays;
+                  });
+                },
+                child: Text(
+                  context.l10n.showMoreDaysAction(remainingDays),
+                  style: AppTextStyles.labelSmall.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
             ),
           ],
         ],
@@ -148,6 +216,7 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
     required DateTime day,
     required List<ShoppingItem> items,
   }) {
+    final colors = AppThemeColors.of(context);
     final isExpanded = _expandedDays.contains(day);
     final dayTotal = items.fold<double>(
       0.0,
@@ -161,8 +230,8 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
         // Заголовок дня (кликом раскрывается/скрывается)
         InkWell(
           splashColor: Colors.transparent,
-          highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(8),
+          highlightColor: colors.outlineVariant.withValues(alpha: 0.15),
+          borderRadius: AppRadius.smallBorder,
           onTap: () {
             setState(() {
               if (isExpanded) {
@@ -179,50 +248,67 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
                 AnimatedRotation(
                   turns: isExpanded ? 0.25 : 0.0,
                   duration: const Duration(milliseconds: 160),
-                  child: const Icon(
+                  child: Icon(
                     Icons.chevron_right_rounded,
                     size: 16,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  _formatDayTitle(day, context),
-                  style: AppTextStyles.bodyPrimary.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _formatDayTitle(day, context),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodyPrimary.copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5.5,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.notionWarmGreyBg,
+                          borderRadius: AppRadius.xsBorder,
+                        ),
+                        child: Text(
+                          '${items.length}',
+                          style: AppTextStyles.labelSmall.copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textTertiary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5.5,
-                    vertical: 1.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.notionWarmGreyBg,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Text(
-                    '${items.length}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textTertiary,
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 120),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      formatCurrencySmart(
+                        dayTotal,
+                        currency: AppCurrencyScope.of(context),
+                      ),
+                      style: AppTextStyles.price(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: colors.textPrimary,
+                      ),
                     ),
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  formatCurrencySmart(
-                    dayTotal,
-                    currency: AppCurrencyScope.of(context),
-                  ),
-                  style: AppTextStyles.price(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    color: AppColors.textPrimary,
                   ),
                 ),
               ],
@@ -230,15 +316,28 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
           ),
         ),
 
-        // Раскрывающийся список купленных товаров
+        // Раскрывающийся список купленных товаров (виртуализируется при больших списках)
         if (isExpanded) ...[
           Padding(
             padding: const EdgeInsets.only(left: 18, bottom: 8, top: 2),
-            child: Column(
-              children: [
-                for (final item in items) _buildHistoryItemRow(item),
-              ],
-            ),
+            child: items.length <= _virtualizeThreshold
+                ? Column(
+                    children: [
+                      for (final item in items) _buildHistoryItemRow(item),
+                    ],
+                  )
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 360),
+                    child: ListView.builder(
+                      key: ValueKey(
+                        'history_day_list_${day.millisecondsSinceEpoch}',
+                      ),
+                      padding: EdgeInsets.zero,
+                      itemCount: items.length,
+                      itemBuilder: (context, index) =>
+                          _buildHistoryItemRow(items[index]),
+                    ),
+                  ),
           ),
         ],
       ],
@@ -246,7 +345,13 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
   }
 
   Widget _buildHistoryItemRow(ShoppingItem item) {
+    final colors = AppThemeColors.of(context);
     final categoryInfo = ProductIconResolver.resolve(item.name);
+    final catBg = colors.adaptIconBackground(
+      categoryInfo.backgroundColor,
+      categoryInfo.color,
+    );
+    final catFg = colors.adaptIconColor(categoryInfo.color);
     final tagId = item.tagId?.trim() ?? '';
     final tag = tagId.isNotEmpty ? widget.tagsMap[tagId] : null;
     final Color? resolvedTagColor =
@@ -261,14 +366,14 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
             width: 22,
             height: 22,
             decoration: BoxDecoration(
-              color: categoryInfo.backgroundColor,
-              borderRadius: BorderRadius.circular(6),
+              color: catBg,
+              borderRadius: AppRadius.xsBorder,
             ),
             child: Center(
               child: FaIcon(
                 categoryInfo.icon,
                 size: 11,
-                color: categoryInfo.color,
+                color: catFg,
               ),
             ),
           ),
@@ -293,47 +398,57 @@ class _NotionPurchaseHistoryState extends State<NotionPurchaseHistory> {
               style: AppTextStyles.bodyPrimary.copyWith(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
 
-          // Количество
-          if (item.quantity > 1) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 5,
-                vertical: 1.5,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.notionWarmGreyBg,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                '${item.quantity} ${context.l10n.qtySuffix}',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textTertiary,
+          // Сумма и опциональный бейдж количества (справа без переполнения на 320dp/2.0x)
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  formatCurrencySmart(
+                    item.estimatedTotal,
+                    currency: AppCurrencyScope.of(context),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.labelSmall.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-
-          // Сумма в спокойном нейтральном цвете
-          Text(
-            formatCurrencySmart(
-              item.estimatedTotal,
-              currency: AppCurrencyScope.of(context),
-            ),
-            style: AppTextStyles.labelSmall.copyWith(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+                if (item.quantity > 1) ...[
+                  const SizedBox(height: 2),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.notionWarmGreyBg,
+                      borderRadius: AppRadius.checkboxBorder,
+                    ),
+                    child: Text(
+                      '${item.quantity} ${context.l10n.qtySuffix}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textTertiary,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],

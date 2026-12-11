@@ -6,8 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../features/tags/providers/tags_provider.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 import '../controllers/item_form_controller.dart';
 import 'item_form_property_shared.dart';
 
@@ -28,6 +29,7 @@ class ItemFormTagPicker extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppThemeColors.of(context);
     final availableTags = ref.watch(customTagsProvider);
     final rawTag = controller.selectedTag;
     final currentTag = rawTag == null
@@ -51,41 +53,47 @@ class ItemFormTagPicker extends ConsumerWidget {
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Color(currentTag.colorValue)
-                              .withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: Text(
-                          currentTag.name,
-                          style: AppTextStyles.labelMedium.copyWith(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
-                            color: Color(currentTag.colorValue),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      child: Builder(
+                        builder: (context) {
+                          final tagPalette = colors.resolveTagColors(
+                            Color(currentTag.colorValue),
+                          );
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: tagPalette.background,
+                              borderRadius: AppRadius.xsBorder,
+                            ),
+                            child: Text(
+                              currentTag.name,
+                              style: AppTextStyles.labelMedium.copyWith(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12.5,
+                                color: tagPalette.foreground,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ),
                 ] else ...[
-                  const Icon(
+                  Icon(
                     Icons.label_off_outlined,
                     size: 16,
-                    color: AppColors.textTertiary,
+                    color: colors.textTertiary,
                   ),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
                       context.l10n.untagged,
                       style: AppTextStyles.bodySecondary.copyWith(
-                        color: AppColors.textTertiary,
+                        color: colors.textTertiary,
                         fontSize: 14,
                       ),
                       maxLines: 1,
@@ -96,10 +104,10 @@ class ItemFormTagPicker extends ConsumerWidget {
                 AnimatedRotation(
                   turns: isExpanded ? 0.5 : 0.0,
                   duration: const Duration(milliseconds: 200),
-                  child: const Icon(
+                  child: Icon(
                     Icons.keyboard_arrow_down_rounded,
                     size: 18,
-                    color: AppColors.textTertiary,
+                    color: colors.textTertiary,
                   ),
                 ),
               ],
@@ -114,10 +122,10 @@ class ItemFormTagPicker extends ConsumerWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceVariant.withValues(alpha: 0.35),
-                    border: const Border(
+                    color: colors.surfaceVariant.withValues(alpha: 0.35),
+                    border: Border(
                       top: BorderSide(
-                        color: AppColors.outlineVariant,
+                        color: colors.outlineVariant,
                         width: 0.8,
                       ),
                     ),
@@ -126,7 +134,7 @@ class ItemFormTagPicker extends ConsumerWidget {
                     items: [
                       InkWell(
                         key: const ValueKey('tag_option_none'),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: AppRadius.smallBorder,
                         splashColor: Colors.transparent,
                         onTap: () {
                           controller.setSelectedTag(null);
@@ -138,14 +146,13 @@ class ItemFormTagPicker extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           decoration: BoxDecoration(
                             color: currentTag == null
-                                ? AppColors.primaryAccent
-                                    .withValues(alpha: 0.14)
-                                : AppColors.surface,
-                            borderRadius: BorderRadius.circular(8),
+                                ? colors.primaryAccent.withValues(alpha: 0.14)
+                                : colors.surface,
+                            borderRadius: AppRadius.smallBorder,
                             border: Border.all(
                               color: currentTag == null
-                                  ? AppColors.primaryAccent
-                                  : AppColors.outlineVariant,
+                                  ? colors.primaryAccent
+                                  : colors.outlineVariant,
                               width: 1.0,
                             ),
                           ),
@@ -155,8 +162,8 @@ class ItemFormTagPicker extends ConsumerWidget {
                                 Icons.label_off_outlined,
                                 size: 16,
                                 color: currentTag == null
-                                    ? AppColors.textPrimary
-                                    : AppColors.textTertiary,
+                                    ? colors.textPrimary
+                                    : colors.textTertiary,
                               ),
                               const SizedBox(width: 5),
                               Expanded(
@@ -170,8 +177,8 @@ class ItemFormTagPicker extends ConsumerWidget {
                                         ? FontWeight.w600
                                         : FontWeight.w500,
                                     color: currentTag == null
-                                        ? AppColors.textPrimary
-                                        : AppColors.textTertiary,
+                                        ? colors.textPrimary
+                                        : colors.textTertiary,
                                   ),
                                 ),
                               ),
@@ -181,10 +188,13 @@ class ItemFormTagPicker extends ConsumerWidget {
                       ),
                       ...availableTags.map((tag) {
                         final isSelected = currentTag?.id == tag.id;
-                        final tagColor = Color(tag.colorValue);
+                        final tagPalette = colors.resolveTagColors(
+                          Color(tag.colorValue),
+                          isSelected: isSelected,
+                        );
                         return InkWell(
                           key: ValueKey('tag_option_${tag.id}'),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: AppRadius.smallBorder,
                           splashColor: Colors.transparent,
                           onTap: () {
                             controller.setSelectedTag(tag);
@@ -196,14 +206,10 @@ class ItemFormTagPicker extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             alignment: Alignment.centerLeft,
                             decoration: BoxDecoration(
-                              color: tagColor.withValues(
-                                alpha: isSelected ? 0.24 : 0.12,
-                              ),
-                              borderRadius: BorderRadius.circular(8),
+                              color: tagPalette.background,
+                              borderRadius: AppRadius.smallBorder,
                               border: Border.all(
-                                color: isSelected
-                                    ? tagColor
-                                    : tagColor.withValues(alpha: 0.28),
+                                color: tagPalette.border,
                                 width: 1.0,
                               ),
                             ),
@@ -214,7 +220,7 @@ class ItemFormTagPicker extends ConsumerWidget {
                               style: AppTextStyles.labelMedium.copyWith(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
-                                color: tagColor,
+                                color: tagPalette.foreground,
                               ),
                             ),
                           ),

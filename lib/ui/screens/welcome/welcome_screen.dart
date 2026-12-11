@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
 import '../../../features/auth/providers/welcome_seen_provider.dart';
+import '../../components/buttons/app_button.dart';
 import '../../components/buttons/springy_button.dart';
 import '../../components/illustrations/mascot_illustration.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 
 class _WelcomeSlideData {
   const _WelcomeSlideData({
@@ -113,6 +115,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final l10n = context.l10n;
     final slides = _buildSlides(l10n);
     final screenSize = MediaQuery.sizeOf(context);
@@ -121,7 +124,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     final isLastSlide = _currentPage >= slides.length - 1;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -147,10 +150,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(8),
+                            color: colors.surface,
+                            borderRadius: AppRadius.smallBorder,
                             border: Border.all(
-                              color: AppColors.outlineVariant,
+                              color: colors.outlineVariant,
                               width: 1.0,
                             ),
                           ),
@@ -164,30 +167,37 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                             style: AppTextStyles.labelSmall.copyWith(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
+                              color: colors.textSecondary,
                             ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Semantics(
-                        button: true,
-                        label: l10n.welcomeSkipButton,
-                        child: SpringyButton(
-                          key: const ValueKey('welcome_skip_button'),
-                          scaleDown: 0.96,
-                          onTap: _completeWelcome,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            child: Text(
-                              l10n.welcomeSkipButton,
-                              style: AppTextStyles.bodySecondary.copyWith(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
+                      SpringyButton(
+                        key: const ValueKey('welcome_skip_button'),
+                        semanticLabel: l10n.welcomeSkipButton,
+                        scaleDown: 0.96,
+                        onTap: _completeWelcome,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              child: ExcludeSemantics(
+                                child: Text(
+                                  l10n.welcomeSkipButton,
+                                  style: AppTextStyles.bodySecondary.copyWith(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -242,55 +252,25 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                             height: 6,
                             decoration: BoxDecoration(
                               color: isActive
-                                  ? AppColors.textPrimary
-                                  : AppColors.outline,
-                              borderRadius: BorderRadius.circular(4),
+                                  ? colors.textPrimary
+                                  : colors.outline,
+                              borderRadius: AppRadius.checkboxBorder,
                             ),
                           );
                         }),
                       ),
                       const SizedBox(height: 14),
-                      SpringyButton(
+                      AppButton(
                         key: const ValueKey('welcome_primary_cta'),
-                        scaleDown: 0.97,
-                        onTap: isLastSlide
+                        label: isLastSlide
+                            ? l10n.welcomeGetStartedButton
+                            : l10n.welcomeNextButton,
+                        icon: Icons.arrow_forward_rounded,
+                        variant: AppButtonVariant.obsidian,
+                        expand: true,
+                        onPressed: isLastSlide
                             ? _completeWelcome
                             : () => _handleNext(slides.length),
-                        child: Container(
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: AppColors.textPrimary,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Center(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    isLastSlide
-                                        ? l10n.welcomeGetStartedButton
-                                        : l10n.welcomeNextButton,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyles.authButtonLabel
-                                        .copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 14.5,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  color: Colors.white,
-                                  size: 16,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
                       ),
                     ],
                   ),
@@ -317,6 +297,7 @@ class _WelcomeSlidePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final minHeight =
@@ -350,10 +331,10 @@ class _WelcomeSlidePage extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(8),
+                      color: colors.surface,
+                      borderRadius: AppRadius.smallBorder,
                       border: Border.all(
-                        color: AppColors.outlineVariant,
+                        color: colors.outlineVariant,
                         width: 1.0,
                       ),
                     ),
@@ -363,7 +344,7 @@ class _WelcomeSlidePage extends StatelessWidget {
                         Icon(
                           slide.badgeIcon,
                           size: 14,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                         ),
                         const SizedBox(width: 6),
                         Flexible(
@@ -375,7 +356,7 @@ class _WelcomeSlidePage extends StatelessWidget {
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.6,
-                              color: AppColors.textSecondary,
+                              color: colors.textSecondary,
                             ),
                           ),
                         ),
@@ -392,7 +373,7 @@ class _WelcomeSlidePage extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.4,
                     height: 1.22,
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -401,7 +382,7 @@ class _WelcomeSlidePage extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: AppTextStyles.authSubtitle.copyWith(
                     fontSize: 13.8,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                     height: 1.44,
                   ),
                 ),
@@ -412,10 +393,10 @@ class _WelcomeSlidePage extends StatelessWidget {
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(10),
+                    color: colors.surface,
+                    borderRadius: AppRadius.buttonBorder,
                     border: Border.all(
-                      color: AppColors.outlineVariant,
+                      color: colors.outlineVariant,
                       width: 1.0,
                     ),
                   ),
@@ -445,6 +426,7 @@ class _WelcomeFeatureRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -453,18 +435,18 @@ class _WelcomeFeatureRow extends StatelessWidget {
           width: 16,
           height: 16,
           decoration: BoxDecoration(
-            color: AppColors.primaryContainer,
-            borderRadius: BorderRadius.circular(4),
+            color: colors.primaryContainer,
+            borderRadius: AppRadius.checkboxBorder,
             border: Border.all(
-              color: AppColors.primary.withValues(alpha: 0.35),
+              color: colors.primary.withValues(alpha: 0.35),
               width: 1.0,
             ),
           ),
-          child: const Center(
+          child: Center(
             child: Icon(
               Icons.check_rounded,
               size: 11,
-              color: AppColors.primaryDark,
+              color: colors.primaryDark,
             ),
           ),
         ),
@@ -474,7 +456,7 @@ class _WelcomeFeatureRow extends StatelessWidget {
             text,
             style: AppTextStyles.bodySecondary.copyWith(
               fontSize: 13.2,
-              color: AppColors.textPrimary,
+              color: colors.textPrimary,
               height: 1.35,
             ),
           ),

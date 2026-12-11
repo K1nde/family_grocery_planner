@@ -227,7 +227,10 @@ void main() {
         'owner_1',
         currency: 'USD',
       );
-      await repo.joinFamilyByInviteCode(createdFamily.inviteCode, 'member_2');
+      await fakeFirestore
+          .collection('families')
+          .doc(createdFamily.id)
+          .update({'memberIds': ['owner_1', 'member_2']});
 
       final containerMemberA = ProviderContainer(
         overrides: [

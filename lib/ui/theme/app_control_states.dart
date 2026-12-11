@@ -41,10 +41,10 @@ abstract final class AppControlStates {
     AppThemeColors? palette,
   }) {
     if (states.contains(WidgetState.disabled)) {
-      return AppColors.disabledForeground;
+      return palette?.disabledForeground ?? AppColors.disabledForeground;
     }
     if (states.contains(WidgetState.error)) {
-      return AppColors.error;
+      return palette?.error ?? AppColors.error;
     }
     if (states.contains(WidgetState.focused)) {
       return palette?.textPrimary ?? AppColors.textPrimary;

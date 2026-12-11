@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:family_grocery_planner/features/family/data/family_repository.dart';
+import 'package:family_grocery_planner/features/items/services/item_image_storage_service.dart';
 import 'package:family_grocery_planner/models/family.dart';
 import 'package:family_grocery_planner/ui/screens/settings/controllers/settings_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,6 +93,150 @@ void main() {
 
       controller.dispose();
     });
+
+    test(
+      'pickImageFromGallery uploads photo to Storage, persists users/{uid}.photoUrl, and survives restart',
+      () async {
+        final firestore = FakeFirebaseFirestore();
+        await firestore.collection('users').doc('user_1').set({
+          'uid': 'user_1',
+          'email': 'u1@example.com',
+          'avatarIndex': 2,
+        });
+
+        final bytes = Uint8List.fromList(<int>[10, 20, 30, 40]);
+        const uploadedPhotoUrl =
+            'https://firebasestorage.googleapis.com/v0/b/app/o/users%2Fuser_1%2Favatar.png';
+
+        String? uploadedPath;
+        String? uploadedContentType;
+        final storageService = ItemImageStorageService(
+          isStorageAvailable: () => true,
+          clock: () => DateTime.fromMillisecondsSinceEpoch(1700000000999),
+          idGenerator: () => 'av99',
+          uploader: ({
+            required storagePath,
+            required bytes,
+            required contentType,
+            required cacheControl,
+          }) async {
+            uploadedPath = storagePath;
+            uploadedContentType = contentType;
+            return uploadedPhotoUrl;
+          },
+        );
+
+        final controller = SettingsController(
+          firestore: firestore,
+          imageStorageService: storageService,
+          imagePicker: ({
+            required maxWidth,
+            required maxHeight,
+            required imageQuality,
+          }) async {
+            expect(maxWidth, ItemImageStorageService.avatarMaxDimension);
+            expect(maxHeight, ItemImageStorageService.avatarMaxDimension);
+            expect(imageQuality, ItemImageStorageService.avatarQuality);
+            return XFile.fromData(
+              bytes,
+              name: 'avatar.png',
+              path: 'avatar.png',
+            );
+          },
+        );
+
+        String? reportedError;
+        await controller.pickImageFromGallery(
+          userId: 'user_1',
+          errorText: 'Upload failed',
+          onError: (msg) => reportedError = msg,
+        );
+
+        expect(reportedError, isNull);
+        expect(controller.isUploadingAvatar, isFalse);
+        expect(controller.customAvatarUrl, uploadedPhotoUrl);
+        expect(
+          uploadedPath,
+          'users/user_1/profile_avatars/1700000000999_av99.jpg',
+        );
+        expect(uploadedContentType, 'image/png');
+
+        final userSnap =
+            await firestore.collection('users').doc('user_1').get();
+        expect(userSnap.data()?['photoUrl'], uploadedPhotoUrl);
+
+        // Fresh controller simulates app restart loading profile photoUrl from Firestore.
+        final reloaded = SettingsController(firestore: firestore);
+        reloaded.initProfileAvatar(
+          userSnap.data()?['avatarIndex'] as int?,
+          photoUrl: userSnap.data()?['photoUrl'] as String?,
+        );
+        expect(reloaded.customAvatarUrl, uploadedPhotoUrl);
+        expect(reloaded.selectedPresetAvatar, 2);
+
+        // Selecting a preset avatar clears customAvatarUrl and clears photoUrl in Firestore.
+        await reloaded.selectPresetAvatar(5, userId: 'user_1');
+        expect(reloaded.customAvatarUrl, isNull);
+        expect(reloaded.selectedPresetAvatar, 5);
+        final clearedSnap =
+            await firestore.collection('users').doc('user_1').get();
+        expect(clearedSnap.data()?['avatarIndex'], 5);
+        expect(clearedSnap.data()?['photoUrl'], isNull);
+
+        controller.dispose();
+        reloaded.dispose();
+      },
+    );
+
+    test(
+      'pickImageFromGallery rolls back optimistic avatar and triggers onError when upload fails',
+      () async {
+        final firestore = FakeFirebaseFirestore();
+        await firestore.collection('users').doc('user_2').set({
+          'uid': 'user_2',
+          'email': 'u2@example.com',
+          'avatarIndex': 1,
+          'photoUrl': 'https://example.com/existing.jpg',
+        });
+
+        final failingStorage = ItemImageStorageService(
+          isStorageAvailable: () => false,
+        );
+
+        final controller = SettingsController(
+          firestore: firestore,
+          imageStorageService: failingStorage,
+          imagePicker: ({
+            required maxWidth,
+            required maxHeight,
+            required imageQuality,
+          }) async =>
+              XFile.fromData(
+            Uint8List.fromList(<int>[1, 2, 3]),
+            name: 'photo.jpg',
+            path: 'photo.jpg',
+          ),
+        );
+        controller.initProfileAvatar(
+          1,
+          photoUrl: 'https://example.com/existing.jpg',
+        );
+
+        String? reportedError;
+        await controller.pickImageFromGallery(
+          userId: 'user_2',
+          errorText: 'Upload failed',
+          onError: (msg) => reportedError = msg,
+        );
+
+        expect(reportedError, 'Upload failed');
+        expect(controller.isUploadingAvatar, isFalse);
+        expect(controller.customAvatarFile, isNull);
+        expect(controller.customAvatarUrl, 'https://example.com/existing.jpg');
+
+        controller.dispose();
+      },
+    );
   });
 
   group('FamilyRepository.leaveFamily Tests', () {

@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/errors/auth_exception.dart';
+import '../../../core/logging/app_logger.dart';
 
 /// Вызов серверной функции: (имя, данные) -> ответ.
 /// Выделен для подмены в тестах.
@@ -95,7 +96,11 @@ class EmailVerificationService {
     } on AuthException {
       rethrow;
     } catch (e) {
-      debugPrint('Email verification call "$name" failed: $e');
+      AppLogger.warning(
+        'Email verification call "$name" failed',
+        tag: 'EmailVerification',
+        error: e,
+      );
       throw AuthException(
         AuthErrorCode.networkError,
         'No internet connection. Try again.',

@@ -69,7 +69,7 @@ class AuthException implements Exception {
         );
       case 'too-many-requests':
         return const AuthException(
-          AuthErrorCode.unknown,
+          AuthErrorCode.tooManyAttempts,
           'Too many attempts. Please try again later.',
         );
       default:

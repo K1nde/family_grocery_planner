@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
-import '../theme/app_colors.dart';
+import '../../l10n/app_localizations.dart';
 import '../theme/app_text_styles.dart';
+import '../theme/app_theme.dart';
 
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   const AppTopBar({
@@ -43,15 +44,22 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     Widget? leadingWidget = leading;
     if (leadingWidget == null && showBackButton) {
       leadingWidget = IconButton(
-        icon: const Icon(
+        icon: Icon(
           Icons.arrow_back_ios_new_rounded,
           size: 18,
-          color: AppColors.textPrimary,
+          color: colors.textPrimary,
         ),
-        splashRadius: 20,
+        tooltip: Localizations.of<AppLocalizations>(
+              context,
+              AppLocalizations,
+            )?.backButtonTooltip ??
+            MaterialLocalizations.of(context).backButtonTooltip,
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        splashRadius: 22,
         onPressed: onBack ??
             () {
               if (context.canPop()) {
@@ -63,7 +71,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
 
     return AppBar(
       toolbarHeight: baseToolbarHeight,
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -74,18 +82,18 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
               ? Text(
                   title!,
                   style: AppTextStyles.headlineSmall.copyWith(
-                    color: AppColors.textPrimary,
+                    color: colors.textPrimary,
                   ),
                 )
               : null),
       actions: actions,
       bottom: showDivider
-          ? const PreferredSize(
-              preferredSize: Size.fromHeight(1.0),
+          ? PreferredSize(
+              preferredSize: const Size.fromHeight(1.0),
               child: Divider(
                 height: 1.0,
                 thickness: 1.0,
-                color: AppColors.divider,
+                color: colors.divider,
               ),
             )
           : null,
@@ -110,13 +118,14 @@ class NotionSliverHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return SliverAppBar(
       pinned: false,
       floating: false,
       snap: false,
       automaticallyImplyLeading: false,
       toolbarHeight: 54.0,
-      backgroundColor: AppColors.background,
+      backgroundColor: colors.background,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -125,13 +134,13 @@ class NotionSliverHeader extends StatelessWidget {
       leadingWidth: showBackButton ? 44.0 : null,
       leading: showBackButton
           ? IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: 18,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
               splashColor: Colors.transparent,
-              highlightColor: AppColors.textSecondary.withValues(alpha: 0.08),
+              highlightColor: colors.textSecondary.withValues(alpha: 0.08),
               onPressed: onBack ??
                   () {
                     if (Navigator.of(context).canPop()) {
@@ -149,7 +158,7 @@ class NotionSliverHeader extends StatelessWidget {
           fontWeight: FontWeight.w700,
           letterSpacing: -0.4,
           height: 1.2,
-          color: AppColors.textPrimary,
+          color: colors.textPrimary,
         ),
       ),
     );
@@ -167,6 +176,7 @@ class NotionSliverScrollUnderDivider extends StatelessWidget
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final settings =
         context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
     final isScrolledUnder = settings?.isScrolledUnder ?? false;
@@ -177,25 +187,27 @@ class NotionSliverScrollUnderDivider extends StatelessWidget
       opacity: isScrolledUnder ? 1.0 : 0.0,
       child: Container(
         height: 1.0,
-        color: AppColors.outlineVariant,
+        color: colors.outlineVariant,
       ),
     );
   }
 }
 
 /// Мягкое верхнее замутнение у верхнего края экрана (под статус-баром)
-/// и фиксация тёмного стиля иконок статус-бара, чтобы градиент не отключался
-/// при открытии поповеров и вложенных экранов.
+/// и адаптация стиля иконок статус-бара под текущую тему.
 class NotionTopEdgeFade extends StatelessWidget {
   const NotionTopEdgeFade({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final topPadding = MediaQuery.paddingOf(context).top;
     final fadeHeight = topPadding + 18.0;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: colors.isDark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       child: IgnorePointer(
         child: Container(
           height: fadeHeight,
@@ -204,9 +216,9 @@ class NotionTopEdgeFade extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                AppColors.background,
-                AppColors.background.withValues(alpha: 0.92),
-                AppColors.background.withValues(alpha: 0.0),
+                colors.background,
+                colors.background.withValues(alpha: 0.92),
+                colors.background.withValues(alpha: 0.0),
               ],
               stops: const [0.0, 0.55, 1.0],
             ),
@@ -224,6 +236,7 @@ class NotionHeaderBottomFade extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     return IgnorePointer(
       child: Container(
         height: 14.0,
@@ -232,9 +245,9 @@ class NotionHeaderBottomFade extends StatelessWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              AppColors.background,
-              AppColors.background.withValues(alpha: 0.85),
-              AppColors.background.withValues(alpha: 0.0),
+              colors.background,
+              colors.background.withValues(alpha: 0.85),
+              colors.background.withValues(alpha: 0.0),
             ],
             stops: const [0.0, 0.45, 1.0],
           ),

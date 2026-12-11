@@ -11,8 +11,9 @@ import '../../../../features/tags/models/item_tag.dart';
 import '../../../../features/tags/providers/tags_provider.dart';
 import '../../../../models/shopping_item.dart';
 import '../../../components/chips/store_badge.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 /// Всплывающее карточное меню фильтрации товаров по магазинам, тегам и авторам в стиле Notion.
 class NotionFilterPopover extends ConsumerStatefulWidget {
@@ -145,6 +146,22 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
   late Set<String>? _tags;
   late Set<String>? _authors;
 
+  bool _hasComputedOptions = false;
+  List<ShoppingItem>? _cachedItems;
+  List<AppStore>? _cachedWidgetStores;
+  List<AppStore>? _cachedWatchedStores;
+  Map<String, String>? _cachedStoreRenames;
+  List<ItemTag>? _cachedAllTags;
+
+  List<AppStore> _effectiveAllStores = const [];
+  List<_FilterStoreItem> _availableStores = const [];
+  int _noStoreCount = 0;
+  List<ItemTag> _availableTags = const [];
+  Map<String, int> _tagCountMap = const {};
+  int _noTagCount = 0;
+  Map<String, int> _authorCounts = const {};
+  List<String> _authorsList = const [];
+
   @override
   void initState() {
     super.initState();
@@ -157,6 +174,174 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
     _authors = widget.selectedAuthors != null
         ? Set<String>.from(widget.selectedAuthors!)
         : null;
+    _recomputeOptions(
+      watchedStores: ref.read(allStoresProvider),
+      storeRenames: ref.read(storeRenamesProvider),
+      allTags: ref.read(customTagsProvider),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant NotionFilterPopover oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.items, widget.items) ||
+        !identical(oldWidget.allStores, widget.allStores)) {
+      _recomputeOptions(
+        watchedStores: ref.read(allStoresProvider),
+        storeRenames: ref.read(storeRenamesProvider),
+        allTags: ref.read(customTagsProvider),
+      );
+    }
+  }
+
+  void _ensureOptionsComputed({
+    required List<AppStore> watchedStores,
+    required Map<String, String> storeRenames,
+    required List<ItemTag> allTags,
+  }) {
+    if (_hasComputedOptions &&
+        identical(_cachedItems, widget.items) &&
+        identical(_cachedWidgetStores, widget.allStores) &&
+        identical(_cachedWatchedStores, watchedStores) &&
+        identical(_cachedStoreRenames, storeRenames) &&
+        identical(_cachedAllTags, allTags)) {
+      return;
+    }
+    _recomputeOptions(
+      watchedStores: watchedStores,
+      storeRenames: storeRenames,
+      allTags: allTags,
+    );
+  }
+
+  void _recomputeOptions({
+    required List<AppStore> watchedStores,
+    required Map<String, String> storeRenames,
+    required List<ItemTag> allTags,
+  }) {
+    _hasComputedOptions = true;
+    _cachedItems = widget.items;
+    _cachedWidgetStores = widget.allStores;
+    _cachedWatchedStores = watchedStores;
+    _cachedStoreRenames = storeRenames;
+    _cachedAllTags = allTags;
+
+    final effectiveAllStores =
+        _resolveEffectiveStores(watchedStores, storeRenames);
+    final storeCache = <String, String>{};
+    final storeCountMap = <String, int>{};
+    final unlistedStoreNames = <String, String>{};
+    var noStoreCount = 0;
+
+    final allTagsMap = {for (final t in allTags) t.id: t};
+    final tagCountMap = <String, int>{};
+    final customTagMap = <String, ItemTag>{};
+    var noTagCount = 0;
+
+    final authorCounts = <String, int>{};
+
+    for (final item in widget.items) {
+      // 1. Store accumulation with local storeCache
+      final rawStoreKey = item.storeKey;
+      final extractedName = rawStoreKey.isEmpty
+          ? ''
+          : (storeCache[rawStoreKey] ??= resolveSyncedStoreKey(
+              rawStoreKey,
+              storeRenames,
+              effectiveAllStores,
+            ));
+      final storeKey = extractedName.toLowerCase();
+      if (storeKey.isEmpty ||
+          storeKey == 'without_store' ||
+          storeKey == 'other' ||
+          storeKey == 'другой') {
+        noStoreCount++;
+      } else {
+        storeCountMap[storeKey] = (storeCountMap[storeKey] ?? 0) + 1;
+        unlistedStoreNames.putIfAbsent(storeKey, () => extractedName);
+      }
+
+      // 2. Tag accumulation
+      final tagId = item.tagId?.trim();
+      if (tagId == null || tagId.isEmpty) {
+        noTagCount++;
+      } else {
+        tagCountMap[tagId] = (tagCountMap[tagId] ?? 0) + 1;
+        if (!allTagsMap.containsKey(tagId) && !customTagMap.containsKey(tagId)) {
+          customTagMap[tagId] = ItemTag(
+            id: tagId,
+            name: item.tagName ?? tagId,
+            colorValue: item.tagColor ?? ItemTag.presetColorValues.first,
+          );
+        }
+      }
+
+      // 3. Author accumulation
+      final author = item.addedBy.trim();
+      if (author.isNotEmpty) {
+        authorCounts[author] = (authorCounts[author] ?? 0) + 1;
+      }
+    }
+
+    final availableStores = <_FilterStoreItem>[];
+    final handledStoreKeys = <String>{};
+
+    for (final store in effectiveAllStores) {
+      final key = store.name.trim().toLowerCase();
+      final count = storeCountMap[key] ?? 0;
+      if (count > 0 &&
+          key != 'other' &&
+          key != 'другой' &&
+          !handledStoreKeys.contains(key)) {
+        availableStores.add(
+          _FilterStoreItem(
+            key: key,
+            name: store.name,
+            iconName: store.iconName,
+            count: count,
+          ),
+        );
+        handledStoreKeys.add(key);
+      }
+    }
+
+    for (final entry in storeCountMap.entries) {
+      final key = entry.key;
+      if (handledStoreKeys.contains(key)) continue;
+      final count = entry.value;
+      if (count > 0) {
+        availableStores.add(
+          _FilterStoreItem(
+            key: key,
+            name: unlistedStoreNames[key] ?? key,
+            iconName: 'store',
+            count: count,
+          ),
+        );
+        handledStoreKeys.add(key);
+      }
+    }
+
+    final availableTags = <ItemTag>[];
+    for (final tagId in tagCountMap.keys) {
+      final tag = allTagsMap[tagId] ?? customTagMap[tagId];
+      if (tag != null) {
+        availableTags.add(tag);
+      }
+    }
+    availableTags
+        .sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+    final authorsList = authorCounts.keys.toList()..sort();
+
+    _effectiveAllStores = effectiveAllStores;
+    _availableStores = availableStores;
+    _noStoreCount = noStoreCount;
+    _availableTags = availableTags;
+    _tagCountMap = tagCountMap;
+    _noTagCount = noTagCount;
+    _authorCounts = authorCounts;
+    _authorsList = authorsList;
   }
 
   List<AppStore> _resolveEffectiveStores(
@@ -269,8 +454,14 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
   Widget build(BuildContext context) {
     final storeRenames = ref.watch(storeRenamesProvider);
     final watchedStores = ref.watch(allStoresProvider);
-    final effectiveAllStores =
-        _resolveEffectiveStores(watchedStores, storeRenames);
+    final allTags = ref.watch(customTagsProvider);
+    _ensureOptionsComputed(
+      watchedStores: watchedStores,
+      storeRenames: storeRenames,
+      allTags: allTags,
+    );
+
+    final effectiveAllStores = _effectiveAllStores;
     final selectedStoreKeys = _stores?.map((k) {
       if (k == '__no_store__') return k;
       final synced = resolveSyncedStoreKey(k, storeRenames, effectiveAllStores);
@@ -281,126 +472,13 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
         (_tags != null && _tags!.isNotEmpty) ||
         (_authors != null && _authors!.isNotEmpty);
 
-    // 1. Доступные магазины (только те, которые реально есть у товаров в списке)
-    final storeCountMap = <String, int>{};
-    for (final item in widget.items) {
-      final extractedName = resolveSyncedStoreKey(
-        item.storeKey,
-        storeRenames,
-        effectiveAllStores,
-      );
-      final key = extractedName.toLowerCase();
-      if (key.isNotEmpty &&
-          key != 'without_store' &&
-          key != 'other' &&
-          key != 'другой') {
-        storeCountMap[key] = (storeCountMap[key] ?? 0) + 1;
-      }
-    }
-
-    final availableStores = <_FilterStoreItem>[];
-    final handledStoreKeys = <String>{};
-
-    for (final store in effectiveAllStores) {
-      final key = store.name.trim().toLowerCase();
-      final count = storeCountMap[key] ?? 0;
-      if (count > 0 &&
-          key != 'other' &&
-          key != 'другой' &&
-          !handledStoreKeys.contains(key)) {
-        availableStores.add(_FilterStoreItem(
-          key: key,
-          name: store.name,
-          iconName: store.iconName,
-          count: count,
-        ));
-        handledStoreKeys.add(key);
-      }
-    }
-
-    for (final item in widget.items) {
-      final extractedName = resolveSyncedStoreKey(
-        item.storeKey,
-        storeRenames,
-        effectiveAllStores,
-      );
-      final key = extractedName.toLowerCase();
-      if (key.isNotEmpty &&
-          key != 'other' &&
-          key != 'другой' &&
-          key != 'without_store' &&
-          !handledStoreKeys.contains(key)) {
-        final count = storeCountMap[key] ?? 0;
-        if (count > 0) {
-          availableStores.add(_FilterStoreItem(
-            key: key,
-            name: extractedName,
-            iconName: 'store',
-            count: count,
-          ));
-          handledStoreKeys.add(key);
-        }
-      }
-    }
-
-    final noStoreCount = widget.items.where((i) {
-      final extracted = resolveSyncedStoreKey(
-        i.storeKey,
-        storeRenames,
-        effectiveAllStores,
-      );
-      final key = extracted.toLowerCase();
-      return key.isEmpty ||
-          key == 'without_store' ||
-          key == 'other' ||
-          key == 'другой';
-    }).length;
-
-    // 2. Доступные теги (только те, которые реально есть у товаров в списке)
-    final allTags = ref.watch(customTagsProvider);
-    final allTagsMap = {for (final t in allTags) t.id: t};
-
-    final tagCountMap = <String, int>{};
-    final customTagMap = <String, ItemTag>{};
-
-    for (final item in widget.items) {
-      final tagId = item.tagId?.trim();
-      if (tagId != null && tagId.isNotEmpty) {
-        tagCountMap[tagId] = (tagCountMap[tagId] ?? 0) + 1;
-        if (!allTagsMap.containsKey(tagId) &&
-            !customTagMap.containsKey(tagId)) {
-          customTagMap[tagId] = ItemTag(
-            id: tagId,
-            name: item.tagName ?? tagId,
-            colorValue: item.tagColor ?? ItemTag.presetColorValues.first,
-          );
-        }
-      }
-    }
-
-    final availableTags = <ItemTag>[];
-    for (final tagId in tagCountMap.keys) {
-      final tag = allTagsMap[tagId] ?? customTagMap[tagId];
-      if (tag != null) {
-        availableTags.add(tag);
-      }
-    }
-    availableTags
-        .sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-    final noTagCount = widget.items
-        .where((i) => i.tagId == null || i.tagId!.trim().isEmpty)
-        .length;
-
-    // 3. Доступные авторы
-    final authorCounts = <String, int>{};
-    for (final item in widget.items) {
-      final name = item.addedBy.trim();
-      if (name.isNotEmpty) {
-        authorCounts[name] = (authorCounts[name] ?? 0) + 1;
-      }
-    }
-    final authorsList = authorCounts.keys.toList()..sort();
+    final availableStores = _availableStores;
+    final noStoreCount = _noStoreCount;
+    final availableTags = _availableTags;
+    final tagCountMap = _tagCountMap;
+    final noTagCount = _noTagCount;
+    final authorCounts = _authorCounts;
+    final authorsList = _authorsList;
 
     final hasStoresSection =
         availableStores.isNotEmpty || (noStoreCount > 0 && availableStores.isNotEmpty);
@@ -408,14 +486,16 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
         availableTags.isNotEmpty || (noTagCount > 0 && availableTags.isNotEmpty);
     final hasAuthorsSection = authorsList.isNotEmpty;
 
+    final colors = AppThemeColors.of(context);
+
     return Material(
       color: Colors.transparent,
       child: Container(
         constraints: BoxConstraints(maxHeight: widget.maxHeight),
         decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.outlineVariant, width: 1.0),
+          color: colors.background,
+          borderRadius: AppRadius.buttonBorder,
+          border: Border.all(color: colors.outlineVariant, width: 1.0),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.12),
@@ -433,10 +513,10 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
               padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.tune_rounded,
                     size: 13,
-                    color: AppColors.textSecondary,
+                    color: colors.textSecondary,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -444,7 +524,7 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                     style: AppTextStyles.labelMedium.copyWith(
                       fontWeight: FontWeight.w700,
                       fontSize: 12,
-                      color: AppColors.textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                   const Spacer(),
@@ -460,7 +540,7 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                         child: Text(
                           context.l10n.filterResetAll,
                           style: AppTextStyles.labelSmall.copyWith(
-                            color: AppColors.error,
+                            color: colors.error,
                             fontWeight: FontWeight.w600,
                             fontSize: 11,
                           ),
@@ -471,10 +551,10 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
               ),
             ),
 
-            const Divider(
+            Divider(
               height: 1,
               thickness: 1,
-              color: AppColors.outlineVariant,
+              color: colors.outlineVariant,
             ),
 
             // Scrollable Sections
@@ -502,8 +582,8 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                             size: 14,
                             color: (selectedStoreKeys != null &&
                                     selectedStoreKeys.contains(store.key))
-                                ? AppColors.primary
-                                : AppColors.textSecondary,
+                                ? colors.primary
+                                : colors.textSecondary,
                           ),
                           onTap: () => _toggleStore(store.key),
                         ),
@@ -513,9 +593,9 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                           count: noStoreCount,
                           isChecked: selectedStoreKeys != null &&
                               selectedStoreKeys.contains('__no_store__'),
-                          leading: const StoreOffIcon(
+                          leading: StoreOffIcon(
                             size: 14,
-                            color: AppColors.textTertiary,
+                            color: colors.textTertiary,
                           ),
                           onTap: () => _toggleStore('__no_store__'),
                         ),
@@ -524,14 +604,14 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                     // SECTION 2: TAGS
                     if (hasTagsSection) ...[
                       if (hasStoresSection)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 4),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Divider(
                             height: 1,
                             thickness: 1,
                             indent: 10,
                             endIndent: 10,
-                            color: AppColors.outlineVariant,
+                            color: colors.outlineVariant,
                           ),
                         ),
                       _buildSectionHeader(
@@ -551,7 +631,7 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                             ),
                             decoration: BoxDecoration(
                               color: tag.color.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(5),
+                              borderRadius: AppRadius.xsBorder,
                             ),
                             child: Text(
                               tag.name,
@@ -570,10 +650,10 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                           title: context.l10n.filterNoTag,
                           count: noTagCount,
                           isChecked: _tags != null && _tags!.contains(''),
-                          leading: const Icon(
+                          leading: Icon(
                             Icons.label_off_outlined,
                             size: 14,
-                            color: AppColors.textTertiary,
+                            color: colors.textTertiary,
                           ),
                           onTap: () => _toggleTag(''),
                         ),
@@ -582,14 +662,14 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                     // SECTION 3: AUTHORS
                     if (hasAuthorsSection) ...[
                       if (hasStoresSection || hasTagsSection)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 4),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Divider(
                             height: 1,
                             thickness: 1,
                             indent: 10,
                             endIndent: 10,
-                            color: AppColors.outlineVariant,
+                            color: colors.outlineVariant,
                           ),
                         ),
                       _buildSectionHeader(
@@ -603,10 +683,10 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                           count: authorCounts[author] ?? 0,
                           isChecked:
                               _authors != null && _authors!.contains(author),
-                          leading: const Icon(
+                          leading: Icon(
                             Icons.person_outline_rounded,
                             size: 14,
-                            color: AppColors.textSecondary,
+                            color: colors.textSecondary,
                           ),
                           onTap: () => _toggleAuthor(author),
                         ),
@@ -622,8 +702,10 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                         ),
                         child: Text(
                           context.l10n.filterEmptyOptions,
-                          style:
-                              AppTextStyles.bodySecondary.copyWith(fontSize: 12),
+                          style: AppTextStyles.bodySecondary.copyWith(
+                            color: colors.textSecondary,
+                            fontSize: 12,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -642,41 +724,51 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
     required int activeCount,
     VoidCallback? onClear,
   }) {
+    final colors = AppThemeColors.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 10, 4),
       child: Row(
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: AppTextStyles.labelSmall.copyWith(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.6,
-              color: AppColors.textTertiary,
+              color: colors.textTertiary,
             ),
           ),
           if (activeCount > 0) ...[
             const SizedBox(width: 4),
             Text(
               '($activeCount)',
-              style: const TextStyle(
+              style: AppTextStyles.labelSmall.copyWith(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
-                color: AppColors.primary,
+                color: colors.primary,
               ),
             ),
           ],
           const Spacer(),
           if (onClear != null)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onClear,
-              child: Text(
-                context.l10n.filterResetSection,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textTertiary,
+            Semantics(
+              button: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onClear,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      context.l10n.filterResetSection,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textTertiary,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -693,10 +785,11 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
     Widget? customTitle,
     required VoidCallback onTap,
   }) {
+    final colors = AppThemeColors.of(context);
     return InkWell(
       onTap: onTap,
       splashColor: Colors.transparent,
-      highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
+      highlightColor: colors.outlineVariant.withValues(alpha: 0.15),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Padding(
@@ -723,8 +816,8 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                     style: AppTextStyles.bodyPrimary.copyWith(
                       fontWeight: isChecked ? FontWeight.w600 : FontWeight.w400,
                       color: isChecked
-                          ? AppColors.textPrimary
-                          : AppColors.textSecondary,
+                          ? colors.textPrimary
+                          : colors.textSecondary,
                       fontSize: 13,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -736,7 +829,7 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
                 '($count)',
                 style: AppTextStyles.bodySecondary.copyWith(
                   fontSize: 11,
-                  color: AppColors.textTertiary,
+                  color: colors.textTertiary,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -748,6 +841,7 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
   }
 
   Widget _buildNotionCheckbox(bool isChecked) {
+    final colors = AppThemeColors.of(context);
     return Semantics(
       checked: isChecked,
       child: AnimatedContainer(
@@ -755,19 +849,19 @@ class _NotionFilterPopoverState extends ConsumerState<NotionFilterPopover> {
         width: 16,
         height: 16,
         decoration: BoxDecoration(
-          color: isChecked ? AppColors.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(3.5),
+          color: isChecked ? colors.primary : Colors.transparent,
+          borderRadius: AppRadius.checkboxBorder,
           border: Border.all(
-            color: isChecked ? AppColors.primary : AppColors.outlineVariant,
+            color: isChecked ? colors.primary : colors.textTertiary,
             width: 1.2,
           ),
         ),
         child: isChecked
-            ? const Center(
+            ? Center(
                 child: Icon(
                   Icons.check_rounded,
                   size: 12,
-                  color: Colors.white,
+                  color: colors.onPrimary,
                 ),
               )
             : null,

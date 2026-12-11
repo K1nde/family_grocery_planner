@@ -1,14 +1,21 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/notifications/push_notification_service.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/presentation/providers/family_providers.dart';
+import '../../../models/family.dart';
+import '../../../models/user_profile.dart';
 import '../../components/app_top_bar.dart';
+import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
+import '../../theme/app_theme.dart';
 import 'controllers/settings_controller.dart';
 import 'widgets/settings_family_card.dart';
 import 'widgets/settings_profile_card.dart';
@@ -31,7 +38,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = SettingsController();
+    _controller = SettingsController(
+      pushNotificationService: ref.read(pushNotificationServiceProvider),
+    );
+    final initialProfile = ref.read(authStateProvider).value;
+    if (initialProfile != null) {
+      _controller.initProfileAvatar(
+        initialProfile.avatarIndex,
+        photoUrl: initialProfile.photoUrl,
+      );
+      _controller.syncNotificationPrefsFromProfile(initialProfile);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final localeCode = Localizations.localeOf(context).languageCode;
+    _controller.syncNotificationPrefsFromProfile(
+      ref.read(authStateProvider).value,
+      localeCode: localeCode,
+    );
   }
 
   @override
@@ -40,15 +67,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     super.dispose();
   }
 
+  void _handleDeleteAccount() => _controller.deleteAccount(context, ref);
+
   @override
   Widget build(BuildContext context) {
-    final profileAsync = ref.watch(authStateProvider);
-    final familyAsync = ref.watch(currentFamilyProvider);
-    final familyMembersAsync = ref.watch(familyMembersStreamProvider);
+    final colors = AppThemeColors.of(context);
+    final localeCode = Localizations.localeOf(context).languageCode;
 
-    if (profileAsync.isLoading || familyAsync.isLoading) {
+    ref.listen<AsyncValue<UserProfile?>>(authStateProvider, (_, next) {
+      final profile = next.value;
+      _controller.initProfileAvatar(
+        profile?.avatarIndex,
+        photoUrl: profile?.photoUrl,
+      );
+      _controller.syncNotificationPrefsFromProfile(
+        profile,
+        localeCode: localeCode,
+      );
+    });
+
+    final profileSlice = ref.watch(
+      authStateProvider.select(
+        (async) => (
+          isLoading: async.isLoading,
+          hasErrorWithoutValue: async.hasError && !async.hasValue,
+          profile: async.value,
+        ),
+      ),
+    );
+    final familySlice = ref.watch(
+      currentFamilyProvider.select(
+        (async) => (
+          isLoading: async.isLoading,
+          hasErrorWithoutValue: async.hasError && !async.hasValue,
+          family: async.value,
+        ),
+      ),
+    );
+
+    if (profileSlice.isLoading || familySlice.isLoading) {
       return Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: colors.background,
         appBar: AppTopBar(
           title: context.l10n.tabProfile,
           showBackButton: false,
@@ -57,38 +116,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     }
 
-    final profile = profileAsync.value;
-    final family = familyAsync.value;
+    if (profileSlice.hasErrorWithoutValue || familySlice.hasErrorWithoutValue) {
+      return Scaffold(
+        backgroundColor: colors.background,
+        appBar: AppTopBar(
+          title: context.l10n.tabProfile,
+          showBackButton: !widget.isTab,
+        ),
+        body: ErrorState(
+          title: context.l10n.somethingWentWrong,
+          message: context.l10n.settingsLoadError,
+          retryLabel: context.l10n.retryButton,
+          onRetry: () {
+            ref.invalidate(authStateProvider);
+            ref.invalidate(currentFamilyProvider);
+          },
+        ),
+      );
+    }
 
-    _controller.initProfileAvatar(profile?.avatarIndex);
-
+    final profile = profileSlice.profile;
+    final family = familySlice.family;
     final currentUserId = profile?.uid ?? '';
     final email = profile?.email ?? '';
     final displayName = (profile?.displayName?.isNotEmpty == true)
         ? profile!.displayName!
-        : (email.isNotEmpty ? email.split('@').first : 'User');
+        : (email.isNotEmpty
+            ? email.split('@').first
+            : context.l10n.defaultUserFallback);
     final isCreator = family != null && family.ownerId == currentUserId;
 
-    final rawMembers = familyMembersAsync.value ?? [];
-    final membersList = _controller.buildSortedMembersList(
-      rawMembers: rawMembers,
-      family: family,
-      currentUserProfile: profile,
-      currentAvatarIndex: _controller.selectedPresetAvatar,
-    );
-
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        return Scaffold(
-          backgroundColor: AppColors.background,
-          body: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppSpacing.maxContentWidth,
-              ),
-              child: CustomScrollView(
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSpacing.maxContentWidth,
+          ),
+          child: CustomScrollView(
             scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
             physics: const SnappyBouncingScrollPhysics(),
             slivers: [
@@ -105,22 +171,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   delegate: SliverChildListDelegate([
                     // 1. Верхний блок профиля пользователя
                     RepaintBoundary(
-                      child: SettingsProfileCard(
+                      child: _SettingsProfileSection(
                         controller: _controller,
                         displayName: displayName,
                         email: email,
                         isCreator: isCreator,
                         userId: currentUserId,
+                        onDeleteAccount: _handleDeleteAccount,
                       ),
                     ),
 
                     const SizedBox(height: 18),
 
-                    // 2. Блок семьи
+                    // 2. Блок семьи с изолированной подпиской на участников
                     RepaintBoundary(
-                      child: SettingsFamilyCard(
+                      child: _SettingsFamilySection(
                         family: family,
-                        membersList: membersList,
+                        profile: profile,
                         currentUserId: currentUserId,
                         isCreator: isCreator,
                         controller: _controller,
@@ -161,7 +228,189 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
     );
-  },
-);
+  }
+}
+
+class _SettingsProfileSection extends StatefulWidget {
+  const _SettingsProfileSection({
+    required this.controller,
+    required this.displayName,
+    required this.email,
+    required this.isCreator,
+    required this.userId,
+    this.onDeleteAccount,
+  });
+
+  final SettingsController controller;
+  final String displayName;
+  final String email;
+  final bool isCreator;
+  final String userId;
+  final VoidCallback? onDeleteAccount;
+
+  @override
+  State<_SettingsProfileSection> createState() =>
+      _SettingsProfileSectionState();
+}
+
+class _SettingsProfileSectionState extends State<_SettingsProfileSection> {
+  late (int, String?, File?, bool) _avatarState;
+
+  (int, String?, File?, bool) _readAvatarState() => (
+        widget.controller.selectedPresetAvatar,
+        widget.controller.customAvatarUrl,
+        widget.controller.customAvatarFile,
+        widget.controller.isUploadingAvatar,
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    _avatarState = _readAvatarState();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SettingsProfileSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      _avatarState = _readAvatarState();
+      widget.controller.addListener(_onControllerChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    final next = _readAvatarState();
+    if (next != _avatarState && mounted) {
+      setState(() => _avatarState = next);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsProfileCard(
+      controller: widget.controller,
+      displayName: widget.displayName,
+      email: widget.email,
+      isCreator: widget.isCreator,
+      userId: widget.userId,
+      onDeleteAccount: widget.onDeleteAccount,
+    );
+  }
+}
+
+class _SettingsFamilySection extends ConsumerStatefulWidget {
+  const _SettingsFamilySection({
+    required this.family,
+    required this.profile,
+    required this.currentUserId,
+    required this.isCreator,
+    required this.controller,
+  });
+
+  final Family? family;
+  final UserProfile? profile;
+  final String currentUserId;
+  final bool isCreator;
+  final SettingsController controller;
+
+  @override
+  ConsumerState<_SettingsFamilySection> createState() =>
+      _SettingsFamilySectionState();
+}
+
+class _SettingsFamilySectionState extends ConsumerState<_SettingsFamilySection> {
+  late (int, String?, File?) _avatarState;
+  List<Map<String, dynamic>> _cachedRawMembers = const [];
+  Family? _cachedFamily;
+  UserProfile? _cachedProfile;
+  int? _cachedAvatarIndex;
+  String? _cachedCustomAvatarUrl;
+  List<Map<String, dynamic>> _sortedMembers = const [];
+
+  (int, String?, File?) _readAvatarState() => (
+        widget.controller.selectedPresetAvatar,
+        widget.controller.customAvatarUrl,
+        widget.controller.customAvatarFile,
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    _avatarState = _readAvatarState();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SettingsFamilySection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      _avatarState = _readAvatarState();
+      widget.controller.addListener(_onControllerChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    final next = _readAvatarState();
+    if (next != _avatarState && mounted) {
+      setState(() => _avatarState = next);
+    }
+  }
+
+  List<Map<String, dynamic>> _getSortedMembers(
+    List<Map<String, dynamic>> rawMembers,
+  ) {
+    final currentAvatarIndex = widget.controller.selectedPresetAvatar;
+    final currentAvatarUrl = widget.controller.customAvatarUrl;
+    if (listEquals(_cachedRawMembers, rawMembers) &&
+        _cachedFamily == widget.family &&
+        _cachedProfile == widget.profile &&
+        _cachedAvatarIndex == currentAvatarIndex &&
+        _cachedCustomAvatarUrl == currentAvatarUrl) {
+      return _sortedMembers;
+    }
+    _cachedRawMembers = rawMembers;
+    _cachedFamily = widget.family;
+    _cachedProfile = widget.profile;
+    _cachedAvatarIndex = currentAvatarIndex;
+    _cachedCustomAvatarUrl = currentAvatarUrl;
+    _sortedMembers = widget.controller.buildSortedMembersList(
+      rawMembers: rawMembers,
+      family: widget.family,
+      currentUserProfile: widget.profile,
+      currentAvatarIndex: currentAvatarIndex,
+    );
+    return _sortedMembers;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rawMembers = ref.watch(
+      familyMembersStreamProvider.select(
+        (async) => async.value ?? const <Map<String, dynamic>>[],
+      ),
+    );
+    final membersList = _getSortedMembers(rawMembers);
+    return SettingsFamilyCard(
+      family: widget.family,
+      membersList: membersList,
+      currentUserId: widget.currentUserId,
+      isCreator: widget.isCreator,
+      controller: widget.controller,
+    );
   }
 }

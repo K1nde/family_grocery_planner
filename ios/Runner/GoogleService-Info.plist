@@ -3,9 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>CLIENT_ID</key>
-	<string>58227914220-jptu863plc29g3ll4pql3qu7n0lt9548.apps.googleusercontent.com</string>
+	<string>58227914220-d4mqclbko7o3mghlrs06c9bf1una2qt3.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.58227914220-jptu863plc29g3ll4pql3qu7n0lt9548</string>
+	<string>com.googleusercontent.apps.58227914220-d4mqclbko7o3mghlrs06c9bf1una2qt3</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>58227914220-emb4dc9kqid95me7p4hstfv4070n95ed.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
 	<string>AIzaSyDx5upcuChmfRO6Mtd0wSPKRDEiaovQDg0</string>
 	<key>GCM_SENDER_ID</key>
@@ -13,7 +15,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.example.familyGroceryPlanner</string>
+	<string>com.sambask.app</string>
 	<key>PROJECT_ID</key>
 	<string>family-grocery-planner-d6c67</string>
 	<key>STORAGE_BUCKET</key>
@@ -29,6 +31,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:58227914220:ios:cf0513222787ced689bcc9</string>
+	<string>1:58227914220:ios:b5a122fb21bc661a89bcc9</string>
 </dict>
 </plist>

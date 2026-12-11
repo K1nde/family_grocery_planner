@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:family_grocery_planner/features/recipes/services/local_recipe_parser.dart';
 import 'package:family_grocery_planner/features/recipes/services/recipe_import_service.dart';
 import 'package:family_grocery_planner/l10n/app_localizations.dart';
 import 'package:family_grocery_planner/ui/components/chips/app_segmented_control.dart';
@@ -48,7 +49,10 @@ void main() {
 
     // Режим создания с рецептом
     CreateListResult? poppedResult;
-    final offlineService = RecipeImportService(isCloudAvailable: () => false);
+    final offlineService = RecipeImportService(
+      isCloudAvailable: () => false,
+      localParser: LocalRecipeParser(useIsolate: false),
+    );
 
     await tester.pumpWidget(
       _buildDialogApp(

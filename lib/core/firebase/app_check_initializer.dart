@@ -1,6 +1,8 @@
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/foundation.dart';
 
+import '../logging/app_logger.dart';
+
 /// Провайдер Firebase App Check, выбранный для текущей платформы и режима сборки.
 enum AppCheckTargetKind {
   androidDebug,
@@ -80,9 +82,10 @@ Future<bool> initializeAppCheck({
   );
 
   if (target == AppCheckTargetKind.unsupported) {
-    debugPrint(
+    AppLogger.info(
       'Firebase App Check skipped: unsupported configuration '
       '(isWeb=$effectiveWeb, platform=$effectivePlatform, debug=$effectiveDebug).',
+      tag: 'AppCheck',
     );
     return false;
   }
@@ -129,7 +132,12 @@ Future<bool> initializeAppCheck({
     await instance.setTokenAutoRefreshEnabled(true);
     return true;
   } catch (e, st) {
-    debugPrint('Firebase App Check activation skipped: $e\n$st');
+    AppLogger.warning(
+      'Firebase App Check activation skipped',
+      tag: 'AppCheck',
+      error: e,
+      stackTrace: st,
+    );
     return false;
   }
 }

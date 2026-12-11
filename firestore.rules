@@ -14,6 +14,10 @@ service cloud.firestore {
     // Document ID: sha256("ip:" + ip)
     // Access: Server-only (Cloud Functions Admin SDK). Client access denied.
     //
+    // Collection: family_join_limits
+    // Document ID: rate-limit key (e.g. family_join:<uid>)
+    // Access: Server-only (Cloud Functions Admin SDK rate-limit counters). Client access denied.
+    //
     // Collection: registered_emails
     // Document ID: email
     // Access: Server-only / legacy. Client access denied.
@@ -31,7 +35,17 @@ service cloud.firestore {
     //   - familyId: string | null (optional, <= 128 chars; null/absent on create)
     //   - avatarIndex: int | null (optional, 0..100)
     //   - photoUrl: string | null (optional, <= 2048 chars, http/https URL)
+    //   - notificationPrefs: map | null (optional, keys in ['itemAdded', 'itemDeleted', 'itemEdited', 'itemStatusChanged', 'userJoined'], values bool)
+    //   - preferredLocale: string | null (optional, in ['en', 'ru'])
     //   - createdAt: timestamp | null (required timestamp on create, immutable)
+    //   - updatedAt: timestamp (required)
+    //
+    // Subcollection: users/{userId}/fcm_tokens/{tokenId}
+    // Access: Strictly owner-only (family members cannot read or modify).
+    // Fields:
+    //   - token: string (required, 1..512 chars)
+    //   - platform: string (required, in ['ios', 'android', 'macos', 'web', 'other'])
+    //   - locale: string (required, 2..16 chars)
     //   - updatedAt: timestamp (required)
     //
     // Collection: family_invites
@@ -65,6 +79,10 @@ service cloud.firestore {
     //   - createdBy: string (required on create, <= 128 chars, immutable)
     //   - isDone: bool (optional)
     //   - isArchived: bool (optional)
+    //   - totalItems: int | null (optional, 0..100000)
+    //   - purchasedItems: int | null (optional, 0..100000)
+    //   - totalCost: number | null (optional, 0..1000000000)
+    //   - authorAvatarIndices: list | null (optional, <= 50 items)
     //   - createdAt: timestamp (required on create, immutable)
     //   - updatedAt: timestamp (required)
     //
@@ -87,16 +105,31 @@ service cloud.firestore {
     //   - isDone: bool (required)
     //   - addedBy: string (required on create, <= 100 chars)
     //   - authorAvatarIndex: int | null (optional, 0..100)
-    //   - imageUrl: string | null (optional, <= 2048 chars)
+    //   - imageUrl: string | null (optional, <= 2048 chars, http/https URL)
     //   - createdAt: timestamp (required on create, immutable)
     //   - updatedAt: timestamp (required on create)
     //
     // Subcollection: families/{familyId}/transactions/{transactionId}
     // Fields:
     //   - id: string (required, == transactionId, immutable)
+    //   - itemId: string | null (optional, <= 128 chars)
     //   - familyId: string (optional, == familyId, immutable)
+    //   - listId: string | null (optional, <= 128 chars)
+    //   - name: string | null (optional, <= 200 chars)
+    //   - brand: string | null (optional, <= 150 chars)
+    //   - size: string | null (optional, <= 100 chars)
+    //   - quantity: int (optional, 0..100000)
+    //   - storeKey: string | null (optional, <= 100 chars)
+    //   - estimatedPrice: number | null (optional, 0..10000000)
+    //   - currency: string | null (optional, <= 10 chars)
+    //   - addedBy: string | null (optional, <= 100 chars)
+    //   - authorAvatarIndex: int | null (optional, 0..100)
+    //   - tagId: string | null (optional, <= 128 chars)
+    //   - tagName: string | null (optional, <= 32 chars)
+    //   - tagColor: int | null (optional)
+    //   - purchasedAt: timestamp | null (optional)
     //   - createdAt: timestamp (required, immutable)
-    //   - (max 30 keys total to prevent payload abuse)
+    //   - updatedAt: timestamp | null (optional)
     //
     // Subcollection: families/{familyId}/activities/{activityId}
     // Fields:
@@ -106,6 +139,7 @@ service cloud.firestore {
     //   - authorName: string (required, <= 100 chars)
     //   - authorAvatarIndex: int (required, 0..100)
     //   - type: string (required, enum)
+    //   - listId: string | null (optional, <= 128 chars)
     //   - itemId: string | null (optional, <= 128 chars)
     //   - itemTitle: string | null (optional, <= 200 chars)
     //   - details: string | null (optional, <= 200 chars)
@@ -119,7 +153,7 @@ service cloud.firestore {
     //   - quantity: string | null (optional, <= 100 chars)
     //   - suggestedStore: string (required, in ['walmart', 'kroger', 'other'])
     //   - estimatedPrice: number | null (optional, 0..10000000)
-    //   - imageUrl: string | null (optional, <= 2048 chars)
+    //   - imageUrl: string | null (optional, <= 2048 chars, http/https URL)
     //   - category: string | null (optional, <= 500 chars)
     //   - source: string (required, 1..60 chars)
     //   - updatedAt: timestamp (required)
@@ -185,40 +219,86 @@ service cloud.firestore {
               data[field].size() <= maxLen);
     }
 
-    function familyExists(familyId) {
-      return familyId is string &&
-             familyId.size() > 0 &&
-             exists(/databases/$(database)/documents/families/$(familyId));
+    function isValidOptionalNullableHttpUrl(data, field, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             data[field] == '' ||
+             (isValidUrl(data[field]) &&
+              data[field].size() <= maxLen);
     }
 
-    function getFamilyData(familyId) {
-      return get(/databases/$(database)/documents/families/$(familyId)).data;
+    function isFamilyMemberData(data) {
+      return ('memberIds' in data &&
+              data.memberIds is list &&
+              request.auth.uid in data.memberIds) ||
+             ('ownerId' in data &&
+              data.ownerId == request.auth.uid);
+    }
+
+    function isFamilyOwnerData(data) {
+      return 'ownerId' in data &&
+             data.ownerId == request.auth.uid;
+    }
+
+    function isFamilyDocMember(familyId) {
+      let familyDoc = get(/databases/$(database)/documents/families/$(familyId));
+      return familyDoc != null && isFamilyMemberData(familyDoc.data);
+    }
+
+    function isFamilyDocMemberAfter(familyId) {
+      let familyDoc = getAfter(/databases/$(database)/documents/families/$(familyId));
+      return familyDoc != null && isFamilyMemberData(familyDoc.data);
+    }
+
+    function isFamilyDocOwner(familyId) {
+      let familyDoc = get(/databases/$(database)/documents/families/$(familyId));
+      return familyDoc != null && isFamilyOwnerData(familyDoc.data);
     }
 
     // Членство определяется СТРОГО по документу семьи /families/{familyId},
     // никогда не доверяя users/{uid}.familyId.
     function isFamilyMember(familyId) {
       return isSignedIn() &&
-             familyExists(familyId) &&
-             (
-               ('memberIds' in getFamilyData(familyId) &&
-                getFamilyData(familyId).memberIds is list &&
-                request.auth.uid in getFamilyData(familyId).memberIds) ||
-               ('ownerId' in getFamilyData(familyId) &&
-                getFamilyData(familyId).ownerId == request.auth.uid)
-             );
+             familyId is string &&
+             familyId.size() > 0 &&
+             isFamilyDocMember(familyId);
     }
 
     function isFamilyOwner(familyId) {
       return isSignedIn() &&
-             familyExists(familyId) &&
-             'ownerId' in getFamilyData(familyId) &&
-             getFamilyData(familyId).ownerId == request.auth.uid;
+             familyId is string &&
+             familyId.size() > 0 &&
+             isFamilyDocOwner(familyId);
+    }
+
+    function isValidCreatedFamilyForInvite(familyId, inviteCode) {
+      let familyAfter = getAfter(/databases/$(database)/documents/families/$(familyId));
+      return familyAfter != null &&
+             'ownerId' in familyAfter.data &&
+             familyAfter.data.ownerId == request.auth.uid &&
+             'inviteCode' in familyAfter.data &&
+             familyAfter.data.inviteCode == inviteCode;
     }
 
     // ===============================================================
     // Domain Validators
     // ===============================================================
+
+    function isValidNotificationPrefs(prefs) {
+      return prefs is map &&
+             prefs.keys().hasOnly([
+               'itemAdded',
+               'itemDeleted',
+               'itemEdited',
+               'itemStatusChanged',
+               'userJoined'
+             ]) &&
+             (!('itemAdded' in prefs) || prefs.itemAdded is bool) &&
+             (!('itemDeleted' in prefs) || prefs.itemDeleted is bool) &&
+             (!('itemEdited' in prefs) || prefs.itemEdited is bool) &&
+             (!('itemStatusChanged' in prefs) || prefs.itemStatusChanged is bool) &&
+             (!('userJoined' in prefs) || prefs.userJoined is bool);
+    }
 
     function isValidUser(data, userId) {
       return data.keys().hasAll(['email', 'updatedAt']) &&
@@ -229,6 +309,8 @@ service cloud.firestore {
                'familyId',
                'avatarIndex',
                'photoUrl',
+               'notificationPrefs',
+               'preferredLocale',
                'createdAt',
                'updatedAt'
              ]) &&
@@ -252,9 +334,30 @@ service cloud.firestore {
               (data.photoUrl is string &&
                data.photoUrl.size() <= 2048 &&
                (data.photoUrl.size() == 0 || isValidUrl(data.photoUrl)))) &&
+             (!('notificationPrefs' in data) ||
+              data.notificationPrefs == null ||
+              isValidNotificationPrefs(data.notificationPrefs)) &&
+             (!('preferredLocale' in data) ||
+              data.preferredLocale == null ||
+              (data.preferredLocale is string &&
+               data.preferredLocale in ['en', 'ru'])) &&
              (!('createdAt' in data) ||
               data.createdAt == null ||
               data.createdAt is timestamp) &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidFcmToken(data) {
+      return data.keys().hasAll(['token', 'platform', 'locale', 'updatedAt']) &&
+             data.keys().hasOnly(['token', 'platform', 'locale', 'updatedAt']) &&
+             data.token is string &&
+             data.token.size() >= 1 &&
+             data.token.size() <= 512 &&
+             data.platform is string &&
+             data.platform in ['ios', 'android', 'macos', 'web', 'other'] &&
+             data.locale is string &&
+             data.locale.size() >= 2 &&
+             data.locale.size() <= 16 &&
              data.updatedAt is timestamp;
     }
 
@@ -338,6 +441,10 @@ service cloud.firestore {
                'createdBy',
                'isDone',
                'isArchived',
+               'totalItems',
+               'purchasedItems',
+               'totalCost',
+               'authorAvatarIndices',
                'createdAt',
                'updatedAt'
              ]) &&
@@ -357,6 +464,25 @@ service cloud.firestore {
               (data.createdBy is string && data.createdBy.size() <= 128)) &&
              (!('isDone' in data) || data.isDone is bool) &&
              (!('isArchived' in data) || data.isArchived is bool) &&
+             (!('totalItems' in data) ||
+              data.totalItems == null ||
+              (data.totalItems is int &&
+               data.totalItems >= 0 &&
+               data.totalItems <= 100000)) &&
+             (!('purchasedItems' in data) ||
+              data.purchasedItems == null ||
+              (data.purchasedItems is int &&
+               data.purchasedItems >= 0 &&
+               data.purchasedItems <= 100000)) &&
+             (!('totalCost' in data) ||
+              data.totalCost == null ||
+              (data.totalCost is number &&
+               data.totalCost >= 0 &&
+               data.totalCost <= 1000000000)) &&
+             (!('authorAvatarIndices' in data) ||
+              data.authorAvatarIndices == null ||
+              (data.authorAvatarIndices is list &&
+               data.authorAvatarIndices.size() <= 50)) &&
              (!('createdAt' in data) || data.createdAt is timestamp) &&
              data.updatedAt is timestamp;
     }
@@ -430,21 +556,74 @@ service cloud.firestore {
               (data.authorAvatarIndex is int &&
                data.authorAvatarIndex >= 0 &&
                data.authorAvatarIndex <= 100)) &&
-             isValidOptionalNullableString(data, 'imageUrl', 0, 2048) &&
+             isValidOptionalNullableHttpUrl(data, 'imageUrl', 2048) &&
              (!('createdAt' in data) || data.createdAt is timestamp) &&
              (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidTransaction(data, familyId, transactionId) {
       return data.keys().hasAll(['id', 'createdAt']) &&
-             data.keys().size() <= 30 &&
+             data.keys().hasOnly([
+               'id',
+               'itemId',
+               'familyId',
+               'listId',
+               'name',
+               'brand',
+               'size',
+               'quantity',
+               'storeKey',
+               'estimatedPrice',
+               'currency',
+               'addedBy',
+               'authorAvatarIndex',
+               'tagId',
+               'tagName',
+               'tagColor',
+               'purchasedAt',
+               'createdAt',
+               'updatedAt'
+             ]) &&
              data.id is string &&
              data.id == transactionId &&
              data.id.size() > 0 &&
              data.id.size() <= 128 &&
+             isValidOptionalNullableString(data, 'itemId', 0, 128) &&
              (!('familyId' in data) ||
               (data.familyId is string && data.familyId == familyId)) &&
-             data.createdAt is timestamp;
+             isValidOptionalNullableString(data, 'listId', 0, 128) &&
+             isValidOptionalNullableString(data, 'name', 0, 200) &&
+             isValidOptionalNullableString(data, 'brand', 0, 150) &&
+             isValidOptionalNullableString(data, 'size', 0, 100) &&
+             (!('quantity' in data) ||
+              (data.quantity is int &&
+               data.quantity >= 0 &&
+               data.quantity <= 100000)) &&
+             isValidOptionalNullableString(data, 'storeKey', 0, 100) &&
+             (!('estimatedPrice' in data) ||
+              data.estimatedPrice == null ||
+              (data.estimatedPrice is number &&
+               data.estimatedPrice >= 0 &&
+               data.estimatedPrice <= 10000000)) &&
+             isValidOptionalNullableString(data, 'currency', 0, 10) &&
+             isValidOptionalNullableString(data, 'addedBy', 0, 100) &&
+             (!('authorAvatarIndex' in data) ||
+              data.authorAvatarIndex == null ||
+              (data.authorAvatarIndex is int &&
+               data.authorAvatarIndex >= 0 &&
+               data.authorAvatarIndex <= 100)) &&
+             isValidOptionalNullableString(data, 'tagId', 0, 128) &&
+             isValidOptionalNullableString(data, 'tagName', 0, 32) &&
+             (!('tagColor' in data) ||
+              data.tagColor == null ||
+              data.tagColor is int) &&
+             (!('purchasedAt' in data) ||
+              data.purchasedAt == null ||
+              data.purchasedAt is timestamp) &&
+             data.createdAt is timestamp &&
+             (!('updatedAt' in data) ||
+              data.updatedAt == null ||
+              data.updatedAt is timestamp);
     }
 
     function isValidActivity(data, familyId, activityId) {
@@ -471,6 +650,7 @@ service cloud.firestore {
                'authorName',
                'authorAvatarIndex',
                'type',
+               'listId',
                'itemId',
                'itemTitle',
                'details',
@@ -491,6 +671,7 @@ service cloud.firestore {
              data.authorAvatarIndex >= 0 &&
              data.authorAvatarIndex <= 100 &&
              data.type in validTypes &&
+             isValidOptionalNullableString(data, 'listId', 1, 128) &&
              isValidOptionalNullableString(data, 'itemId', 0, 128) &&
              isValidOptionalNullableString(data, 'itemTitle', 0, 200) &&
              isValidOptionalNullableString(data, 'details', 0, 200) &&
@@ -534,7 +715,7 @@ service cloud.firestore {
               (data.estimatedPrice is number &&
                data.estimatedPrice >= 0 &&
                data.estimatedPrice <= 10000000)) &&
-             isValidOptionalNullableString(data, 'imageUrl', 0, 2048) &&
+             isValidOptionalNullableHttpUrl(data, 'imageUrl', 2048) &&
              isValidOptionalNullableString(data, 'category', 0, 500) &&
              data.source is string &&
              data.source.size() > 0 &&
@@ -553,6 +734,13 @@ service cloud.firestore {
     // КОЛЛЕКЦИЯ: email_verification_limits (Счетчики лимитов запросов кодов)
     // =========================================================
     match /email_verification_limits/{docId} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // КОЛЛЕКЦИЯ: family_join_limits (Счетчики лимитов попыток вступления в семью)
+    // =========================================================
+    match /family_join_limits/{docId} {
       allow read, write: if false;
     }
 
@@ -617,7 +805,10 @@ service cloud.firestore {
              request.resource.data.familyId == resource.data.familyId) ||
             (
               request.resource.data.familyId is string &&
-              isFamilyMember(request.resource.data.familyId)
+              (
+                isFamilyMember(request.resource.data.familyId) ||
+                isFamilyDocMemberAfter(request.resource.data.familyId)
+              )
             )
           )
         ) ||
@@ -633,18 +824,36 @@ service cloud.firestore {
       );
 
       allow delete: if isOwner(userId);
+
+      // ─────────────────────────────────────────────────────────
+      // ПОДКОЛЛЕКЦИЯ: fcm_tokens (Токены push-уведомлений пользователя)
+      // Доступ строго только владельцу (участники семьи не должны видеть или
+      // изменять FCM-токены других членов семьи).
+      // ─────────────────────────────────────────────────────────
+      match /fcm_tokens/{tokenId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+                              tokenId.size() >= 1 &&
+                              tokenId.size() <= 128 &&
+                              isValidFcmToken(request.resource.data);
+      }
     }
 
     // =========================================================
     // КОЛЛЕКЦИЯ: family_invites (Индекс приглашений в семью)
     // =========================================================
     match /family_invites/{inviteCode} {
-      // Точечное чтение по коду приглашения без возможности выгрузки списка всех кодов.
-      allow get: if isSignedIn();
+      // Чтение разрешено только владельцу приглашения/семьи (незнакомцы не могут перебирать коды).
+      allow get: if isSignedIn() &&
+                    resource != null && (
+                      ('ownerId' in resource.data && resource.data.ownerId == request.auth.uid) ||
+                      ('familyId' in resource.data && isFamilyOwner(resource.data.familyId))
+                    );
       allow list: if false;
 
       allow create: if isSignedIn() &&
-                       isValidFamilyInvite(request.resource.data, inviteCode);
+                       isValidFamilyInvite(request.resource.data, inviteCode) &&
+                       isValidCreatedFamilyForInvite(request.resource.data.familyId, inviteCode);
 
       allow update: if false;
 
@@ -675,7 +884,8 @@ service cloud.firestore {
           request.resource.data.memberIds.hasAll(resource.data.memberIds.removeAll([request.auth.uid])) &&
           request.resource.data.memberIds.size() == resource.data.memberIds.removeAll([request.auth.uid]).size();
 
-        return isFamilyMember(familyId) &&
+        return isSignedIn() &&
+               isFamilyMemberData(resource.data) &&
                areImmutableFieldsUnchanged(['inviteCode', 'createdAt', 'shoppingListId']) &&
                (
                  ownerUnchanged ||
@@ -688,19 +898,10 @@ service cloud.firestore {
                );
       }
 
-      function isValidJoinByInvite() {
-        return isSignedIn() &&
-               !(request.auth.uid in resource.data.memberIds) &&
-               resource.data.ownerId != request.auth.uid &&
-               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'updatedAt']) &&
-               request.resource.data.memberIds is list &&
-               request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
-               request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1 &&
-               request.auth.uid in request.resource.data.memberIds;
-      }
-
       // Точечное чтение доступно только участникам семьи; перебор семей запрещён.
-      allow get: if isFamilyMember(familyId);
+      allow get: if isSignedIn() &&
+                    resource != null &&
+                    isFamilyMemberData(resource.data);
       allow list: if false;
 
       allow create: if isSignedIn() &&
@@ -708,14 +909,13 @@ service cloud.firestore {
                        request.resource.data.ownerId == request.auth.uid &&
                        request.resource.data.memberIds == [request.auth.uid];
 
-      allow update: if isValidFamily(request.resource.data) &&
+      allow update: if isSignedIn() &&
+                       isValidFamily(request.resource.data) &&
                        'ownerId' in resource.data &&
                        resource.data.ownerId is string &&
                        'memberIds' in resource.data &&
-                       resource.data.memberIds is list && (
-        isValidFamilyMemberUpdate() ||
-        isValidJoinByInvite()
-      );
+                       resource.data.memberIds is list &&
+                       isValidFamilyMemberUpdate();
 
       allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
 
@@ -782,9 +982,17 @@ service cloud.firestore {
                          isValidActivity(request.resource.data, familyId, activityId) &&
                          request.resource.data.authorId == request.auth.uid;
         allow update: if isFamilyMember(familyId) &&
+                         (
+                           ('authorId' in resource.data && resource.data.authorId == request.auth.uid) ||
+                           isFamilyOwner(familyId)
+                         ) &&
                          isValidActivity(request.resource.data, familyId, activityId) &&
                          areImmutableFieldsUnchanged(['id', 'familyId', 'authorId', 'createdAt']);
-        allow delete: if isFamilyMember(familyId);
+        allow delete: if isFamilyMember(familyId) &&
+                         (
+                           ('authorId' in resource.data && resource.data.authorId == request.auth.uid) ||
+                           isFamilyOwner(familyId)
+                         );
       }
 
       // ─────────────────────────────────────────────────────────

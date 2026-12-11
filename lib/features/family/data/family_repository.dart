@@ -1,18 +1,41 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 import '../../../core/utils/string_utils.dart';
 
 import '../../../models/family.dart';
 import '../domain/family_exceptions.dart';
 
+/// Вызов серверной Cloud Function для операций семьи: (имя, payload) -> ответ.
+typedef FamilyCloudCaller = Future<Map<String, dynamic>> Function(
+  String name,
+  Map<String, dynamic> data,
+);
+
 class FamilyRepository {
-  FamilyRepository({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+  FamilyRepository({
+    FirebaseFirestore? firestore,
+    FamilyCloudCaller? cloudCaller,
+  })  : _firestore = firestore ?? FirebaseFirestore.instance,
+        _cloudCaller = cloudCaller ?? _defaultCloudCaller;
 
   final FirebaseFirestore _firestore;
+  final FamilyCloudCaller _cloudCaller;
 
   static const String _collection = 'families';
   static const String _invitesCollection = 'family_invites';
+  static final RegExp _inviteCodePattern = RegExp(r'^[A-Z0-9]{6}$');
+
+  static Future<Map<String, dynamic>> _defaultCloudCaller(
+    String name,
+    Map<String, dynamic> data,
+  ) async {
+    final result = await FirebaseFunctions.instanceFor(region: 'us-central1')
+        .httpsCallable(name)
+        .call<Object?>(data);
+    final raw = result.data;
+    return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+  }
 
   /// Максимальная длина названия семьи (чтобы не ломать шапку настроек).
   static const int maxFamilyNameLength = 30;
@@ -32,13 +55,15 @@ class FamilyRepository {
   CollectionReference<Map<String, dynamic>> get _invitesCol =>
       _firestore.collection(_invitesCollection);
 
-  /// Создаёт семью и индекс приглашения в `family_invites/{inviteCode}`.
+  /// Создаёт семью, индекс приглашения в `family_invites/{inviteCode}`
+  /// и (при [linkOwnerToFamily] == true) атомарно привязывает `users/{ownerId}` в одном batch.
   Future<Family> createFamily(
     String name,
     String ownerId, {
     List<String> initialStores = const [],
     List<String> initialTags = const [],
     String? currency,
+    bool linkOwnerToFamily = false,
   }) async {
     final now = FieldValue.serverTimestamp();
     final docRef = _col.doc();
@@ -79,6 +104,12 @@ class FamilyRepository {
       'ownerId': ownerId,
       'createdAt': now,
     });
+    if (linkOwnerToFamily) {
+      batch.update(_firestore.collection('users').doc(ownerId), {
+        'familyId': familyId,
+        'updatedAt': now,
+      });
+    }
     await batch.commit();
     return family;
   }
@@ -91,98 +122,54 @@ class FamilyRepository {
     });
   }
 
-  /// Находит семью по invite code (через индекс `family_invites`, с legacy-фоллбэком).
-  Future<Family> getFamilyByInviteCode(String code) async {
-    final cleanCode = code.trim().toUpperCase();
-    if (cleanCode.length != 6) {
-      throw const InvalidInviteCodeException();
-    }
-
-    final inviteSnap = await _invitesCol.doc(cleanCode).get();
-    if (inviteSnap.exists && inviteSnap.data() != null) {
-      final familyId = inviteSnap.data()!['familyId'] as String?;
-      if (familyId == null || familyId.isEmpty) {
-        throw const FamilyNotFoundException();
-      }
-      final doc = await _col.doc(familyId).get();
-      if (!doc.exists || doc.data() == null) {
-        throw const FamilyNotFoundException();
-      }
-      return Family.fromMap(doc.id, doc.data()!);
-    }
-
-    // Fallback для старых семей до создания индекса family_invites.
-    try {
-      final snapshot = await _col
-          .where('inviteCode', isEqualTo: cleanCode)
-          .limit(1)
-          .get();
-
-      if (snapshot.docs.isEmpty) {
-        throw const FamilyNotFoundException();
-      }
-
-      final doc = snapshot.docs.first;
-      return Family.fromMap(doc.id, doc.data());
-    } on FirebaseException catch (e) {
-      if (e.code == 'permission-denied') {
-        throw const FamilyNotFoundException();
-      }
-      rethrow;
-    }
-  }
-
-  /// Присоединяет пользователя к семье по invite code и возвращает объект [Family].
+  /// Присоединяет пользователя к семье через серверную функцию `joinFamilyByInvite`
+  /// и возвращает объект [Family].
   Future<Family> joinFamilyByInviteCode(String code, String userId) async {
     final cleanCode = code.trim().toUpperCase();
-    if (cleanCode.length != 6) {
+    if (!_inviteCodePattern.hasMatch(cleanCode)) {
       throw const InvalidInviteCodeException();
     }
 
-    final inviteSnap = await _invitesCol.doc(cleanCode).get();
-    if (inviteSnap.exists && inviteSnap.data() != null) {
-      final familyId = inviteSnap.data()!['familyId'] as String?;
-      if (familyId == null || familyId.isEmpty) {
+    final Map<String, dynamic> response;
+    try {
+      response = await _cloudCaller('joinFamilyByInvite', {'code': cleanCode});
+    } on FirebaseFunctionsException catch (e) {
+      final reason =
+          e.details is Map ? (e.details as Map)['reason']?.toString() : null;
+      switch (reason) {
+        case 'invalid-invite-code':
+          throw const InvalidInviteCodeException();
+        case 'family-not-found':
+          throw const FamilyNotFoundException();
+        case 'already-member':
+          throw const AlreadyMemberException();
+        case 'family-full':
+          throw const FamilyFullException();
+        case 'too-many-requests':
+          throw const TooManyJoinAttemptsException();
+      }
+      if (e.code == 'not-found') {
         throw const FamilyNotFoundException();
       }
-
-      // Если пользователь уже в семье — чтение пройдёт; если нет — ожидаем permission-denied
-      // при включённых строгих правилах чтения `families`.
-      try {
-        final existingSnap = await _col.doc(familyId).get();
-        if (existingSnap.exists && existingSnap.data() != null) {
-          final existing = Family.fromMap(existingSnap.id, existingSnap.data()!);
-          if (existing.memberIds.contains(userId)) {
-            throw const AlreadyMemberException();
-          }
-        }
-      } on FirebaseException catch (e) {
-        if (e.code != 'permission-denied') rethrow;
+      if (e.code == 'already-exists') {
+        throw const AlreadyMemberException();
       }
-
-      await _col.doc(familyId).update({
-        'memberIds': FieldValue.arrayUnion([userId]),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-
-      final joinedSnap = await _col.doc(familyId).get();
-      if (!joinedSnap.exists || joinedSnap.data() == null) {
-        throw const FamilyNotFoundException();
+      if (e.code == 'resource-exhausted') {
+        throw const TooManyJoinAttemptsException();
       }
-      return Family.fromMap(joinedSnap.id, joinedSnap.data()!);
+      throw FamilyJoinFailedException(e.message ?? e.code);
     }
 
-    // Fallback для старых семей без записи в family_invites.
-    final family = await getFamilyByInviteCode(cleanCode);
-    if (family.memberIds.contains(userId)) {
-      throw const AlreadyMemberException();
+    final familyId = response['familyId'] as String?;
+    if (familyId == null || familyId.isEmpty) {
+      throw const FamilyNotFoundException();
     }
 
-    await _col.doc(family.id).update({
-      'memberIds': FieldValue.arrayUnion([userId]),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-    return family.copyWith(memberIds: [...family.memberIds, userId]);
+    final joinedSnap = await _col.doc(familyId).get();
+    if (!joinedSnap.exists || joinedSnap.data() == null) {
+      throw const FamilyNotFoundException();
+    }
+    return Family.fromMap(joinedSnap.id, joinedSnap.data()!);
   }
 
   /// Стрим семьи по id.
@@ -242,57 +229,64 @@ class FamilyRepository {
     bool clearUserFamilyId = true,
   }) async {
     final familyRef = _col.doc(familyId);
-    final familySnap = await familyRef.get();
-    final batch = _firestore.batch();
+    final userRef = _firestore.collection('users').doc(userId);
 
-    if (familySnap.exists && familySnap.data() != null) {
-      final family = Family.fromMap(familySnap.id, familySnap.data()!);
-      final remainingMembers =
-          family.memberIds.where((id) => id != userId).toList();
+    await _firestore.runTransaction((transaction) async {
+      final familySnap = await transaction.get(familyRef);
+      var shouldDeleteFamily = false;
+      DocumentReference<Map<String, dynamic>>? inviteRefToDelete;
+      Map<String, dynamic>? familyUpdates;
 
-      if (remainingMembers.isEmpty) {
-        batch.delete(familyRef);
-        final cleanInviteCode = family.inviteCode.trim().toUpperCase();
-        if (cleanInviteCode.isNotEmpty) {
-          // Для старых семей индекс family_invites может отсутствовать (или
-          // правила ещё не задеплоены): удаление несуществующего/недоступного
-          // документа в одном batch отклонит всю операцию выхода на сервере.
-          var inviteExists = false;
-          try {
-            final inviteSnap = await _invitesCol.doc(cleanInviteCode).get();
-            inviteExists = inviteSnap.exists;
-          } on FirebaseException catch (e) {
-            if (e.code != 'permission-denied') rethrow;
+      if (familySnap.exists && familySnap.data() != null) {
+        final family = Family.fromMap(familySnap.id, familySnap.data()!);
+        final remainingMembers =
+            family.memberIds.where((id) => id != userId).toList();
+
+        if (remainingMembers.isEmpty) {
+          shouldDeleteFamily = true;
+          final cleanInviteCode = family.inviteCode.trim().toUpperCase();
+          if (cleanInviteCode.isNotEmpty) {
+            final inviteRef = _invitesCol.doc(cleanInviteCode);
+            var inviteExists = false;
+            try {
+              final inviteSnap = await transaction.get(inviteRef);
+              inviteExists = inviteSnap.exists;
+            } on FirebaseException catch (e) {
+              if (e.code != 'permission-denied') rethrow;
+            }
+            if (inviteExists) {
+              inviteRefToDelete = inviteRef;
+            }
           }
-          if (inviteExists) {
-            batch.delete(_invitesCol.doc(cleanInviteCode));
-          }
+        } else {
+          familyUpdates = <String, dynamic>{
+            'memberIds': remainingMembers,
+            'updatedAt': FieldValue.serverTimestamp(),
+            if (family.ownerId == userId) 'ownerId': remainingMembers.first,
+          };
         }
-      } else {
-        final updates = <String, dynamic>{
-          'memberIds': remainingMembers,
-          'updatedAt': FieldValue.serverTimestamp(),
-        };
-        if (family.ownerId == userId) {
-          updates['ownerId'] = remainingMembers.first;
-        }
-        batch.update(familyRef, updates);
       }
-    }
 
-    if (clearUserFamilyId) {
-      final userRef = _firestore.collection('users').doc(userId);
-      batch.set(
-        userRef,
-        {
-          'familyId': null,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
-    }
+      if (shouldDeleteFamily) {
+        transaction.delete(familyRef);
+        if (inviteRefToDelete != null) {
+          transaction.delete(inviteRefToDelete);
+        }
+      } else if (familyUpdates != null) {
+        transaction.update(familyRef, familyUpdates);
+      }
 
-    await batch.commit();
+      if (clearUserFamilyId) {
+        transaction.set(
+          userRef,
+          {
+            'familyId': null,
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true),
+        );
+      }
+    });
   }
 
   /// Обновляет список пользовательских магазинов семьи
@@ -333,6 +327,23 @@ class FamilyRepository {
       'name': normalizeFamilyName(newName),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  /// Перегенерирует код приглашения семьи через серверную Cloud Function (owner-only)
+  /// и атомарно обновляет индекс `family_invites`.
+  Future<String> rotateInviteCode(String familyId) async {
+    final trimmedId = familyId.trim();
+    if (trimmedId.isEmpty) {
+      throw ArgumentError.value(familyId, 'familyId', 'Family ID must not be empty');
+    }
+    final data = await _cloudCaller('rotateFamilyInviteCode', {
+      'familyId': trimmedId,
+    });
+    final nextCode = (data['inviteCode'] as String?)?.trim().toUpperCase() ?? '';
+    if (!_inviteCodePattern.hasMatch(nextCode)) {
+      throw StateError('Invalid rotated invite code returned by server');
+    }
+    return nextCode;
   }
 
   /// Генерирует 6-символьный invite code.

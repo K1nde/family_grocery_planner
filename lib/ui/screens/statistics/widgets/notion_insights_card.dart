@@ -4,8 +4,9 @@ import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../../core/utils/string_utils.dart';
 import '../../../../models/shopping_item.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 /// Блок смарт-инсайтов и аналитических подсказок в стиле Notion Callout.
 class NotionInsightsCard extends StatelessWidget {
@@ -22,6 +23,7 @@ class NotionInsightsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final currency = AppCurrencyScope.of(context);
     // 1. Поиск топ-3 самых дорогих купленных товаров
     final sortedByPrice = List<ShoppingItem>.from(purchasedItems)
@@ -39,10 +41,10 @@ class NotionInsightsCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        color: colors.surface,
+        borderRadius: AppRadius.mediumBorder,
         border: Border.all(
-          color: AppColors.outlineVariant,
+          color: colors.outlineVariant,
           width: 1.0,
         ),
       ),
@@ -57,23 +59,27 @@ class NotionInsightsCard extends StatelessWidget {
                 width: 26,
                 height: 26,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFBF3DB),
-                  borderRadius: BorderRadius.circular(6),
+                  color: colors.notionYellowBg,
+                  borderRadius: AppRadius.xsBorder,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.lightbulb_outline_rounded,
                   size: 15,
-                  color: Color(0xFFCB912F),
+                  color: colors.notionYellow,
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                context.l10n.statsInsightsTitle.toUpperCase(),
-                style: AppTextStyles.labelSmall.copyWith(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary,
-                  letterSpacing: 0.5,
+              Expanded(
+                child: Text(
+                  context.l10n.statsInsightsTitle.toUpperCase(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.labelSmall.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: colors.textSecondary,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
             ],
@@ -83,6 +89,7 @@ class NotionInsightsCard extends StatelessWidget {
           // Список инсайтов (спокойные минималистичные буллеты Notion)
           if (topPurchases.isNotEmpty) ...[
             _buildInsightRow(
+              colors: colors,
               icon: Icons.star_border_rounded,
               text: context.l10n.statsTopItemsInsight(
                 topPurchases
@@ -98,6 +105,7 @@ class NotionInsightsCard extends StatelessWidget {
 
           if (pendingItems.isNotEmpty) ...[
             _buildInsightRow(
+              colors: colors,
               icon: Icons.schedule_rounded,
               text: context.l10n.statsPlannedVsSpentInsight(
                 pendingItems.length,
@@ -109,6 +117,7 @@ class NotionInsightsCard extends StatelessWidget {
 
           if (avgPrice > 0) ...[
             _buildInsightRow(
+              colors: colors,
               icon: Icons.calculate_outlined,
               text: context.l10n.statsAverageReceiptInsight(
                 formatCurrencySmart(avgPrice, currency: currency),
@@ -118,6 +127,7 @@ class NotionInsightsCard extends StatelessWidget {
           ],
 
           _buildInsightRow(
+            colors: colors,
             icon: Icons.check_circle_outline_rounded,
             text: context.l10n.statsSavingsInsight,
           ),
@@ -127,6 +137,7 @@ class NotionInsightsCard extends StatelessWidget {
   }
 
   Widget _buildInsightRow({
+    required AppThemeColors colors,
     required IconData icon,
     required String text,
   }) {
@@ -138,7 +149,7 @@ class NotionInsightsCard extends StatelessWidget {
           child: Icon(
             icon,
             size: 13.5,
-            color: const Color(0xFF787774),
+            color: colors.textSecondary,
           ),
         ),
         const SizedBox(width: 8),
@@ -148,7 +159,7 @@ class NotionInsightsCard extends StatelessWidget {
             style: AppTextStyles.bodyPrimary.copyWith(
               fontSize: 12.5,
               height: 1.35,
-              color: AppColors.textPrimary,
+              color: colors.textPrimary,
             ),
           ),
         ),

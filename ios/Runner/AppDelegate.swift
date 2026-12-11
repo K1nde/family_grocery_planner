@@ -13,6 +13,26 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
+    let privacyChannel = FlutterMethodChannel(
+      name: "com.sambag.app/privacy",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    privacyChannel.setMethodCallHandler { call, result in
+      guard call.method == "setSecure" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let args = call.arguments as? [String: Any]
+      let secure = (args?["secure"] as? Bool) ?? false
+      DispatchQueue.main.async {
+        ScreenPrivacyState.isProtected = secure
+        if !secure {
+          SceneDelegate.removeAllPrivacyOverlays()
+        }
+        result(nil)
+      }
+    }
+
     let shareChannel = FlutterMethodChannel(
       name: "com.sambag.app/share",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
@@ -52,6 +72,33 @@ import UIKit
         presenter.present(activityVC, animated: true) {
           result(true)
         }
+      }
+    }
+
+    let settingsChannel = FlutterMethodChannel(
+      name: "com.sambag.app/settings",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    settingsChannel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "openAppSettings":
+        DispatchQueue.main.async {
+          guard
+            let url = URL(string: UIApplication.openSettingsURLString),
+            UIApplication.shared.canOpenURL(url)
+          else {
+            result(false)
+            return
+          }
+          UIApplication.shared.open(url, options: [:]) { success in
+            result(success)
+          }
+        }
+      case "getAppVersion":
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+        result(version ?? "")
+      default:
+        result(FlutterMethodNotImplemented)
       }
     }
   }

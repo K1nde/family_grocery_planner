@@ -1,8 +1,8 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/localization/locale_provider.dart';
+import '../../../../core/logging/app_logger.dart';
 import '../../../../core/utils/user_display_name.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../models/family.dart';
@@ -91,48 +91,67 @@ class CreateFamilyNotifier extends Notifier<CreateFamilyState> {
     }
 
     final repository = ref.read(familyRepositoryProvider);
+    final storesService = ref.read(storesServiceProvider);
+    final tagsService = ref.read(tagsServiceProvider);
+    final pendingInviteNotifier = ref.read(pendingInviteCodeProvider.notifier);
+    final selectedLocale = ref.read(localeProvider);
+    final selectedCurrencyCode = ref.read(currencyProvider).code;
     state = state.copyWith(isLoading: true, clearError: true);
 
+    final keepAliveLink = ref.keepAlive();
     try {
-      final selectedLocale = ref.read(localeProvider);
-      final initialStores = await ref
-          .read(storesServiceProvider)
-          .resolveDefaultStoreNames(locale: selectedLocale);
+      final initialStores = await storesService.resolveDefaultStoreNames(
+        locale: selectedLocale,
+      );
       final initialTags = TagsService.buildDefaultTags(
         locale: selectedLocale,
       ).map((t) => t.toJson()).toList();
-      final selectedCurrencyCode = ref.read(currencyProvider).code;
       final family = await repository.createFamily(
         name,
         userId,
         initialStores: initialStores,
         initialTags: initialTags,
         currency: selectedCurrencyCode,
+        linkOwnerToFamily: true,
       );
-      await repository.linkUserToFamily(userId, family.id);
-      await ref.read(storesServiceProvider).saveLocalCustomStores(initialStores);
-      await ref.read(tagsServiceProvider).saveLocalCustomTags(initialTags);
-      ref.invalidate(customStoresProvider);
-      ref.invalidate(customTagsProvider);
-      ref.invalidate(storeRenamesProvider);
-      await ref.read(pendingInviteCodeProvider.notifier).clear();
-      state = state.copyWith(isLoading: false, createdFamily: family);
+      await storesService.saveLocalCustomStores(initialStores);
+      await tagsService.saveLocalCustomTags(initialTags);
+      if (ref.mounted) {
+        await pendingInviteNotifier.clear();
+      }
+      if (ref.mounted) {
+        ref.invalidate(customStoresProvider);
+        ref.invalidate(customTagsProvider);
+        ref.invalidate(storeRenamesProvider);
+        state = state.copyWith(isLoading: false, createdFamily: family);
+      }
     } on FamilyRepositoryException catch (e) {
-      if (kDebugMode) {
-        debugPrint('❌ CreateFamily: $e');
-      }
-      state = state.copyWith(
-        isLoading: false,
-        error: FamilySetupErrorCode.createFailed,
+      AppLogger.error(
+        'CreateFamily failed',
+        tag: 'FamilySetup',
+        error: e,
       );
+      if (ref.mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          error: FamilySetupErrorCode.createFailed,
+        );
+      }
     } catch (e, stackTrace) {
-      if (kDebugMode) {
-        debugPrint('❌ CreateFamily: Unexpected error: $e\n$stackTrace');
-      }
-      state = state.copyWith(
-        isLoading: false,
-        error: FamilySetupErrorCode.unexpected,
+      AppLogger.error(
+        'CreateFamily unexpected error',
+        tag: 'FamilySetup',
+        error: e,
+        stackTrace: stackTrace,
       );
+      if (ref.mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          error: FamilySetupErrorCode.unexpected,
+        );
+      }
+    } finally {
+      keepAliveLink.close();
     }
   }
 }
@@ -186,84 +205,107 @@ class JoinFamilyNotifier extends Notifier<JoinFamilyState> {
     }
 
     final repository = ref.read(familyRepositoryProvider);
-    final previousFamilyId = ref.read(authStateProvider).value?.familyId;
+    final activityRepository = ref.read(familyActivityRepositoryProvider);
+    final storesService = ref.read(storesServiceProvider);
+    final tagsService = ref.read(tagsServiceProvider);
+    final barcodeCatalogService = ref.read(barcodeCatalogServiceProvider);
+    final userProfile = ref.read(authStateProvider).value;
+    final previousFamilyId = userProfile?.familyId;
     state = state.copyWith(isLoading: true, clearError: true);
 
+    final keepAliveLink = ref.keepAlive();
     try {
-      // 1. Добавляем пользователя в memberIds и получаем объект семьи за один поток
+      // 1. Серверная транзакция joinFamilyByInvite атомарно:
+      //    добавляет пользователя в целевую семью, выводит из прежней (с передачей
+      //    ownerId или удалением пустой семьи) и обновляет users/{uid}.familyId.
       final family = await repository.joinFamilyByInviteCode(code, userId);
 
-      // 2. Привязываем пользователя к новой семье и очищаем кеш прошлой семьи
-      await repository.linkUserToFamily(userId, family.id);
-      ref.read(activeShoppingListProvider.notifier).clear();
-      await ref.read(storesServiceProvider).clearLocalCache();
-      await ref.read(tagsServiceProvider).clearLocalCache();
-      ref.invalidate(storeRenamesProvider);
-      ref.invalidate(customStoresProvider);
-      ref.invalidate(customTagsProvider);
-
-      // 3. Аккуратно выводим пользователя из прежней семьи (с передачей прав ownerId)
+      // 2. Очищаем локальный кеш прошлой семьи
+      if (ref.mounted) {
+        ref.read(activeShoppingListProvider.notifier).clear();
+      }
+      await storesService.clearLocalCache();
+      await tagsService.clearLocalCache();
       if (previousFamilyId != null &&
           previousFamilyId.isNotEmpty &&
           previousFamilyId != family.id) {
-        try {
-          await repository.leaveFamily(
-            familyId: previousFamilyId,
-            userId: userId,
-            clearUserFamilyId: false,
-          );
-        } catch (e) {
-          if (kDebugMode) {
-            debugPrint('⚠️ JoinFamily: failed to leave previous family: $e');
-          }
-        }
+        await barcodeCatalogService.clearAllCaches();
+      }
+      if (ref.mounted) {
+        await ref.read(pendingInviteCodeProvider.notifier).clear();
+      }
+
+      if (ref.mounted) {
+        ref.invalidate(storeRenamesProvider);
+        ref.invalidate(customStoresProvider);
+        ref.invalidate(customTagsProvider);
       }
 
       // 4. Логируем событие для уведомлений семьи
       try {
-        final userProfile = ref.read(authStateProvider).value;
-        final memberName = resolveDisplayName(userProfile);
+        final effectiveProfile =
+            ref.mounted ? (ref.read(authStateProvider).value ?? userProfile) : userProfile;
+        final memberName = resolveDisplayName(effectiveProfile);
 
-        await ref.read(familyActivityRepositoryProvider).logUserJoined(
-              familyId: family.id,
-              memberId: userId,
-              memberName: memberName,
-              memberAvatarIndex: userProfile?.avatarIndex ?? 0,
-            );
+        await activityRepository.logUserJoined(
+          familyId: family.id,
+          memberId: userId,
+          memberName: memberName,
+          memberAvatarIndex: effectiveProfile?.avatarIndex ?? 0,
+        );
       } catch (_) {}
 
-      state = state.copyWith(isLoading: false, joinedFamily: family);
+      if (ref.mounted) {
+        state = state.copyWith(isLoading: false, joinedFamily: family);
+      }
     } on InvalidInviteCodeException {
-      state = state.copyWith(
-        isLoading: false,
-        error: FamilySetupErrorCode.invalidInviteCode,
-      );
+      if (ref.mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          error: FamilySetupErrorCode.invalidInviteCode,
+        );
+      }
     } on FamilyNotFoundException {
-      state = state.copyWith(
-        isLoading: false,
-        error: FamilySetupErrorCode.inviteNotFound,
-      );
+      if (ref.mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          error: FamilySetupErrorCode.inviteNotFound,
+        );
+      }
     } on AlreadyMemberException {
-      state = state.copyWith(
-        isLoading: false,
-        error: FamilySetupErrorCode.alreadyMember,
-      );
+      if (ref.mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          error: FamilySetupErrorCode.alreadyMember,
+        );
+      }
     } on FamilyRepositoryException catch (e) {
-      if (kDebugMode) {
-        debugPrint('❌ JoinFamily: FamilyRepositoryException: $e');
-      }
-      state = state.copyWith(
-        isLoading: false,
-        error: FamilySetupErrorCode.joinFailed,
+      AppLogger.error(
+        'JoinFamily failed',
+        tag: 'FamilySetup',
+        error: e,
       );
+      if (ref.mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          error: FamilySetupErrorCode.joinFailed,
+        );
+      }
     } catch (e, stackTrace) {
-      if (kDebugMode) {
-        debugPrint('❌ JoinFamily: Unexpected error: $e\n$stackTrace');
-      }
-      state = state.copyWith(
-        isLoading: false,
-        error: FamilySetupErrorCode.unexpected,
+      AppLogger.error(
+        'JoinFamily unexpected error',
+        tag: 'FamilySetup',
+        error: e,
+        stackTrace: stackTrace,
       );
+      if (ref.mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          error: FamilySetupErrorCode.unexpected,
+        );
+      }
+    } finally {
+      keepAliveLink.close();
     }
   }
 }

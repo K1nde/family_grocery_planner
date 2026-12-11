@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 
 /// Режим группировки товаров в списке покупок.
 enum GroupingMode { none, tag, store }
@@ -31,8 +31,9 @@ class GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
+    final colors = AppThemeColors.of(context);
     return Container(
-      color: AppColors.background,
+      color: colors.background,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.screenPadding,
         vertical: 8.0,
@@ -63,7 +64,7 @@ class GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
               style: AppTextStyles.bodyPrimary.copyWith(
                 fontWeight: FontWeight.w700,
                 fontSize: 14,
-                color: AppColors.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
           ),
@@ -75,7 +76,7 @@ class GroupHeaderDelegate extends SliverPersistentHeaderDelegate {
               maxScaleFactor: 1.35,
             ),
             style: AppTextStyles.bodySecondary.copyWith(
-              color: AppColors.textTertiary,
+              color: colors.textTertiary,
               fontSize: 12,
               fontWeight: FontWeight.w500,
             ),

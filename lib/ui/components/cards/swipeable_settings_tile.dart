@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../core/localization/app_localizations_ext.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
+import 'swipe_drag_controller.dart';
 
 /// Элемент списка настроек со свайпом влево для удаления в стиле Notion,
 /// полностью повторяющий физику и тактильный отклик списка товаров приложения.
@@ -30,80 +31,41 @@ class SwipeableSettingsTile extends StatefulWidget {
 
 class _SwipeableSettingsTileState extends State<SwipeableSettingsTile>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late Animation<double> _animation;
-  double _dragExtent = 0.0;
-  bool _hasTriggeredHaptic = false;
-  static const double _triggerThreshold = 80.0;
-  static const double _maxDrag = 140.0;
+  final SwipeDragController _drag = SwipeDragController();
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    )..addListener(() {
-        setState(() {
-          _dragExtent = _animation.value;
-        });
-      });
-  }
+  @visibleForTesting
+  bool get hasAllocatedAnimationController => _drag.hasAllocatedController;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _drag.dispose();
     super.dispose();
   }
 
+  void _onHorizontalDragStart(DragStartDetails details) {
+    _drag.handleDragStart();
+  }
+
   void _onHorizontalDragUpdate(DragUpdateDetails details) {
-    setState(() {
-      _dragExtent += details.primaryDelta ?? 0.0;
-
-      // Разрешаем смахивание только влево (для удаления)
-      if (_dragExtent > 0) {
-        _dragExtent = 0;
-      }
-
-      final bool isOverThreshold = _dragExtent <= -_triggerThreshold;
-      if (isOverThreshold && !_hasTriggeredHaptic) {
-        HapticFeedback.mediumImpact();
-        _hasTriggeredHaptic = true;
-      } else if (!isOverThreshold && _hasTriggeredHaptic) {
-        _hasTriggeredHaptic = false;
-      }
-
-      if (_dragExtent < -_maxDrag) {
-        _dragExtent = -_maxDrag + (_dragExtent + _maxDrag) * 0.2;
-      }
-    });
+    // Разрешаем смахивание только влево (для удаления)
+    _drag.handleDragUpdate(
+      details.primaryDelta ?? 0.0,
+      allowRight: false,
+      allowLeft: true,
+    );
   }
 
   void _onHorizontalDragEnd(DragEndDetails details) {
-    _hasTriggeredHaptic = false;
-    if (_dragExtent <= -_triggerThreshold) {
-      _animateBack(() {
-        HapticFeedback.lightImpact();
-        widget.onDelete();
-      });
-    } else {
-      _animateBack(null);
-    }
-  }
-
-  void _animateBack(VoidCallback? onComplete) {
-    _animation = Tween<double>(begin: _dragExtent, end: 0.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
+    _drag.handleDragEnd(
+      vsync: this,
+      isMounted: () => mounted,
+      onLeftTriggered: widget.onDelete,
     );
-    _controller.forward(from: 0.0).then((_) {
-      if (mounted && onComplete != null) {
-        onComplete();
-      }
-    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final topRadius =
         widget.isFirst ? Radius.circular(widget.borderRadius) : Radius.zero;
     final bottomRadius =
@@ -112,72 +74,80 @@ class _SwipeableSettingsTileState extends State<SwipeableSettingsTile>
         BorderRadius.vertical(top: topRadius, bottom: bottomRadius);
 
     final tileContent = Material(
-      color: AppColors.surface,
+      color: colors.surface,
       borderRadius: borderRadii,
       child: widget.child,
     );
 
-    if (_dragExtent == 0.0) {
-      return GestureDetector(
+    final deleteLabel = context.l10n.deleteAction;
+    final customActions = <CustomSemanticsAction, VoidCallback>{
+      CustomSemanticsAction(label: deleteLabel): widget.onDelete,
+    };
+
+    return Semantics(
+      customSemanticsActions: customActions,
+      child: GestureDetector(
+        onHorizontalDragStart: _onHorizontalDragStart,
         onHorizontalDragUpdate: _onHorizontalDragUpdate,
         onHorizontalDragEnd: _onHorizontalDragEnd,
-        child: tileContent,
-      );
-    }
+        child: ValueListenableBuilder<double>(
+          valueListenable: _drag.extent,
+          child: tileContent,
+          builder: (context, dragExtent, child) {
+            final isLeftSwipe = dragExtent < -1.0;
 
-    final isLeftSwipe = _dragExtent < -1.0;
-
-    return GestureDetector(
-      onHorizontalDragUpdate: _onHorizontalDragUpdate,
-      onHorizontalDragEnd: _onHorizontalDragEnd,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          // Подложка действия удаления (красный фон с корзиной и надписью)
-          Positioned.fill(
-            child: isLeftSwipe
-                ? Container(
-                    alignment: Alignment.centerRight,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                    decoration: BoxDecoration(
-                      color: AppColors.notionRedBg,
-                      borderRadius: borderRadii,
-                      border: Border.all(
-                        color: AppColors.notionRed.withValues(alpha: 0.25),
-                        width: 1.0,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Text(
-                          context.l10n.deleteAction,
-                          style: AppTextStyles.bodyPrimary.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.notionRed,
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Подложка действия удаления (красный фон с корзиной и надписью)
+                Positioned.fill(
+                  child: isLeftSwipe
+                      ? Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(
-                          Icons.delete_outline_rounded,
-                          color: AppColors.notionRed,
-                          size: 20,
-                        ),
-                      ],
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
+                          decoration: BoxDecoration(
+                            color: colors.notionRedBg,
+                            borderRadius: borderRadii,
+                            border: Border.all(
+                              color: colors.notionRed.withValues(alpha: 0.25),
+                              width: 1.0,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Text(
+                                deleteLabel,
+                                style: AppTextStyles.bodyPrimary.copyWith(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.notionRed,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Icon(
+                                Icons.delete_outline_rounded,
+                                color: colors.notionRed,
+                                size: 20,
+                              ),
+                            ],
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
 
-          // Сдвигаемый элемент поверх подложки
-          Transform.translate(
-            offset: Offset(_dragExtent, 0),
-            child: tileContent,
-          ),
-        ],
+                // Сдвигаемый элемент поверх подложки без перестройки дочернего виджета
+                Transform.translate(
+                  offset: Offset(dragExtent, 0),
+                  child: child,
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

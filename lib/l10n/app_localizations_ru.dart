@@ -257,7 +257,7 @@ class AppLocalizationsRu extends AppLocalizations {
       locale: localeName,
       other: '$count товаров',
       few: '$count товара',
-      one: '1 товар',
+      one: '$count товар',
       zero: 'Нет товаров',
     );
     return '$_temp0';
@@ -667,7 +667,7 @@ class AppLocalizationsRu extends AppLocalizations {
       locale: localeName,
       other: '$count товаров без цены и не влияют на итог.',
       few: '$count товара без цены и не влияют на итог.',
-      one: '1 товар без цены и не влияет на итог.',
+      one: '$count товар без цены и не влияет на итог.',
     );
     return '$_temp0';
   }
@@ -699,7 +699,7 @@ class AppLocalizationsRu extends AppLocalizations {
       locale: localeName,
       other: '$count купленных товаров будут удалены из списка.',
       few: '$count купленных товара будут удалены из списка.',
-      one: '1 купленный товар будет удален из списка.',
+      one: '$count купленный товар будет удален из списка.',
     );
     return '$_temp0';
   }
@@ -877,7 +877,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String itemsAddedCount(int count) {
-    return 'Добавлено товаров: $count';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добавлено $count товаров',
+      many: 'Добавлено $count товаров',
+      few: 'Добавлено $count товара',
+      one: 'Добавлен $count товар',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -954,7 +962,7 @@ class AppLocalizationsRu extends AppLocalizations {
       locale: localeName,
       other: 'Найдено $count товаров',
       few: 'Найдено $count товара',
-      one: 'Найден 1 товар',
+      one: 'Найден $count товар',
     );
     return '$_temp0';
   }
@@ -969,7 +977,7 @@ class AppLocalizationsRu extends AppLocalizations {
       locale: localeName,
       other: 'Добавить все $count товаров',
       few: 'Добавить все $count товара',
-      one: 'Добавить 1 товар',
+      one: 'Добавить $count товар',
     );
     return '$_temp0';
   }
@@ -1100,7 +1108,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get tagNameEmptyError => 'Введите название тега';
 
   @override
-  String get tagNameTooLongError => 'Не более 8 символов';
+  String get tagNameTooLongError => 'Не более 20 символов';
 
   @override
   String get tagAlreadyExists => 'Тег с таким названием уже существует';
@@ -2063,4 +2071,373 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get currencyCadName => 'Канадский доллар';
+
+  @override
+  String get invitePrivacyHiddenTitle => 'Приглашение скрыто';
+
+  @override
+  String get switchFamilyDialogTitle => 'Сменить семью?';
+
+  @override
+  String switchFamilyMemberMessage(String code) {
+    return 'Вступление по коду $code выведет вас из текущей семьи и переключит на новую.';
+  }
+
+  @override
+  String switchFamilySoleMemberMessage(String code) {
+    return 'Вы единственный участник текущей семьи. Вступление по коду $code удалит текущую семью и переключит вас на новую.';
+  }
+
+  @override
+  String get switchFamilyConfirm => 'Сменить семью';
+
+  @override
+  String get openSettingsAction => 'Открыть настройки';
+
+  @override
+  String get microphonePermissionDeniedError =>
+      'Нет доступа к микрофону. Разрешите микрофон и распознавание речи в настройках или введите товары текстом ниже.';
+
+  @override
+  String get voiceRecognitionUnavailableError =>
+      'Голосовой ввод недоступен на этом устройстве. Вы можете ввести товары текстом ниже.';
+
+  @override
+  String get cameraPermissionDeniedTitle => 'Нужен доступ к камере';
+
+  @override
+  String get cameraPermissionDeniedBarcodeHint =>
+      'Разрешите доступ к камере в настройках или введите штрихкод вручную ниже.';
+
+  @override
+  String get cameraPermissionDeniedQrHint =>
+      'Разрешите доступ к камере в настройках, чтобы отсканировать QR-код приглашения.';
+
+  @override
+  String get cameraUnavailableError => 'Камера недоступна на этом устройстве.';
+
+  @override
+  String get photoPermissionDeniedError =>
+      'Нет доступа к фото. Разрешите доступ к камере или галерее в настройках.';
+
+  @override
+  String get createListFailed => 'Не удалось создать список';
+
+  @override
+  String get updateListFailed => 'Не удалось обновить список';
+
+  @override
+  String get deleteListFailed => 'Не удалось удалить список';
+
+  @override
+  String get defaultUserFallback => 'Пользователь';
+
+  @override
+  String get storeNameTooLongError => 'Максимум 24 символа';
+
+  @override
+  String get unsavedChangesTitle => 'Несохранённые изменения';
+
+  @override
+  String get unsavedChangesMessage =>
+      'У вас есть несохранённые изменения. Выйти без сохранения?';
+
+  @override
+  String get discardChangesButton => 'Выйти';
+
+  @override
+  String get keepEditingButton => 'Остаться';
+
+  @override
+  String get pushNotificationsDisabledTitle => 'Push-уведомления отключены';
+
+  @override
+  String get pushNotificationsDeniedSubtitle =>
+      'Разрешите уведомления в настройках устройства, чтобы получать их в фоне.';
+
+  @override
+  String get pushNotificationsPromptSubtitle =>
+      'Включите фоновые уведомления, чтобы не пропускать изменения списка в магазине.';
+
+  @override
+  String get enablePushNotificationsButton => 'Включить';
+
+  @override
+  String get themeSettingTitle => 'Оформление';
+
+  @override
+  String get themeSettingSubtitle => 'Светлая, тёмная или системная';
+
+  @override
+  String get themeModeSystem => 'Системная';
+
+  @override
+  String get themeModeSystemDescription => 'Как на устройстве';
+
+  @override
+  String get themeModeLight => 'Светлая';
+
+  @override
+  String get themeModeLightDescription => 'Светлая тема в стиле Notion';
+
+  @override
+  String get themeModeDark => 'Тёмная';
+
+  @override
+  String get themeModeDarkDescription => 'Комфортная тёмная палитра';
+
+  @override
+  String get searchItemsTooltip => 'Поиск товаров';
+
+  @override
+  String get searchItemsHint => 'Поиск по списку...';
+
+  @override
+  String get clearSearchTooltip => 'Очистить поиск';
+
+  @override
+  String get clearSearchAction => 'Сбросить поиск';
+
+  @override
+  String get noSearchResultsTitle => 'Ничего не найдено';
+
+  @override
+  String get noSearchResultsPrompt =>
+      'Попробуйте другой запрос или сбросьте поиск';
+
+  @override
+  String get frequentPurchasesSectionTitle => 'Частые покупки';
+
+  @override
+  String get frequentPurchasesSubtitle => 'Нажмите, чтобы добавить в список';
+
+  @override
+  String frequentPurchaseAdded(String name) {
+    return 'Добавлено: $name';
+  }
+
+  @override
+  String showMoreDaysAction(int count) {
+    return 'Показать ещё ($count)';
+  }
+
+  @override
+  String get loadMoreButton => 'Загрузить ещё';
+
+  @override
+  String get splashProfileLoadError =>
+      'Не удалось загрузить профиль. Проверьте подключение и попробуйте снова.';
+
+  @override
+  String get routeNotFoundTitle => 'Страница не найдена';
+
+  @override
+  String get routeNotFoundMessage =>
+      'Эта ссылка недействительна или больше недоступна.';
+
+  @override
+  String get goHomeButton => 'На главную';
+
+  @override
+  String get torchTooltip => 'Включить фонарик';
+
+  @override
+  String get archivedListBanner => 'Этот список в архиве';
+
+  @override
+  String get resetFiltersAction => 'Сбросить фильтры';
+
+  @override
+  String get settingsLoadError =>
+      'Не удалось загрузить настройки профиля. Проверьте подключение и попробуйте снова.';
+
+  @override
+  String get deleteAccountButton => 'Удалить аккаунт';
+
+  @override
+  String get deleteAccountDialogTitle => 'Удалить аккаунт?';
+
+  @override
+  String get deleteAccountDialogMessage =>
+      'Ваш профиль, настройки и учётная запись будут удалены навсегда. Если вы единственный участник семьи, все её списки и данные также будут удалены. Это действие нельзя отменить.';
+
+  @override
+  String get deleteAccountConfirmButton => 'Удалить навсегда';
+
+  @override
+  String get deleteAccountPasswordPrompt =>
+      'Введите пароль для подтверждения удаления аккаунта';
+
+  @override
+  String get deleteAccountPasswordHint => 'Текущий пароль';
+
+  @override
+  String get deleteAccountReauthButton => 'Подтвердить и удалить';
+
+  @override
+  String get deleteAccountReauthCancelled =>
+      'Подтверждение отменено. Аккаунт не был удалён.';
+
+  @override
+  String get deleteAccountFailed =>
+      'Не удалось удалить аккаунт. Попробуйте ещё раз.';
+
+  @override
+  String get deleteAccountSuccess => 'Ваш аккаунт удалён.';
+
+  @override
+  String get rotateInviteCodeButton => 'Обновить код';
+
+  @override
+  String get rotateInviteCodeDialogTitle => 'Обновить код приглашения?';
+
+  @override
+  String get rotateInviteCodeDialogMessage =>
+      'Старый код приглашения и QR-ссылка сразу перестанут работать. Текущие участники останутся в семье.';
+
+  @override
+  String get rotateInviteCodeConfirm => 'Создать новый код';
+
+  @override
+  String rotateInviteCodeSuccess(String code) {
+    return 'Новый код приглашения: $code';
+  }
+
+  @override
+  String get rotateInviteCodeFailed =>
+      'Не удалось обновить код приглашения. Попробуйте ещё раз.';
+
+  @override
+  String get currencyChangeBudgetDialogTitle => 'Сменить валюту семьи?';
+
+  @override
+  String currencyChangeBudgetDialogMessage(String budget, String currency) {
+    return 'Цены товаров и текущий бюджет ($budget) не будут автоматически пересчитаны в $currency. Сбросить месячный бюджет или оставить текущее число?';
+  }
+
+  @override
+  String get currencyChangeResetBudgetAction => 'Сбросить бюджет и сменить';
+
+  @override
+  String get currencyChangeKeepBudgetAction => 'Оставить число и сменить';
+
+  @override
+  String statsMixedCurrenciesNotice(String breakdown) {
+    return 'Несколько валют за период (без конвертации): $breakdown';
+  }
+
+  @override
+  String get updateBudgetFailed =>
+      'Не удалось сохранить бюджет. Попробуйте ещё раз.';
+
+  @override
+  String get familyActionFailed =>
+      'Не удалось выполнить действие. Попробуйте ещё раз.';
+
+  @override
+  String get backButtonTooltip => 'Назад';
+
+  @override
+  String get decreaseQuantityTooltip => 'Уменьшить количество';
+
+  @override
+  String get increaseQuantityTooltip => 'Увеличить количество';
+
+  @override
+  String get clearStoreTooltip => 'Сбросить магазин';
+
+  @override
+  String get clearTagTooltip => 'Сбросить тег';
+
+  @override
+  String get editListNameTooltip => 'Переименовать список';
+
+  @override
+  String get inviteQrCodeSemantics => 'QR-код приглашения в семью';
+
+  @override
+  String avatarOptionSemantics(int number) {
+    return 'Аватар $number';
+  }
+
+  @override
+  String tagColorOptionSemantics(int number) {
+    return 'Цвет $number';
+  }
+
+  @override
+  String get verificationCodeFieldLabel => '6-значный код подтверждения';
+
+  @override
+  String get duplicateListAction => 'Дублировать список';
+
+  @override
+  String listCopyName(String name) {
+    return '$name (копия)';
+  }
+
+  @override
+  String listDuplicatedSuccess(String name) {
+    return 'Список продублирован: $name';
+  }
+
+  @override
+  String get duplicateListFailed => 'Не удалось дублировать список';
+
+  @override
+  String get listActionsTooltip => 'Действия со списком';
+
+  @override
+  String get exportChecklistAction => 'Экспортировать чек-лист';
+
+  @override
+  String get checklistCopiedSuccess => 'Чек-лист скопирован в буфер обмена';
+
+  @override
+  String get checklistEmptyExport => 'В этом списке пока нет товаров';
+
+  @override
+  String get scanReceiptAction => 'Сканировать чек (OCR)';
+
+  @override
+  String get receiptPickerTitle => 'Сканировать чек';
+
+  @override
+  String get receiptPickerSubtitle =>
+      'Сфотографируйте или выберите чек, чтобы отметить покупки и заполнить цены';
+
+  @override
+  String get receiptFromCamera => 'Сделать фото';
+
+  @override
+  String get receiptFromGallery => 'Выбрать из галереи';
+
+  @override
+  String get receiptScanningStatus => 'Распознаём чек...';
+
+  @override
+  String get receiptReviewTitle => 'Товары из чека';
+
+  @override
+  String get receiptMatchedBadge => 'В списке';
+
+  @override
+  String get receiptNewBadge => 'Новый';
+
+  @override
+  String receiptApplyButton(int count) {
+    return 'Применить ($count)';
+  }
+
+  @override
+  String receiptAppliedSuccess(int updated, int added) {
+    return 'Обновлено: $updated, добавлено: $added из чека';
+  }
+
+  @override
+  String get receiptEmptyError => 'Не удалось распознать товары на чеке';
+
+  @override
+  String get receiptScanFailed =>
+      'Ошибка распознавания чека. Попробуйте более чёткое фото.';
 }

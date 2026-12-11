@@ -1,16 +1,27 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import '../../../ui/components/fields/store_selector.dart';
+import '../../../core/network/http_retry.dart';
+import '../models/store_type.dart';
 import 'barcode_catalog_service.dart';
 
 /// Сервис взаимодействия с открытой международной базой данных Open Food Facts API v2
 class OpenFoodFactsService {
-  OpenFoodFactsService({http.Client? client})
-      : _client = client ?? http.Client();
+  OpenFoodFactsService({
+    http.Client? client,
+    this.sleep,
+    this.maxAttempts = 3,
+  }) : _client = client ?? http.Client();
 
   final http.Client _client;
+  final RetrySleepFn? sleep;
+  final int maxAttempts;
 
   static const String _baseUrl = 'https://world.openfoodfacts.org/api/v2/product';
+  static const String fieldsQuery =
+      'product_name,product_name_ru,product_name_en,generic_name,'
+      'generic_name_ru,generic_name_en,brands,quantity,'
+      'image_front_small_url,image_small_url,image_front_url,image_url,'
+      'image_thumb_url,categories,stores';
   static const String _userAgent =
       'FamilyGroceryPlanner/1.0 (https://github.com/family-grocery-planner; contact@familygrocery.app)';
 
@@ -65,16 +76,22 @@ class OpenFoodFactsService {
     String queryCode,
     String originalBarcode,
   ) async {
-    final url = Uri.parse('$_baseUrl/$queryCode.json');
+    final url = Uri.parse('$_baseUrl/$queryCode.json').replace(
+      queryParameters: const <String, String>{'fields': fieldsQuery},
+    );
 
     try {
-      final response = await _client.get(
+      final response = await getWithRetry(
+        _client,
         url,
         headers: {
           'User-Agent': _userAgent,
           'Accept': 'application/json',
         },
-      ).timeout(const Duration(milliseconds: 3500));
+        timeout: const Duration(milliseconds: 3500),
+        maxAttempts: maxAttempts,
+        sleep: sleep,
+      );
 
       if (response.statusCode != 200) {
         return null;
@@ -156,10 +173,10 @@ class OpenFoodFactsService {
 
   String? _extractImageUrl(Map<String, dynamic> product) {
     final candidates = [
-      product['image_url'],
-      product['image_front_url'],
       product['image_front_small_url'],
       product['image_small_url'],
+      product['image_front_url'],
+      product['image_url'],
       product['image_thumb_url'],
     ];
 

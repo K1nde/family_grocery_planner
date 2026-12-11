@@ -2009,7 +2009,7 @@ abstract class AppLocalizations {
   /// No description provided for @tagNameTooLongError.
   ///
   /// In en, this message translates to:
-  /// **'Maximum 8 characters'**
+  /// **'Maximum 20 characters'**
   String get tagNameTooLongError;
 
   /// No description provided for @tagAlreadyExists.
@@ -2393,7 +2393,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsFamilyContributionItems.
   ///
   /// In en, this message translates to:
-  /// **'{count} items'**
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
   String statsFamilyContributionItems(int count);
 
   /// No description provided for @statsProBadge.
@@ -3553,6 +3553,648 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Canadian Dollar'**
   String get currencyCadName;
+
+  /// No description provided for @invitePrivacyHiddenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite hidden'**
+  String get invitePrivacyHiddenTitle;
+
+  /// No description provided for @switchFamilyDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch family?'**
+  String get switchFamilyDialogTitle;
+
+  /// No description provided for @switchFamilyMemberMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Joining with code {code} will remove you from your current family and switch you to the new one.'**
+  String switchFamilyMemberMessage(String code);
+
+  /// No description provided for @switchFamilySoleMemberMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You are the only member of your current family. Joining with code {code} will delete your current family and switch you to the new one.'**
+  String switchFamilySoleMemberMessage(String code);
+
+  /// No description provided for @switchFamilyConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch family'**
+  String get switchFamilyConfirm;
+
+  /// No description provided for @openSettingsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get openSettingsAction;
+
+  /// No description provided for @microphonePermissionDeniedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone access is disabled. Allow microphone and speech recognition in Settings, or type items below.'**
+  String get microphonePermissionDeniedError;
+
+  /// No description provided for @voiceRecognitionUnavailableError.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice recognition is unavailable on this device. You can type items below.'**
+  String get voiceRecognitionUnavailableError;
+
+  /// No description provided for @cameraPermissionDeniedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access required'**
+  String get cameraPermissionDeniedTitle;
+
+  /// No description provided for @cameraPermissionDeniedBarcodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow camera access in Settings, or enter the barcode manually below.'**
+  String get cameraPermissionDeniedBarcodeHint;
+
+  /// No description provided for @cameraPermissionDeniedQrHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow camera access in Settings to scan a family invite QR code.'**
+  String get cameraPermissionDeniedQrHint;
+
+  /// No description provided for @cameraUnavailableError.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera is unavailable on this device.'**
+  String get cameraUnavailableError;
+
+  /// No description provided for @photoPermissionDeniedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo access is denied. Allow camera or photo library access in Settings.'**
+  String get photoPermissionDeniedError;
+
+  /// No description provided for @createListFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to create list'**
+  String get createListFailed;
+
+  /// No description provided for @updateListFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to update list'**
+  String get updateListFailed;
+
+  /// No description provided for @deleteListFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to delete list'**
+  String get deleteListFailed;
+
+  /// No description provided for @defaultUserFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get defaultUserFallback;
+
+  /// No description provided for @storeNameTooLongError.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum 24 characters'**
+  String get storeNameTooLongError;
+
+  /// No description provided for @unsavedChangesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get unsavedChangesTitle;
+
+  /// No description provided for @unsavedChangesMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You have unsaved changes. Are you sure you want to leave without saving?'**
+  String get unsavedChangesMessage;
+
+  /// No description provided for @discardChangesButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discardChangesButton;
+
+  /// No description provided for @keepEditingButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get keepEditingButton;
+
+  /// No description provided for @pushNotificationsDisabledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Push notifications are off'**
+  String get pushNotificationsDisabledTitle;
+
+  /// No description provided for @pushNotificationsDeniedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow notifications in device Settings to get updates when the app is closed.'**
+  String get pushNotificationsDeniedSubtitle;
+
+  /// No description provided for @pushNotificationsPromptSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable background alerts so you never miss family updates while shopping.'**
+  String get pushNotificationsPromptSubtitle;
+
+  /// No description provided for @enablePushNotificationsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable'**
+  String get enablePushNotificationsButton;
+
+  /// No description provided for @themeSettingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get themeSettingTitle;
+
+  /// No description provided for @themeSettingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Light, dark, or system theme'**
+  String get themeSettingSubtitle;
+
+  /// No description provided for @themeModeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeModeSystem;
+
+  /// No description provided for @themeModeSystemDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches your device settings'**
+  String get themeModeSystemDescription;
+
+  /// No description provided for @themeModeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeModeLight;
+
+  /// No description provided for @themeModeLightDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic Notion light canvas'**
+  String get themeModeLightDescription;
+
+  /// No description provided for @themeModeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeModeDark;
+
+  /// No description provided for @themeModeDarkDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Comfortable low-light palette'**
+  String get themeModeDarkDescription;
+
+  /// No description provided for @searchItemsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Search items'**
+  String get searchItemsTooltip;
+
+  /// No description provided for @searchItemsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in list...'**
+  String get searchItemsHint;
+
+  /// No description provided for @clearSearchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get clearSearchTooltip;
+
+  /// No description provided for @clearSearchAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get clearSearchAction;
+
+  /// No description provided for @noSearchResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found'**
+  String get noSearchResultsTitle;
+
+  /// No description provided for @noSearchResultsPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a different query or clear search'**
+  String get noSearchResultsPrompt;
+
+  /// No description provided for @frequentPurchasesSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy again'**
+  String get frequentPurchasesSectionTitle;
+
+  /// No description provided for @frequentPurchasesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to add to this list'**
+  String get frequentPurchasesSubtitle;
+
+  /// No description provided for @frequentPurchaseAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added: {name}'**
+  String frequentPurchaseAdded(String name);
+
+  /// No description provided for @showMoreDaysAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more ({count})'**
+  String showMoreDaysAction(int count);
+
+  /// No description provided for @loadMoreButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get loadMoreButton;
+
+  /// No description provided for @splashProfileLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your profile. Check your connection and try again.'**
+  String get splashProfileLoadError;
+
+  /// No description provided for @routeNotFoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page not found'**
+  String get routeNotFoundTitle;
+
+  /// No description provided for @routeNotFoundMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This link is invalid or no longer available.'**
+  String get routeNotFoundMessage;
+
+  /// No description provided for @goHomeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to home'**
+  String get goHomeButton;
+
+  /// No description provided for @torchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle flashlight'**
+  String get torchTooltip;
+
+  /// No description provided for @archivedListBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'This list is archived'**
+  String get archivedListBanner;
+
+  /// No description provided for @resetFiltersAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset filters'**
+  String get resetFiltersAction;
+
+  /// No description provided for @settingsLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load profile settings. Check your connection and try again.'**
+  String get settingsLoadError;
+
+  /// No description provided for @deleteAccountButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Account'**
+  String get deleteAccountButton;
+
+  /// No description provided for @deleteAccountDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Account?'**
+  String get deleteAccountDialogTitle;
+
+  /// No description provided for @deleteAccountDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile, settings, and account will be permanently deleted. If you are the only member of your family workspace, all its lists and data will also be removed. This action cannot be undone.'**
+  String get deleteAccountDialogMessage;
+
+  /// No description provided for @deleteAccountConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete permanently'**
+  String get deleteAccountConfirmButton;
+
+  /// No description provided for @deleteAccountPasswordPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password to confirm account deletion'**
+  String get deleteAccountPasswordPrompt;
+
+  /// No description provided for @deleteAccountPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get deleteAccountPasswordHint;
+
+  /// No description provided for @deleteAccountReauthButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue & Delete'**
+  String get deleteAccountReauthButton;
+
+  /// No description provided for @deleteAccountReauthCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification was cancelled. Account was not deleted.'**
+  String get deleteAccountReauthCancelled;
+
+  /// No description provided for @deleteAccountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete account. Please try again.'**
+  String get deleteAccountFailed;
+
+  /// No description provided for @deleteAccountSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has been deleted.'**
+  String get deleteAccountSuccess;
+
+  /// No description provided for @rotateInviteCodeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset code'**
+  String get rotateInviteCodeButton;
+
+  /// No description provided for @rotateInviteCodeDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset invite code?'**
+  String get rotateInviteCodeDialogTitle;
+
+  /// No description provided for @rotateInviteCodeDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The previous invite code and QR link will stop working immediately. Existing family members will stay in the workspace.'**
+  String get rotateInviteCodeDialogMessage;
+
+  /// No description provided for @rotateInviteCodeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate new code'**
+  String get rotateInviteCodeConfirm;
+
+  /// No description provided for @rotateInviteCodeSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'New invite code: {code}'**
+  String rotateInviteCodeSuccess(String code);
+
+  /// No description provided for @rotateInviteCodeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reset invite code. Please try again.'**
+  String get rotateInviteCodeFailed;
+
+  /// No description provided for @currencyChangeBudgetDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change family currency?'**
+  String get currencyChangeBudgetDialogTitle;
+
+  /// No description provided for @currencyChangeBudgetDialogMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing item prices and your monthly budget ({budget}) will not be automatically converted to {currency}. Would you like to reset the monthly budget or keep its current numeric value?'**
+  String currencyChangeBudgetDialogMessage(String budget, String currency);
+
+  /// No description provided for @currencyChangeResetBudgetAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset budget & switch'**
+  String get currencyChangeResetBudgetAction;
+
+  /// No description provided for @currencyChangeKeepBudgetAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep number & switch'**
+  String get currencyChangeKeepBudgetAction;
+
+  /// No description provided for @statsMixedCurrenciesNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple currencies in period (not converted): {breakdown}'**
+  String statsMixedCurrenciesNotice(String breakdown);
+
+  /// No description provided for @updateBudgetFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save monthly budget. Please try again.'**
+  String get updateBudgetFailed;
+
+  /// No description provided for @familyActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete family action. Please try again.'**
+  String get familyActionFailed;
+
+  /// No description provided for @backButtonTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get backButtonTooltip;
+
+  /// No description provided for @decreaseQuantityTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease quantity'**
+  String get decreaseQuantityTooltip;
+
+  /// No description provided for @increaseQuantityTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase quantity'**
+  String get increaseQuantityTooltip;
+
+  /// No description provided for @clearStoreTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear store'**
+  String get clearStoreTooltip;
+
+  /// No description provided for @clearTagTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear tag'**
+  String get clearTagTooltip;
+
+  /// No description provided for @editListNameTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename list'**
+  String get editListNameTooltip;
+
+  /// No description provided for @inviteQrCodeSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Family invite QR code'**
+  String get inviteQrCodeSemantics;
+
+  /// No description provided for @avatarOptionSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar {number}'**
+  String avatarOptionSemantics(int number);
+
+  /// No description provided for @tagColorOptionSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Color {number}'**
+  String tagColorOptionSemantics(int number);
+
+  /// No description provided for @verificationCodeFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'6-digit verification code'**
+  String get verificationCodeFieldLabel;
+
+  /// No description provided for @duplicateListAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate list'**
+  String get duplicateListAction;
+
+  /// No description provided for @listCopyName.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (copy)'**
+  String listCopyName(String name);
+
+  /// No description provided for @listDuplicatedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'List duplicated: {name}'**
+  String listDuplicatedSuccess(String name);
+
+  /// No description provided for @duplicateListFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not duplicate list'**
+  String get duplicateListFailed;
+
+  /// No description provided for @listActionsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'List actions'**
+  String get listActionsTooltip;
+
+  /// No description provided for @exportChecklistAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export checklist'**
+  String get exportChecklistAction;
+
+  /// No description provided for @checklistCopiedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist copied to clipboard'**
+  String get checklistCopiedSuccess;
+
+  /// No description provided for @checklistEmptyExport.
+  ///
+  /// In en, this message translates to:
+  /// **'No items in this list yet'**
+  String get checklistEmptyExport;
+
+  /// No description provided for @scanReceiptAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan receipt (OCR)'**
+  String get scanReceiptAction;
+
+  /// No description provided for @receiptPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan receipt'**
+  String get receiptPickerTitle;
+
+  /// No description provided for @receiptPickerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo or choose a receipt image to match items and fill prices'**
+  String get receiptPickerSubtitle;
+
+  /// No description provided for @receiptFromCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get receiptFromCamera;
+
+  /// No description provided for @receiptFromGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get receiptFromGallery;
+
+  /// No description provided for @receiptScanningStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognizing receipt...'**
+  String get receiptScanningStatus;
+
+  /// No description provided for @receiptReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt items'**
+  String get receiptReviewTitle;
+
+  /// No description provided for @receiptMatchedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'In list'**
+  String get receiptMatchedBadge;
+
+  /// No description provided for @receiptNewBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get receiptNewBadge;
+
+  /// No description provided for @receiptApplyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply ({count})'**
+  String receiptApplyButton(int count);
+
+  /// No description provided for @receiptAppliedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {updated} and added {added} items from receipt'**
+  String receiptAppliedSuccess(int updated, int added);
+
+  /// No description provided for @receiptEmptyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not recognize items on this receipt'**
+  String get receiptEmptyError;
+
+  /// No description provided for @receiptScanFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt recognition failed. Try a clearer photo.'**
+  String get receiptScanFailed;
 }
 
 class _AppLocalizationsDelegate

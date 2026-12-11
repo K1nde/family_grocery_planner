@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 
 class AppSegmentItem<T> {
   const AppSegmentItem({
@@ -30,18 +32,19 @@ class AppSegmentedControl<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppThemeColors.of(context);
     final selectedIndex = items.indexWhere((item) => item.value == selectedValue);
     final count = items.length;
     const double padding = 3.0;
-    const double radius = 8.0;
+    const double radius = AppRadius.small;
 
     return Container(
       padding: const EdgeInsets.all(padding),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFEFED),
+        color: colors.segmentBackground,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-          color: AppColors.outlineVariant,
+          color: colors.outlineVariant,
           width: 1.0,
         ),
       ),
@@ -63,10 +66,10 @@ class AppSegmentedControl<T> extends StatelessWidget {
                 width: itemWidth,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: colors.surface,
                     borderRadius: BorderRadius.circular(radius - padding),
                     border: Border.all(
-                      color: AppColors.outlineVariant,
+                      color: colors.outlineVariant,
                       width: 0.8,
                     ),
                     boxShadow: [
@@ -103,38 +106,47 @@ class AppSegmentedControl<T> extends StatelessWidget {
                           highlightColor: Colors.transparent,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              vertical: 8,
-                              horizontal: 6,
+                              vertical: AppSpacing.sm,
+                              horizontal: AppSpacing.xs + 2,
                             ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (item.icon != null) ...[
-                                  Icon(
-                                    item.icon,
-                                    size: 16,
-                                    color: isSelected
-                                        ? AppColors.textPrimary
-                                        : AppColors.textTertiary,
-                                  ),
-                                  const SizedBox(width: 6),
-                                ],
-                                Flexible(
-                                  child: AnimatedDefaultTextStyle(
-                                    duration: const Duration(milliseconds: 180),
-                                    style: isSelected
-                                        ? AppTextStyles.authTabActive
-                                        : AppTextStyles.authTabInactive,
-                                    child: Text(
-                                      item.label,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                            child: ExcludeSemantics(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (item.icon != null) ...[
+                                    Icon(
+                                      item.icon,
+                                      size: 16,
+                                      color: isSelected
+                                          ? colors.textPrimary
+                                          : colors.textTertiary,
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs + 2),
+                                  ],
+                                  Flexible(
+                                    child: AnimatedDefaultTextStyle(
+                                      duration:
+                                          const Duration(milliseconds: 180),
+                                      style: isSelected
+                                          ? AppTextStyles.authTabActive
+                                              .copyWith(
+                                              color: colors.textPrimary,
+                                            )
+                                          : AppTextStyles.authTabInactive
+                                              .copyWith(
+                                              color: colors.textTertiary,
+                                            ),
+                                      child: Text(
+                                        item.label,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),

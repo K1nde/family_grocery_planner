@@ -1099,7 +1099,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagNameEmptyError => 'Enter tag name';
 
   @override
-  String get tagNameTooLongError => 'Maximum 8 characters';
+  String get tagNameTooLongError => 'Maximum 20 characters';
 
   @override
   String get tagAlreadyExists => 'A tag with this name already exists';
@@ -1341,7 +1341,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String statsFamilyContributionItems(int count) {
-    return '$count items';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2043,4 +2049,372 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get currencyCadName => 'Canadian Dollar';
+
+  @override
+  String get invitePrivacyHiddenTitle => 'Invite hidden';
+
+  @override
+  String get switchFamilyDialogTitle => 'Switch family?';
+
+  @override
+  String switchFamilyMemberMessage(String code) {
+    return 'Joining with code $code will remove you from your current family and switch you to the new one.';
+  }
+
+  @override
+  String switchFamilySoleMemberMessage(String code) {
+    return 'You are the only member of your current family. Joining with code $code will delete your current family and switch you to the new one.';
+  }
+
+  @override
+  String get switchFamilyConfirm => 'Switch family';
+
+  @override
+  String get openSettingsAction => 'Open Settings';
+
+  @override
+  String get microphonePermissionDeniedError =>
+      'Microphone access is disabled. Allow microphone and speech recognition in Settings, or type items below.';
+
+  @override
+  String get voiceRecognitionUnavailableError =>
+      'Voice recognition is unavailable on this device. You can type items below.';
+
+  @override
+  String get cameraPermissionDeniedTitle => 'Camera access required';
+
+  @override
+  String get cameraPermissionDeniedBarcodeHint =>
+      'Allow camera access in Settings, or enter the barcode manually below.';
+
+  @override
+  String get cameraPermissionDeniedQrHint =>
+      'Allow camera access in Settings to scan a family invite QR code.';
+
+  @override
+  String get cameraUnavailableError => 'Camera is unavailable on this device.';
+
+  @override
+  String get photoPermissionDeniedError =>
+      'Photo access is denied. Allow camera or photo library access in Settings.';
+
+  @override
+  String get createListFailed => 'Failed to create list';
+
+  @override
+  String get updateListFailed => 'Failed to update list';
+
+  @override
+  String get deleteListFailed => 'Failed to delete list';
+
+  @override
+  String get defaultUserFallback => 'User';
+
+  @override
+  String get storeNameTooLongError => 'Maximum 24 characters';
+
+  @override
+  String get unsavedChangesTitle => 'Discard changes?';
+
+  @override
+  String get unsavedChangesMessage =>
+      'You have unsaved changes. Are you sure you want to leave without saving?';
+
+  @override
+  String get discardChangesButton => 'Discard';
+
+  @override
+  String get keepEditingButton => 'Keep editing';
+
+  @override
+  String get pushNotificationsDisabledTitle => 'Push notifications are off';
+
+  @override
+  String get pushNotificationsDeniedSubtitle =>
+      'Allow notifications in device Settings to get updates when the app is closed.';
+
+  @override
+  String get pushNotificationsPromptSubtitle =>
+      'Enable background alerts so you never miss family updates while shopping.';
+
+  @override
+  String get enablePushNotificationsButton => 'Enable';
+
+  @override
+  String get themeSettingTitle => 'Appearance';
+
+  @override
+  String get themeSettingSubtitle => 'Light, dark, or system theme';
+
+  @override
+  String get themeModeSystem => 'System';
+
+  @override
+  String get themeModeSystemDescription => 'Matches your device settings';
+
+  @override
+  String get themeModeLight => 'Light';
+
+  @override
+  String get themeModeLightDescription => 'Classic Notion light canvas';
+
+  @override
+  String get themeModeDark => 'Dark';
+
+  @override
+  String get themeModeDarkDescription => 'Comfortable low-light palette';
+
+  @override
+  String get searchItemsTooltip => 'Search items';
+
+  @override
+  String get searchItemsHint => 'Search in list...';
+
+  @override
+  String get clearSearchTooltip => 'Clear search';
+
+  @override
+  String get clearSearchAction => 'Clear search';
+
+  @override
+  String get noSearchResultsTitle => 'Nothing found';
+
+  @override
+  String get noSearchResultsPrompt => 'Try a different query or clear search';
+
+  @override
+  String get frequentPurchasesSectionTitle => 'Buy again';
+
+  @override
+  String get frequentPurchasesSubtitle => 'Tap to add to this list';
+
+  @override
+  String frequentPurchaseAdded(String name) {
+    return 'Added: $name';
+  }
+
+  @override
+  String showMoreDaysAction(int count) {
+    return 'Show more ($count)';
+  }
+
+  @override
+  String get loadMoreButton => 'Load more';
+
+  @override
+  String get splashProfileLoadError =>
+      'Could not load your profile. Check your connection and try again.';
+
+  @override
+  String get routeNotFoundTitle => 'Page not found';
+
+  @override
+  String get routeNotFoundMessage =>
+      'This link is invalid or no longer available.';
+
+  @override
+  String get goHomeButton => 'Go to home';
+
+  @override
+  String get torchTooltip => 'Toggle flashlight';
+
+  @override
+  String get archivedListBanner => 'This list is archived';
+
+  @override
+  String get resetFiltersAction => 'Reset filters';
+
+  @override
+  String get settingsLoadError =>
+      'Could not load profile settings. Check your connection and try again.';
+
+  @override
+  String get deleteAccountButton => 'Delete Account';
+
+  @override
+  String get deleteAccountDialogTitle => 'Delete Account?';
+
+  @override
+  String get deleteAccountDialogMessage =>
+      'Your profile, settings, and account will be permanently deleted. If you are the only member of your family workspace, all its lists and data will also be removed. This action cannot be undone.';
+
+  @override
+  String get deleteAccountConfirmButton => 'Delete permanently';
+
+  @override
+  String get deleteAccountPasswordPrompt =>
+      'Enter your password to confirm account deletion';
+
+  @override
+  String get deleteAccountPasswordHint => 'Current password';
+
+  @override
+  String get deleteAccountReauthButton => 'Continue & Delete';
+
+  @override
+  String get deleteAccountReauthCancelled =>
+      'Verification was cancelled. Account was not deleted.';
+
+  @override
+  String get deleteAccountFailed =>
+      'Could not delete account. Please try again.';
+
+  @override
+  String get deleteAccountSuccess => 'Your account has been deleted.';
+
+  @override
+  String get rotateInviteCodeButton => 'Reset code';
+
+  @override
+  String get rotateInviteCodeDialogTitle => 'Reset invite code?';
+
+  @override
+  String get rotateInviteCodeDialogMessage =>
+      'The previous invite code and QR link will stop working immediately. Existing family members will stay in the workspace.';
+
+  @override
+  String get rotateInviteCodeConfirm => 'Generate new code';
+
+  @override
+  String rotateInviteCodeSuccess(String code) {
+    return 'New invite code: $code';
+  }
+
+  @override
+  String get rotateInviteCodeFailed =>
+      'Could not reset invite code. Please try again.';
+
+  @override
+  String get currencyChangeBudgetDialogTitle => 'Change family currency?';
+
+  @override
+  String currencyChangeBudgetDialogMessage(String budget, String currency) {
+    return 'Existing item prices and your monthly budget ($budget) will not be automatically converted to $currency. Would you like to reset the monthly budget or keep its current numeric value?';
+  }
+
+  @override
+  String get currencyChangeResetBudgetAction => 'Reset budget & switch';
+
+  @override
+  String get currencyChangeKeepBudgetAction => 'Keep number & switch';
+
+  @override
+  String statsMixedCurrenciesNotice(String breakdown) {
+    return 'Multiple currencies in period (not converted): $breakdown';
+  }
+
+  @override
+  String get updateBudgetFailed =>
+      'Could not save monthly budget. Please try again.';
+
+  @override
+  String get familyActionFailed =>
+      'Could not complete family action. Please try again.';
+
+  @override
+  String get backButtonTooltip => 'Back';
+
+  @override
+  String get decreaseQuantityTooltip => 'Decrease quantity';
+
+  @override
+  String get increaseQuantityTooltip => 'Increase quantity';
+
+  @override
+  String get clearStoreTooltip => 'Clear store';
+
+  @override
+  String get clearTagTooltip => 'Clear tag';
+
+  @override
+  String get editListNameTooltip => 'Rename list';
+
+  @override
+  String get inviteQrCodeSemantics => 'Family invite QR code';
+
+  @override
+  String avatarOptionSemantics(int number) {
+    return 'Avatar $number';
+  }
+
+  @override
+  String tagColorOptionSemantics(int number) {
+    return 'Color $number';
+  }
+
+  @override
+  String get verificationCodeFieldLabel => '6-digit verification code';
+
+  @override
+  String get duplicateListAction => 'Duplicate list';
+
+  @override
+  String listCopyName(String name) {
+    return '$name (copy)';
+  }
+
+  @override
+  String listDuplicatedSuccess(String name) {
+    return 'List duplicated: $name';
+  }
+
+  @override
+  String get duplicateListFailed => 'Could not duplicate list';
+
+  @override
+  String get listActionsTooltip => 'List actions';
+
+  @override
+  String get exportChecklistAction => 'Export checklist';
+
+  @override
+  String get checklistCopiedSuccess => 'Checklist copied to clipboard';
+
+  @override
+  String get checklistEmptyExport => 'No items in this list yet';
+
+  @override
+  String get scanReceiptAction => 'Scan receipt (OCR)';
+
+  @override
+  String get receiptPickerTitle => 'Scan receipt';
+
+  @override
+  String get receiptPickerSubtitle =>
+      'Take a photo or choose a receipt image to match items and fill prices';
+
+  @override
+  String get receiptFromCamera => 'Take photo';
+
+  @override
+  String get receiptFromGallery => 'Choose from gallery';
+
+  @override
+  String get receiptScanningStatus => 'Recognizing receipt...';
+
+  @override
+  String get receiptReviewTitle => 'Receipt items';
+
+  @override
+  String get receiptMatchedBadge => 'In list';
+
+  @override
+  String get receiptNewBadge => 'New';
+
+  @override
+  String receiptApplyButton(int count) {
+    return 'Apply ($count)';
+  }
+
+  @override
+  String receiptAppliedSuccess(int updated, int added) {
+    return 'Updated $updated and added $added items from receipt';
+  }
+
+  @override
+  String get receiptEmptyError => 'Could not recognize items on this receipt';
+
+  @override
+  String get receiptScanFailed =>
+      'Receipt recognition failed. Try a clearer photo.';
 }

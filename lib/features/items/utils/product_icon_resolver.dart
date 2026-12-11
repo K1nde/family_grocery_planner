@@ -62,6 +62,22 @@ class ProductCategoryInfo {
       backgroundColor: backgroundColor ?? this.backgroundColor,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProductCategoryInfo &&
+          runtimeType == other.runtimeType &&
+          category == other.category &&
+          nameRu == other.nameRu &&
+          nameEn == other.nameEn &&
+          icon == other.icon &&
+          color == other.color &&
+          backgroundColor == other.backgroundColor;
+
+  @override
+  int get hashCode =>
+      Object.hash(category, nameRu, nameEn, icon, color, backgroundColor);
 }
 
 /// Единый движок сопоставления текстового названия товара со схематической иконкой и категорией.
@@ -217,7 +233,31 @@ abstract class ProductIconResolver {
   };
 
 
+  static const int maxCacheSize = 500;
   static final Map<String, ProductCategoryInfo> _resolveCache = {};
+
+  /// Количество записей в LRU-кэше иконок товаров (для тестов).
+  @visibleForTesting
+  static int get debugCacheLength => _resolveCache.length;
+
+  /// Очищает LRU-кэш иконок товаров (для изоляции тестов).
+  @visibleForTesting
+  static void clearCache() => _resolveCache.clear();
+
+  /// Проверяет наличие ключа в кэше без изменения порядка LRU (для тестов).
+  @visibleForTesting
+  static bool debugContainsCachedKey(String itemName) =>
+      _resolveCache.containsKey(itemName.trim().toLowerCase());
+
+  static ProductCategoryInfo _putCache(String key, ProductCategoryInfo value) {
+    if (_resolveCache.containsKey(key)) {
+      _resolveCache.remove(key);
+    } else if (_resolveCache.length >= maxCacheSize) {
+      _resolveCache.remove(_resolveCache.keys.first);
+    }
+    _resolveCache[key] = value;
+    return value;
+  }
 
   /// Определяет схематическую иконку и категорию товара по его названию.
   static ProductCategoryInfo resolve(String? itemName) {
@@ -228,6 +268,9 @@ abstract class ProductIconResolver {
     final lower = itemName.trim().toLowerCase();
     final cached = _resolveCache[lower];
     if (cached != null) {
+      // Обновляем позицию в LinkedHashMap для соблюдения LRU-порядка.
+      _resolveCache.remove(lower);
+      _resolveCache[lower] = cached;
       return cached;
     }
 
@@ -244,9 +287,7 @@ abstract class ProductIconResolver {
             color: pattern.color ?? baseCat.color,
             backgroundColor: pattern.backgroundColor ?? baseCat.backgroundColor,
           );
-          if (_resolveCache.length > 500) _resolveCache.clear();
-          _resolveCache[lower] = result;
-          return result;
+          return _putCache(lower, result);
         }
       }
     }
@@ -255,19 +296,13 @@ abstract class ProductIconResolver {
     for (final pattern in productCategoryPatterns) {
       for (final keyword in pattern.keywords) {
         if (lower.contains(keyword)) {
-          final result = _categories[pattern.category]!;
-          if (_resolveCache.length > 500) _resolveCache.clear();
-          _resolveCache[lower] = result;
-          return result;
+          return _putCache(lower, _categories[pattern.category]!);
         }
       }
     }
 
     // 3. Если категория не найдена, возвращаем 'other' со схематической корзиной
-    final fallback = _categories[ProductCategory.other]!;
-    if (_resolveCache.length > 500) _resolveCache.clear();
-    _resolveCache[lower] = fallback;
-    return fallback;
+    return _putCache(lower, _categories[ProductCategory.other]!);
   }
 
   /// Возвращает базовую информацию о категории по enum.

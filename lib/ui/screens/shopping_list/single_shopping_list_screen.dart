@@ -3,51 +3,69 @@ import 'dart:math' as math;
 
 import 'package:animated_list_plus/animated_list_plus.dart';
 import 'package:animated_list_plus/transitions.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/currency/currency_provider.dart';
 import '../../../core/localization/app_localizations_ext.dart';
+import '../../../core/media/product_image_cache.dart';
 import '../../../core/utils/author_resolver.dart';
-import '../../../core/utils/string_utils.dart';
+import '../../../core/utils/invite_share_service.dart';
 import '../../../core/utils/user_display_name.dart';
 import '../../../features/auth/providers/auth_providers.dart';
 import '../../../features/family/data/family_activity_repository.dart';
-import '../../../features/family/presentation/providers/family_providers.dart';
+import '../../../features/items/data/shopping_lists_repository.dart';
+import '../../../features/items/providers/item_suggestions_provider.dart';
 import '../../../features/items/providers/items_providers.dart';
-import '../../../features/stores/models/app_store.dart';
+import '../../../features/items/services/receipt_ocr_service.dart';
+import '../../../features/items/utils/shopping_list_exporter.dart';
 import '../../../features/stores/providers/stores_provider.dart';
-import '../../../features/stores/services/stores_service.dart';
 import '../../../features/tags/models/item_tag.dart';
 import '../../../features/tags/providers/tags_provider.dart';
 import '../../../models/shopping_item.dart';
 import '../../../models/shopping_list.dart';
-import '../../../models/user_profile.dart';
+import '../../components/buttons/app_button.dart';
 import '../../components/cards/swipeable_shopping_item_tile.dart';
+import '../../components/dialogs/clear_purchased_dialog.dart';
 import '../../components/feedback/app_snackbar.dart';
 import '../../components/feedback/sync_status_banner.dart';
 import '../../components/fields/store_selector.dart';
 import '../../components/states/empty_state.dart';
 import '../../components/states/error_state.dart';
 import '../../components/states/loading_state.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_scroll_physics.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 import '../item_form/item_form_screen.dart';
+import 'providers/shopping_list_providers.dart';
+import 'widgets/frequent_purchases_section.dart';
 import 'widgets/group_header_delegate.dart';
+import 'widgets/list_zone_header.dart';
+import 'widgets/receipt_ocr_dialog.dart';
 import 'widgets/shopping_list_filter_bar.dart';
 import 'widgets/shopping_list_sliver_app_bar.dart';
 import 'widgets/smart_action_dock.dart';
+
+export 'shopping_list_detail_route_screen.dart';
+
+part 'single_shopping_list_actions_part.dart';
 
 class SingleShoppingListScreen extends ConsumerStatefulWidget {
   const SingleShoppingListScreen({
     super.key,
     required this.shoppingList,
+    this.showOverflowActions = false,
+    this.showQuickVoiceAndScan = false,
   });
 
   final ShoppingList shoppingList;
+  final bool showOverflowActions;
+  final bool showQuickVoiceAndScan;
 
   @override
   ConsumerState<SingleShoppingListScreen> createState() =>
@@ -55,41 +73,221 @@ class SingleShoppingListScreen extends ConsumerStatefulWidget {
 }
 
 class _SingleShoppingListScreenState
-    extends ConsumerState<SingleShoppingListScreen>
-    with TickerProviderStateMixin {
+    extends ConsumerState<SingleShoppingListScreen> {
   late final TextEditingController _inlineAddController;
   late final FocusNode _inlineAddFocusNode;
-  bool _hasInlineText = false;
-  bool _isInlineAddFocused = false;
+  late final TextEditingController _searchController;
+  late final FocusNode _searchFocusNode;
+  final ValueNotifier<bool> _hasInlineTextNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _isInlineAddFocusedNotifier =
+      ValueNotifier<bool>(false);
 
-  late final AnimationController _backSlideController;
-  late Animation<double> _backSlideAnimation;
-  final ValueNotifier<double> _backSlideOffset = ValueNotifier<double>(0.0);
-  bool _isBackDragging = false;
+  static const Duration _searchDebounceDuration = Duration(milliseconds: 180);
 
-  int _quickQuantity = 1;
-  String? _quickStoreName;
-  ItemTag? _quickTag;
+  bool _isSearchVisible = false;
+  Timer? _searchDebounceTimer;
+  final Set<String> _addingSuggestionKeys = <String>{};
+  final Set<String> _togglingItemIds = <String>{};
+  bool _isClearingPurchased = false;
+  bool _isRestoringArchive = false;
+  bool _restoredFromArchive = false;
 
-  Set<String>? _selectedStoreKeys;
-  Set<String>? _selectedAuthors;
-  Set<String>? _selectedTagIds;
-  GroupingMode _currentGrouping = GroupingMode.none;
+  final ValueNotifier<int> _quickQuantityNotifier = ValueNotifier<int>(1);
+  final ValueNotifier<String?> _quickStoreNameNotifier =
+      ValueNotifier<String?>(null);
+  final ValueNotifier<ItemTag?> _quickTagNotifier = ValueNotifier<ItemTag?>(null);
+  late final Listenable _quickAddListenable = Listenable.merge([
+    _hasInlineTextNotifier,
+    _isInlineAddFocusedNotifier,
+    _quickQuantityNotifier,
+    _quickStoreNameNotifier,
+    _quickTagNotifier,
+  ]);
 
-  final Set<String> _pendingDeleteItemIds = <String>{};
+  final GlobalKey _dockContentKey = GlobalKey();
   final Map<String, Timer> _pendingDeleteItemTimers = <String, Timer>{};
   final Map<String, Future<void> Function()> _pendingDeleteItemCommits =
       <String, Future<void> Function()>{};
 
+  double _resolveDockBottomClearance(BuildContext overlayContext) {
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(overlayContext).bottom;
+    final viewPaddingBottom = MediaQuery.viewPaddingOf(overlayContext).bottom;
+    final dockBottomPadding = viewInsetsBottom > 0
+        ? viewInsetsBottom + 8.0
+        : math.max(12.0, viewPaddingBottom + 6.0);
+    final renderObject = _dockContentKey.currentContext?.findRenderObject();
+    final pillHeight = renderObject is RenderBox &&
+            renderObject.hasSize &&
+            renderObject.attached
+        ? renderObject.size.height
+        : SmartActionDock.defaultPillHeight;
+    return dockBottomPadding + pillHeight;
+  }
+
+  void _showListSnackBar(
+    String message, {
+    String? actionLabel,
+    VoidCallback? onPressed,
+    Duration? duration,
+    bool isError = false,
+  }) {
+    showAppSnackBar(
+      context,
+      message,
+      actionLabel: actionLabel,
+      onPressed: onPressed,
+      bottomClearanceResolver: _resolveDockBottomClearance,
+      duration: duration,
+      isError: isError,
+    );
+  }
+
+  static const Duration _summarySyncDebounceDuration =
+      Duration(milliseconds: 500);
+
+  Timer? _summarySyncDebounceTimer;
+  Future<void> Function()? _pendingSummarySyncCommit;
+
   bool _hadUnpurchasedItems = false;
   bool _shouldCelebrateCompletion = false;
+  List<ShoppingItem>? _lastPrecachedItems;
+  List<ShoppingItem>? _lastSummaryCheckedItems;
+  ({
+    int totalItems,
+    int purchasedItems,
+    double totalCost,
+    List<int> authorAvatarIndices,
+  })? _lastSyncedListSummary;
+
+  void _flushPendingSummarySync() {
+    _summarySyncDebounceTimer?.cancel();
+    _summarySyncDebounceTimer = null;
+    final commit = _pendingSummarySyncCommit;
+    _pendingSummarySyncCommit = null;
+    if (commit != null) {
+      unawaited(commit());
+    }
+  }
+
+  ShoppingListKey get _listKey => (
+        familyId: widget.shoppingList.familyId,
+        listId: widget.shoppingList.id,
+      );
+
+  void _scheduleSummarySyncIfNeeded(ShoppingListViewState viewState) {
+    if (viewState.isFiltered || viewState.searchQuery.trim().isNotEmpty) return;
+
+    final familyId = widget.shoppingList.familyId;
+    final listId = widget.shoppingList.id;
+    if (familyId.isEmpty || listId.isEmpty) return;
+
+    final avatarLookup = ref.read(authorAvatarLookupProvider);
+    final seenAvatars = <int>{};
+    final avatars = <int>[];
+    for (final item in viewState.allActiveItems) {
+      final idx = avatarLookup.resolve(item);
+      if (seenAvatars.add(idx) && avatars.length < 50) {
+        avatars.add(idx);
+      }
+    }
+
+    final totalItems =
+        viewState.unfilteredPendingCount + viewState.unfilteredPurchasedCount;
+    final purchasedItems = viewState.unfilteredPurchasedCount;
+    final totalCost = viewState.unfilteredTotalCost;
+
+    List<ShoppingList>? lists;
+    try {
+      lists = ref.read(shoppingListsStreamProvider(familyId)).value;
+    } catch (_) {
+      lists = null;
+    }
+    ShoppingList currentList = widget.shoppingList;
+    if (lists != null) {
+      for (final l in lists) {
+        if (l.id == listId) {
+          currentList = l;
+          break;
+        }
+      }
+    }
+
+    final alreadyMatchesDoc = currentList.hasStoredSummary &&
+        currentList.totalItems == totalItems &&
+        currentList.purchasedItems == purchasedItems &&
+        ((currentList.totalCost ?? 0.0) - totalCost).abs() <= 0.005 &&
+        listEquals(
+          currentList.authorAvatarIndices ?? const <int>[],
+          avatars,
+        );
+    if (alreadyMatchesDoc) {
+      _summarySyncDebounceTimer?.cancel();
+      _summarySyncDebounceTimer = null;
+      _pendingSummarySyncCommit = null;
+      _lastSyncedListSummary = (
+        totalItems: totalItems,
+        purchasedItems: purchasedItems,
+        totalCost: totalCost,
+        authorAvatarIndices: avatars,
+      );
+      return;
+    }
+
+    final lastSynced = _lastSyncedListSummary;
+    if (lastSynced != null &&
+        lastSynced.totalItems == totalItems &&
+        lastSynced.purchasedItems == purchasedItems &&
+        (lastSynced.totalCost - totalCost).abs() <= 0.005 &&
+        listEquals(lastSynced.authorAvatarIndices, avatars)) {
+      return;
+    }
+
+    final ShoppingListsRepository listsRepo;
+    try {
+      listsRepo = ref.read(shoppingListsRepositoryProvider);
+    } catch (_) {
+      return;
+    }
+
+    final frozenAvatars = List<int>.unmodifiable(avatars);
+    _lastSyncedListSummary = (
+      totalItems: totalItems,
+      purchasedItems: purchasedItems,
+      totalCost: totalCost,
+      authorAvatarIndices: frozenAvatars,
+    );
+
+    _pendingSummarySyncCommit = () => Future.sync(
+          () => listsRepo.syncListSummary(
+            familyId: familyId,
+            listId: listId,
+            totalItems: totalItems,
+            purchasedItems: purchasedItems,
+            totalCost: totalCost,
+            authorAvatarIndices: frozenAvatars,
+          ),
+        ).catchError((_) {});
+
+    _summarySyncDebounceTimer?.cancel();
+    _summarySyncDebounceTimer = Timer(
+      _summarySyncDebounceDuration,
+      _flushPendingSummarySync,
+    );
+  }
 
   @override
   void didUpdateWidget(covariant SingleShoppingListScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.shoppingList.id != widget.shoppingList.id) {
+      _flushPendingSummarySync();
+      _searchDebounceTimer?.cancel();
       _hadUnpurchasedItems = false;
       _shouldCelebrateCompletion = false;
+      _lastPrecachedItems = null;
+      _lastSummaryCheckedItems = null;
+      _lastSyncedListSummary = null;
+      _isSearchVisible = false;
+      _searchController.clear();
     }
   }
 
@@ -98,20 +296,16 @@ class _SingleShoppingListScreenState
     super.initState();
     _inlineAddController = TextEditingController();
     _inlineAddFocusNode = FocusNode();
+    _searchController = TextEditingController();
+    _searchFocusNode = FocusNode();
     _inlineAddController.addListener(_onInlineTextChanged);
     _inlineAddFocusNode.addListener(_onInlineFocusChanged);
-
-    _backSlideController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    )..addListener(() {
-        _backSlideOffset.value = _backSlideAnimation.value;
-      });
-    _backSlideAnimation = Tween<double>(begin: 0.0, end: 0.0).animate(_backSlideController);
   }
 
   @override
   void dispose() {
+    _flushPendingSummarySync();
+    _searchDebounceTimer?.cancel();
     for (final timer in _pendingDeleteItemTimers.values) {
       timer.cancel();
     }
@@ -124,159 +318,84 @@ class _SingleShoppingListScreenState
     _inlineAddController.removeListener(_onInlineTextChanged);
     _inlineAddController.dispose();
     _inlineAddFocusNode.dispose();
-    _backSlideController.dispose();
-    _backSlideOffset.dispose();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    _hasInlineTextNotifier.dispose();
+    _isInlineAddFocusedNotifier.dispose();
+    _quickQuantityNotifier.dispose();
+    _quickStoreNameNotifier.dispose();
+    _quickTagNotifier.dispose();
     super.dispose();
   }
 
-  Future<void> _commitDeleteItem(String itemId) async {
-    _pendingDeleteItemTimers.remove(itemId)?.cancel();
-    final commit = _pendingDeleteItemCommits.remove(itemId);
-    if (commit == null) return;
-
-    try {
-      await commit();
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _pendingDeleteItemIds.remove(itemId);
-        });
-        showAppSnackBar(context, context.l10n.updateStatusFailed);
-      }
-      return;
-    }
-
+  void _updateScreenState(VoidCallback fn) {
     if (mounted) {
-      setState(() {
-        _pendingDeleteItemIds.remove(itemId);
-      });
+      setState(fn);
     }
-  }
-
-  void _deleteItemWithUndo(ShoppingItem item) {
-    final repo = ref.read(itemsRepositoryProvider);
-    final activityRepo = ref.read(familyActivityRepositoryProvider);
-    final finalFamilyId = widget.shoppingList.familyId;
-    final userProfile = ref.read(authStateProvider).value;
-
-    _pendingDeleteItemTimers.remove(item.id)?.cancel();
-
-    setState(() {
-      _pendingDeleteItemIds.add(item.id);
-    });
-
-    _pendingDeleteItemCommits[item.id] = () async {
-      await repo.deleteItem(
-        item.id,
-        familyId: finalFamilyId,
-      );
-      if (userProfile != null && finalFamilyId.isNotEmpty) {
-        final authorName = resolveDisplayName(userProfile);
-        await activityRepo.logItemDeleted(
-          familyId: finalFamilyId,
-          itemName: item.name,
-          authorId: userProfile.uid,
-          authorName: authorName,
-          authorAvatarIndex: userProfile.avatarIndex ?? 0,
-        );
-      }
-    };
-
-    _pendingDeleteItemTimers[item.id] = Timer(
-      const Duration(milliseconds: 4500),
-      () => unawaited(_commitDeleteItem(item.id)),
-    );
-
-    showAppSnackBar(
-      context,
-      '${context.l10n.itemDeletedSuccess}: ${item.name}',
-      actionLabel: context.l10n.undoAction,
-      onPressed: () {
-        _pendingDeleteItemTimers.remove(item.id)?.cancel();
-        _pendingDeleteItemCommits.remove(item.id);
-        if (mounted) {
-          setState(() {
-            _pendingDeleteItemIds.remove(item.id);
-          });
-        }
-      },
-    );
-  }
-
-  void _onEdgeDragStart(DragStartDetails details) {
-    if (_backSlideController.isAnimating) return;
-    _isBackDragging = true;
-    _dismissKeyboard();
-  }
-
-  void _onEdgeDragUpdate(DragUpdateDetails details) {
-    if (!_isBackDragging) return;
-    final delta = details.primaryDelta ?? 0.0;
-    _backSlideOffset.value = math.max(0.0, _backSlideOffset.value + delta);
-  }
-
-  void _onEdgeDragEnd(DragEndDetails details) {
-    if (!_isBackDragging) return;
-    _isBackDragging = false;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final velocity = details.primaryVelocity ?? 0.0;
-    if (_backSlideOffset.value > screenWidth * 0.25 || velocity > 300) {
-      _completeBackSlide(screenWidth);
-    } else {
-      _cancelBackSlide();
-    }
-  }
-
-  void _onEdgeDragCancel() {
-    if (_isBackDragging) {
-      _isBackDragging = false;
-      _cancelBackSlide();
-    }
-  }
-
-  void _completeBackSlide(double screenWidth) {
-    _dismissKeyboard();
-    _backSlideAnimation = Tween<double>(
-      begin: _backSlideOffset.value,
-      end: screenWidth,
-    ).animate(
-      CurvedAnimation(parent: _backSlideController, curve: Curves.easeOutCubic),
-    );
-    _backSlideController.forward(from: 0.0).then((_) {
-      if (mounted) {
-        ref.read(activeShoppingListProvider.notifier).clear();
-      }
-    });
-  }
-
-  void _cancelBackSlide() {
-    _backSlideAnimation = Tween<double>(
-      begin: _backSlideOffset.value,
-      end: 0.0,
-    ).animate(
-      CurvedAnimation(parent: _backSlideController, curve: Curves.easeOutCubic),
-    );
-    _backSlideController.forward(from: 0.0);
   }
 
   DateTime? _lastInlineAddUnfocusTime;
 
   void _onInlineFocusChanged() {
-    if (_isInlineAddFocused != _inlineAddFocusNode.hasFocus) {
-      if (_isInlineAddFocused && !_inlineAddFocusNode.hasFocus) {
+    final hasFocus = _inlineAddFocusNode.hasFocus;
+    if (_isInlineAddFocusedNotifier.value != hasFocus) {
+      if (_isInlineAddFocusedNotifier.value && !hasFocus) {
         _lastInlineAddUnfocusTime = DateTime.now();
       }
-      setState(() => _isInlineAddFocused = _inlineAddFocusNode.hasFocus);
+      _isInlineAddFocusedNotifier.value = hasFocus;
     }
   }
 
   void _dismissKeyboard() {
     _inlineAddFocusNode.unfocus();
+    _searchFocusNode.unfocus();
     FocusManager.instance.primaryFocus?.unfocus();
   }
 
+  void _toggleSearch() {
+    unawaited(HapticFeedback.selectionClick());
+    final currentlyVisible = _isSearchVisible ||
+        ref.read(shoppingListViewFilterProvider(_listKey)).hasSearchQuery;
+    if (currentlyVisible) {
+      _clearSearch();
+      return;
+    }
+    setState(() => _isSearchVisible = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _searchFocusNode.requestFocus();
+      }
+    });
+  }
+
+  void _onSearchQueryChanged(String value) {
+    _searchDebounceTimer?.cancel();
+    if (value.trim().isEmpty) {
+      ref
+          .read(shoppingListViewFilterProvider(_listKey).notifier)
+          .clearSearchQuery();
+      return;
+    }
+    _searchDebounceTimer = Timer(_searchDebounceDuration, () {
+      if (!mounted) return;
+      ref
+          .read(shoppingListViewFilterProvider(_listKey).notifier)
+          .setSearchQuery(value);
+    });
+  }
+
+  void _clearSearch() {
+    _searchDebounceTimer?.cancel();
+    _searchController.clear();
+    _searchFocusNode.unfocus();
+    ref.read(shoppingListViewFilterProvider(_listKey).notifier).clearSearchQuery();
+    if (_isSearchVisible) {
+      setState(() => _isSearchVisible = false);
+    }
+  }
+
   bool get _isKeyboardOrInputActive {
-    if (_isInlineAddFocused || _inlineAddFocusNode.hasFocus) {
+    if (_isInlineAddFocusedNotifier.value || _inlineAddFocusNode.hasFocus) {
       return true;
     }
     if (MediaQuery.viewInsetsOf(context).bottom > 0) {
@@ -295,110 +414,9 @@ class _SingleShoppingListScreenState
 
   void _onInlineTextChanged() {
     final hasText = _inlineAddController.text.trim().isNotEmpty;
-    if (hasText != _hasInlineText) {
-      setState(() => _hasInlineText = hasText);
+    if (hasText != _hasInlineTextNotifier.value) {
+      _hasInlineTextNotifier.value = hasText;
     }
-  }
-
-  bool _isFiltered(List<AppStore> allStores) {
-    if (_selectedStoreKeys != null && _selectedStoreKeys!.isNotEmpty) {
-      return true;
-    }
-    if (_selectedAuthors != null && _selectedAuthors!.isNotEmpty) return true;
-    if (_selectedTagIds != null && _selectedTagIds!.isNotEmpty) return true;
-    return false;
-  }
-
-  ShoppingItem _syncItemMetadata(
-    ShoppingItem item,
-    Map<String, ItemTag> tagsMap,
-    Map<String, String> storeRenames,
-    List<AppStore> allStores,
-  ) {
-    final tagId = item.tagId?.trim();
-    final liveTag =
-        (tagId != null && tagId.isNotEmpty) ? tagsMap[tagId] : null;
-    final effectiveStoreKey = item.storeKey.isNotEmpty
-        ? resolveSyncedStoreKey(item.storeKey, storeRenames, allStores)
-        : item.storeKey;
-
-    if (liveTag == null && effectiveStoreKey == item.storeKey) {
-      return item;
-    }
-
-    return item.copyWith(
-      storeKey: effectiveStoreKey,
-      tagName: liveTag?.name ?? item.tagName,
-      tagColor: liveTag?.colorValue ?? item.tagColor,
-    );
-  }
-
-  Set<String>? _normalizeSelectedStores(
-    Set<String>? selected,
-    Map<String, String> storeRenames,
-    List<AppStore> allStores,
-  ) {
-    if (selected == null || selected.isEmpty) {
-      return selected;
-    }
-    return selected.map((k) {
-      if (k == '__no_store__') return k;
-      final synced = resolveSyncedStoreKey(k, storeRenames, allStores);
-      return synced.isNotEmpty ? synced.trim().toLowerCase() : k;
-    }).toSet();
-  }
-
-  List<ShoppingItem> _getVisibleItems(
-    List<ShoppingItem> items,
-    List<AppStore> allStores,
-    Map<String, String> storeRenames,
-  ) {
-    var filtered =
-        items.where((i) => !_pendingDeleteItemIds.contains(i.id)).toList();
-
-    final selectedStores =
-        _normalizeSelectedStores(_selectedStoreKeys, storeRenames, allStores);
-    if (selectedStores != null && selectedStores.isNotEmpty) {
-      filtered = filtered.where((item) {
-        final extractedName = resolveSyncedStoreKey(
-          item.storeKey,
-          storeRenames,
-          allStores,
-        );
-        final key = extractedName.toLowerCase();
-        final isNoStore = key.isEmpty ||
-            key == 'without_store' ||
-            key == 'other' ||
-            key == 'другой';
-        if (isNoStore && selectedStores.contains('__no_store__')) {
-          return true;
-        }
-        return selectedStores.contains(key);
-      }).toList();
-    }
-
-    if (_selectedAuthors != null && _selectedAuthors!.isNotEmpty) {
-      filtered = filtered
-          .where((item) => _selectedAuthors!.contains(item.addedBy))
-          .toList();
-    }
-
-    if (_selectedTagIds != null && _selectedTagIds!.isNotEmpty) {
-      filtered = filtered.where((item) {
-        final tagKey =
-            (item.tagId == null || item.tagId!.isEmpty) ? '' : item.tagId!;
-        return _selectedTagIds!.contains(tagKey);
-      }).toList();
-    }
-
-    filtered.sort((a, b) {
-      if (a.isDone != b.isDone) {
-        return a.isDone ? 1 : -1;
-      }
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
-
-    return filtered;
   }
 
   String _storeTypeToKey(StoreType type) => switch (type) {
@@ -409,365 +427,22 @@ class _SingleShoppingListScreenState
 
   void _navigateBack() {
     _dismissKeyboard();
-    final screenWidth = MediaQuery.of(context).size.width;
-    _completeBackSlide(screenWidth);
-  }
-
-  Future<void> _toggleItem(ShoppingItem item) async {
-    if (_isKeyboardOrInputActive) {
-      _dismissKeyboard();
-      return;
-    }
-
-    final repo = ref.read(itemsRepositoryProvider);
-
-    try {
-      await repo.toggleDone(item);
-
-      final userProfile = ref.read(authStateProvider).value;
-      final familyId = widget.shoppingList.familyId;
-      if (userProfile != null && familyId.isNotEmpty) {
-        final authorName = resolveDisplayName(userProfile);
-
-        await ref.read(familyActivityRepositoryProvider).logItemStatusChanged(
-              familyId: familyId,
-              item: item,
-              isDone: !item.isDone,
-              authorId: userProfile.uid,
-              authorName: authorName,
-              authorAvatarIndex: userProfile.avatarIndex ?? 0,
-            );
-      }
-    } catch (e) {
-      if (mounted) {
-        showAppSnackBar(context, context.l10n.updateStatusFailed);
-      }
-    }
-  }
-
-  void _resetQuickAdd() {
-    unawaited(HapticFeedback.selectionClick());
-    _inlineAddController.clear();
-    _inlineAddFocusNode.unfocus();
-    setState(() {
-      _quickQuantity = 1;
-      _quickStoreName = null;
-      _quickTag = null;
-    });
-  }
-
-  Future<void> _quickAddText(String rawText) async {
-    final text = rawText.trim();
-    if (text.isEmpty) return;
-
-    final repo = ref.read(itemsRepositoryProvider);
-    final familyId = widget.shoppingList.familyId;
-    final listId = widget.shoppingList.id;
-    final userProfile = ref.read(authStateProvider).value;
-    final authorName = resolveDisplayName(userProfile);
-
-    final storeRenames = ref.read(storeRenamesProvider);
-    final allStores = ref.read(allStoresProvider);
-    final tagsMap = {for (final t in ref.read(customTagsProvider)) t.id: t};
-    final normalizedSelectedStores = _normalizeSelectedStores(
-      _selectedStoreKeys,
-      storeRenames,
-      allStores,
-    );
-
-    final defaultStoreKey = (normalizedSelectedStores != null &&
-            normalizedSelectedStores.length == 1 &&
-            normalizedSelectedStores.first != '__no_store__')
-        ? resolveSyncedStoreKey(
-            normalizedSelectedStores.first,
-            storeRenames,
-            allStores,
-          )
-        : '';
-
-    final effectiveStoreKey =
-        (_quickStoreName != null && _quickStoreName!.isNotEmpty)
-            ? resolveSyncedStoreKey(_quickStoreName!, storeRenames, allStores)
-            : defaultStoreKey;
-    final effectiveQuantity = _quickQuantity;
-    final effectiveTag =
-        _quickTag != null ? (tagsMap[_quickTag!.id] ?? _quickTag) : null;
-
-    final newItem = ShoppingItem(
-      id: '',
-      listId: listId,
-      familyId: familyId,
-      name: text,
-      quantity: effectiveQuantity,
-      storeKey: effectiveStoreKey,
-      tagId: effectiveTag?.id,
-      tagName: effectiveTag?.name,
-      tagColor: effectiveTag?.colorValue,
-      currency: ref.read(currencyProvider).code,
-      isDone: false,
-      addedBy: authorName,
-      authorAvatarIndex: userProfile?.avatarIndex ?? 0,
-      updatedAt: DateTime.now(),
-    );
-
-    setState(() {
-      _quickQuantity = 1;
-      _quickStoreName = null;
-      _quickTag = null;
-    });
-
-    try {
-      final docId = await repo.addItem(newItem);
-      if (userProfile != null && familyId.isNotEmpty) {
-        await ref.read(familyActivityRepositoryProvider).logItemAdded(
-              familyId: familyId,
-              item: newItem.copyWith(id: docId),
-              authorId: userProfile.uid,
-              authorName: authorName,
-              authorAvatarIndex: userProfile.avatarIndex ?? 0,
-            );
-      }
-      unawaited(HapticFeedback.lightImpact());
-    } catch (e) {
-      if (mounted) {
-        showAppSnackBar(context, context.l10n.addItemFailed);
-      }
-    }
-  }
-
-  Future<void> _persistNewItemFromMap(Map<String, Object?> result) async {
-    final rawName = result['name'] as String? ?? '';
-    final name = rawName.trim();
-    if (name.isEmpty) return;
-
-    final repo = ref.read(itemsRepositoryProvider);
-    final familyId = widget.shoppingList.familyId;
-    final listId = widget.shoppingList.id;
-    final userProfile = ref.read(authStateProvider).value;
-    final authorName = resolveDisplayName(userProfile);
-
-    final newItem = ShoppingItem(
-      id: '',
-      listId: listId,
-      familyId: familyId,
-      name: name,
-      brand: null,
-      size: null,
-      quantity: (result['quantity'] as num?)?.toInt() ?? 1,
-      storeKey: (result['storeKey'] as String?) ??
-          (result['store'] != null
-              ? _storeTypeToKey(result['store'] as StoreType)
-              : ''),
-      tagId: result['tagId'] as String?,
-      tagName: result['tagName'] as String?,
-      tagColor: result['tagColor'] as int?,
-      estimatedPrice: (result['price'] as num?)?.toDouble(),
-      currency: ref.read(currencyProvider).code,
-      note: result['note'] as String?,
-      imageUrl: result['imageUrl'] as String?,
-      isDone: false,
-      addedBy: authorName,
-      authorAvatarIndex: userProfile?.avatarIndex ?? 0,
-      updatedAt: DateTime.now(),
-    );
-
-    try {
-      final docId = await repo.addItem(newItem);
-      if (userProfile != null && familyId.isNotEmpty) {
-        await ref.read(familyActivityRepositoryProvider).logItemAdded(
-              familyId: familyId,
-              item: newItem.copyWith(id: docId),
-              authorId: userProfile.uid,
-              authorName: authorName,
-              authorAvatarIndex: userProfile.avatarIndex ?? 0,
-            );
-      }
-    } catch (e) {
-      if (mounted) {
-        showAppSnackBar(context, context.l10n.addItemFailed);
-      }
-    }
-  }
-
-  Future<void> _addItem({
-    ItemInputMode mode = ItemInputMode.manual,
-    String? initialName,
-  }) async {
-    final storeRenames = ref.read(storeRenamesProvider);
-    final allStores = ref.read(allStoresProvider);
-    final tagsMap = {for (final t in ref.read(customTagsProvider)) t.id: t};
-    final syncedInitialStoreKey =
-        (_quickStoreName != null && _quickStoreName!.isNotEmpty)
-            ? resolveSyncedStoreKey(_quickStoreName!, storeRenames, allStores)
-            : _quickStoreName;
-    final syncedInitialTag =
-        _quickTag != null ? (tagsMap[_quickTag!.id] ?? _quickTag) : null;
-
-    final result = await ItemFormScreen.show(
-      context,
-      initialMode: mode,
-      initialName: initialName,
-      initialQuantity: _quickQuantity > 1 ? _quickQuantity : null,
-      initialStoreKey: syncedInitialStoreKey,
-      initialTag: syncedInitialTag,
-      onSaveAndContinue: (itemData) async {
-        await _persistNewItemFromMap(itemData);
-        _inlineAddController.clear();
-        if (mounted) {
-          setState(() {
-            _quickQuantity = 1;
-            _quickStoreName = null;
-            _quickTag = null;
-          });
-        }
-      },
-    );
-
-    if (result == null) return;
-
-    _inlineAddController.clear();
-    setState(() {
-      _quickQuantity = 1;
-      _quickStoreName = null;
-      _quickTag = null;
-    });
-
-    if (result['isMultiple'] == true && result['items'] is List) {
-      final itemsList = result['items'] as List;
-      final List<ShoppingItem> newItems = [];
-      final repo = ref.read(itemsRepositoryProvider);
-      final familyId = widget.shoppingList.familyId;
-      final listId = widget.shoppingList.id;
-      final userProfile = ref.read(authStateProvider).value;
-      final authorName = resolveDisplayName(userProfile);
-
-      for (final rawItem in itemsList) {
-        final itemMap = rawItem as Map<String, Object?>;
-        final name = (itemMap['name'] as String?)?.trim() ?? '';
-        if (name.isEmpty) continue;
-        final qty = (itemMap['quantity'] as num?)?.toInt() ?? 1;
-        final store = itemMap['store'] as StoreType?;
-        final price = (itemMap['price'] as num?)?.toDouble();
-        final note = itemMap['note'] as String?;
-
-        final tagId = itemMap['tagId'] as String?;
-        final tagName = itemMap['tagName'] as String?;
-        final tagColor = itemMap['tagColor'] as int?;
-
-        newItems.add(
-          ShoppingItem(
-            id: '',
-            listId: listId,
-            familyId: familyId,
-            name: name,
-            quantity: qty,
-            storeKey: (itemMap['storeKey'] as String?) ??
-                (store != null ? _storeTypeToKey(store) : ''),
-            tagId: tagId,
-            tagName: tagName,
-            tagColor: tagColor,
-            estimatedPrice: price,
-            currency: ref.read(currencyProvider).code,
-            note: note,
-            imageUrl: itemMap['imageUrl'] as String?,
-            isDone: false,
-            addedBy: authorName,
-            authorAvatarIndex: userProfile?.avatarIndex ?? 0,
-            updatedAt: DateTime.now(),
-          ),
-        );
-      }
-
-      if (newItems.isEmpty) return;
-
-      try {
-        for (final item in newItems) {
-          final docId = await repo.addItem(item);
-          if (userProfile != null && familyId.isNotEmpty) {
-            await ref.read(familyActivityRepositoryProvider).logItemAdded(
-                  familyId: familyId,
-                  item: item.copyWith(id: docId),
-                  authorId: userProfile.uid,
-                  authorName: authorName,
-                  authorAvatarIndex: userProfile.avatarIndex ?? 0,
-                );
-          }
-        }
-        if (mounted) {
-          showAppSnackBar(
-            context,
-            context.l10n.itemsAddedCount(newItems.length),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          showAppSnackBar(context, context.l10n.addItemFailed);
-        }
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      if (router.canPop()) {
+        router.pop();
+      } else {
+        router.go('/shopping-list');
       }
       return;
     }
-
-    await _persistNewItemFromMap(result);
-  }
-
-  Future<void> _editItem(ShoppingItem item) async {
-    if (_isKeyboardOrInputActive) {
-      _dismissKeyboard();
+    final navigator = Navigator.maybeOf(context);
+    if (navigator != null && navigator.canPop()) {
+      navigator.pop();
       return;
     }
-
-    final result = await ItemFormScreen.show(context, item: item);
-
-    if (result == null) return;
-
-    final repo = ref.read(itemsRepositoryProvider);
-    final userProfile = ref.read(authStateProvider).value;
-
-    final updatedItem = ShoppingItem(
-      id: item.id,
-      listId: item.listId,
-      familyId: item.familyId,
-      name: result['name'] as String,
-      brand: item.brand,
-      size: item.size,
-      quantity: result['quantity'] as int,
-      storeKey: (result['storeKey'] as String?) ??
-          (result['store'] != null
-              ? _storeTypeToKey(result['store'] as StoreType)
-              : ''),
-      tagId: result['tagId'] as String?,
-      tagName: result['tagName'] as String?,
-      tagColor: result['tagColor'] as int?,
-      estimatedPrice: result['price'] as double?,
-      currency: item.currency,
-      note: result['note'] as String?,
-      imageUrl: result['imageUrl'] as String?,
-      isDone: item.isDone,
-      addedBy: item.addedBy,
-      authorAvatarIndex:
-          item.authorAvatarIndex ?? userProfile?.avatarIndex ?? 0,
-      updatedAt: DateTime.now(),
-    );
-
-    try {
-      await repo.updateItem(updatedItem);
-
-      final familyId = widget.shoppingList.familyId;
-      if (userProfile != null && familyId.isNotEmpty) {
-        final authorName = resolveDisplayName(userProfile);
-
-        await ref.read(familyActivityRepositoryProvider).logItemEdited(
-              familyId: familyId,
-              item: updatedItem,
-              authorId: userProfile.uid,
-              authorName: authorName,
-              authorAvatarIndex: userProfile.avatarIndex ?? 0,
-            );
-      }
-    } catch (e) {
-      if (mounted) {
-        showAppSnackBar(context, context.l10n.updateItemFailed);
-      }
+    if (ref.read(activeShoppingListProvider)?.id == widget.shoppingList.id) {
+      ref.read(activeShoppingListProvider.notifier).clear();
     }
   }
 
@@ -783,134 +458,90 @@ class _SingleShoppingListScreenState
     );
   }
 
+  static const int _animatedListThreshold = 100;
+
+  Widget _buildItemsSliver({
+    required List<ShoppingItem> items,
+    required bool disableImplicitAnimation,
+    required AuthorAvatarLookup avatarLookup,
+  }) {
+    if (disableImplicitAnimation) {
+      return SliverList.builder(
+        itemCount: items.length,
+        itemBuilder: (context, index) {
+          final item = items[index];
+          return _buildDismissibleItemTile(
+            item,
+            index == 0,
+            index == items.length - 1,
+            avatarLookup,
+          );
+        },
+      );
+    }
+    return SliverImplicitlyAnimatedList<ShoppingItem>(
+      items: items,
+      areItemsTheSame: (a, b) => a.id == b.id,
+      itemBuilder: (context, animation, item, index) {
+        return _buildItemTransition(
+          animation,
+          _buildDismissibleItemTile(
+            item,
+            index == 0,
+            index == items.length - 1,
+            avatarLookup,
+          ),
+        );
+      },
+    );
+  }
+
   List<Widget> _buildGroupedSlivers(
-    List<ShoppingItem> items,
-    List<AppStore> allStores,
-    Map<String, String> storeRenames,
-    Map<String, ItemTag> tagsMap,
-    UserProfile? currentUser,
-    List<Map<String, dynamic>> familyMembers,
+    ShoppingListViewState viewState,
+    AuthorAvatarLookup avatarLookup,
   ) {
-    if (_currentGrouping == GroupingMode.none) {
+    final disableImplicitAnimation =
+        viewState.searchQuery.trim().isNotEmpty ||
+        viewState.pendingItems.length > _animatedListThreshold;
+
+    if (viewState.grouping == GroupingMode.none) {
+      final items = viewState.pendingItems;
       return [
         SliverPadding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.screenPadding,
           ),
-          sliver: SliverImplicitlyAnimatedList<ShoppingItem>(
+          sliver: _buildItemsSliver(
             items: items,
-            areItemsTheSame: (a, b) => a.id == b.id,
-            itemBuilder: (context, animation, item, index) {
-              final isFirst = index == 0;
-              final isLast = index == items.length - 1;
-              return _buildItemTransition(
-                animation,
-                _buildDismissibleItemTile(
-                  item,
-                  isFirst,
-                  isLast,
-                  currentUser,
-                  familyMembers,
-                ),
-              );
-            },
+            disableImplicitAnimation: disableImplicitAnimation,
+            avatarLookup: avatarLookup,
           ),
         ),
       ];
     }
 
-    final groups = <String, List<ShoppingItem>>{};
-
-    if (_currentGrouping == GroupingMode.tag) {
-      for (final item in items) {
-        final key = item.tagId ?? '';
-        groups.putIfAbsent(key, () => []).add(item);
-      }
-    } else if (_currentGrouping == GroupingMode.store) {
-      for (final item in items) {
-        final rawKey = item.storeKey.trim();
-        final extractedName = rawKey.isNotEmpty
-            ? resolveSyncedStoreKey(rawKey, storeRenames, allStores).trim()
-            : '';
-        final lower = extractedName.toLowerCase();
-        final String groupKey;
-        if (lower.isEmpty ||
-            lower == 'without_store' ||
-            lower == 'other' ||
-            lower == 'другой') {
-          groupKey = '';
-        } else if (lower == 'walmart') {
-          groupKey = 'walmart';
-        } else if (lower == 'kroger') {
-          groupKey = 'kroger';
-        } else {
-          groupKey = lower;
-        }
-        groups.putIfAbsent(groupKey, () => []).add(item);
-      }
-    }
-
-    final sortedKeys = groups.keys.toList()
-      ..sort((a, b) {
-        if (_currentGrouping == GroupingMode.tag) {
-          if (a.isEmpty) return 1;
-          if (b.isEmpty) return -1;
-          return a.compareTo(b);
-        } else {
-          if (a.isEmpty) return 1;
-          if (b.isEmpty) return -1;
-          return a.compareTo(b);
-        }
-      });
-
-    return sortedKeys.map((key) {
-      final groupItems = groups[key]!;
-      String groupTitle = '';
-      Color? dotColor;
-
-      if (_currentGrouping == GroupingMode.tag) {
-        if (key.isEmpty) {
+    final colors = AppThemeColors.of(context);
+    return viewState.pendingGroups.map((group) {
+      final String groupTitle;
+      final Color? dotColor;
+      switch (group.kind) {
+        case ShoppingItemGroupKind.untagged:
           groupTitle = context.l10n.untagged;
-          dotColor = AppColors.textTertiary;
-        } else {
-          final liveTag = tagsMap[key];
-          groupTitle =
-              liveTag?.name ?? groupItems.first.tagName ?? context.l10n.tagLabel;
-          final effectiveColorValue =
-              liveTag?.colorValue ?? groupItems.first.tagColor;
-          if (effectiveColorValue != null) {
-            dotColor = Color(effectiveColorValue);
-          } else {
-            dotColor = AppColors.textTertiary;
-          }
-        }
-      } else {
-        // При группировке по магазинам кружок не отображается
-        dotColor = null;
-
-        if (key.isEmpty) {
+          dotColor = colors.textTertiary;
+        case ShoppingItemGroupKind.tag:
+          groupTitle = group.title ?? context.l10n.tagLabel;
+          dotColor = group.dotColorValue != null
+              ? colors.adaptIconColor(Color(group.dotColorValue!))
+              : colors.textTertiary;
+        case ShoppingItemGroupKind.noStore:
           groupTitle = context.l10n.noStoreLabel;
-        } else if (key == 'walmart') {
-          groupTitle = 'Walmart';
-        } else if (key == 'kroger') {
-          groupTitle = 'Kroger';
-        } else {
-          final storeMatch = allStores.cast<AppStore?>().firstWhere(
-            (s) =>
-                s != null &&
-                (s.id.toLowerCase() == key || s.name.toLowerCase() == key),
-            orElse: () => null,
-          );
-          if (storeMatch != null) {
-            groupTitle = storeMatch.name;
-          } else {
-            final firstRaw = groupItems.first.storeKey.trim();
-            final extracted = StoresService.extractStoreName(firstRaw).trim();
-            groupTitle = extracted.isNotEmpty ? extracted : key;
-          }
-        }
+          dotColor = null;
+        case ShoppingItemGroupKind.store:
+          groupTitle = group.title ?? group.key;
+          dotColor = null;
       }
 
+      final groupItems = group.items;
       return SliverMainAxisGroup(
         slivers: [
           SliverPersistentHeader(
@@ -925,225 +556,114 @@ class _SingleShoppingListScreenState
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.screenPadding,
             ),
-            sliver: SliverImplicitlyAnimatedList<ShoppingItem>(
+            sliver: _buildItemsSliver(
               items: groupItems,
-              areItemsTheSame: (a, b) => a.id == b.id,
-              itemBuilder: (context, animation, item, index) {
-                final isFirst = index == 0;
-                final isLast = index == groupItems.length - 1;
-                return _buildItemTransition(
-                  animation,
-                  _buildDismissibleItemTile(
-                    item,
-                    isFirst,
-                    isLast,
-                    currentUser,
-                    familyMembers,
-                  ),
-                );
-              },
+              disableImplicitAnimation: disableImplicitAnimation,
+              avatarLookup: avatarLookup,
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
         ],
       );
-    }).toList();
+    }).toList(growable: false);
   }
 
   Widget _buildDismissibleItemTile(
     ShoppingItem item,
     bool isFirst,
     bool isLast,
-    UserProfile? currentUser,
-    List<Map<String, dynamic>> familyMembers,
+    AuthorAvatarLookup avatarLookup,
   ) {
     return RepaintBoundary(
-      child: IgnorePointer(
-        ignoring: _isInlineAddFocused,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: _isInlineAddFocusedNotifier,
         child: SwipeableShoppingItemTile(
           key: ValueKey(item.id),
           item: item,
           isFirst: isFirst,
           isLast: isLast,
-          authorAvatarIndex: resolveItemAuthorAvatarIndex(
-            item: item,
-            currentUser: currentUser,
-            familyMembers: familyMembers,
-          ),
+          metadataAlreadySynced: true,
+          authorAvatarIndex: avatarLookup.resolve(item),
           onToggle: () => _toggleItem(item),
           onDelete: () => _deleteItemWithUndo(item),
           onTap: () => _editItem(item),
         ),
+        builder: (context, isFocused, child) {
+          return IgnorePointer(
+            ignoring: isFocused,
+            child: child,
+          );
+        },
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final allStores = ref.watch(allStoresProvider);
-    final allTags = ref.watch(customTagsProvider);
-    final storeRenames = ref.watch(storeRenamesProvider);
-    final tagsMap = {for (final t in allTags) t.id: t};
-    final itemsAsync = ref.watch(itemsByListStreamProvider((
-      familyId: widget.shoppingList.familyId,
-      listId: widget.shoppingList.id,
-    )));
-
-    final screenWidth = MediaQuery.sizeOf(context).width;
+    final colors = AppThemeColors.of(context);
+    final listKey = _listKey;
+    final viewStateAsync = ref.watch(shoppingListViewStateProvider(listKey));
 
     return PopScope(
-      canPop: false,
+      canPop: true,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        _navigateBack();
+        if (!didPop || !mounted) return;
+        _dismissKeyboard();
+        if (ref.read(activeShoppingListProvider)?.id ==
+            widget.shoppingList.id) {
+          ref.read(activeShoppingListProvider.notifier).clear();
+        }
       },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ValueListenableBuilder<double>(
-            valueListenable: _backSlideOffset,
-            child: Scaffold(
-              backgroundColor: AppColors.background,
-              body: itemsAsync.when(
-                loading: () => const LoadingState(),
-                error: (error, stack) => ErrorState(
-                  message: context.l10n.itemsLoadError,
-                  onRetry: () => ref.invalidate(itemsByListStreamProvider((
-                    familyId: widget.shoppingList.familyId,
-                    listId: widget.shoppingList.id,
-                  ))),
-                ),
-                data: (items) => _buildContent(
-                  items
-                      .where((i) => !_pendingDeleteItemIds.contains(i.id))
-                      .map((i) => _syncItemMetadata(
-                            i,
-                            tagsMap,
-                            storeRenames,
-                            allStores,
-                          ))
-                      .toList(),
-                  allStores,
-                  tagsMap,
-                  storeRenames,
-                ),
-              ),
+      child: AppToastBottomAnchor(
+        bottomClearanceResolver: _resolveDockBottomClearance,
+        child: Scaffold(
+          backgroundColor: colors.background,
+          body: viewStateAsync.when(
+            loading: () => const LoadingState(),
+            error: (error, stack) => ErrorState(
+              message: context.l10n.itemsLoadError,
+              onRetry: () => ref.invalidate(itemsByListStreamProvider(listKey)),
             ),
-            builder: (context, offset, scaffoldChild) {
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Затемнение нижнего экрана при свайпе (iOS scrim)
-                  if (offset > 0)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: Opacity(
-                          opacity: ((1.0 - (offset / screenWidth)) * 0.12)
-                              .clamp(0.0, 0.12),
-                          child: const ColoredBox(color: Colors.black),
-                        ),
+            data: (viewState) {
+              if (!identical(_lastSummaryCheckedItems, viewState.allActiveItems)) {
+                _lastSummaryCheckedItems = viewState.allActiveItems;
+                _scheduleSummarySyncIfNeeded(viewState);
+              }
+              if (!identical(_lastPrecachedItems, viewState.visibleItems)) {
+                _lastPrecachedItems = viewState.visibleItems;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) {
+                    unawaited(
+                      ProductImageCache.precacheListThumbnails(
+                        context,
+                        viewState.visibleItems.map((i) => i.imageUrl),
                       ),
-                    ),
-
-                  // Экран списка со сдвигом вправо и тонкой границей без перестройки контента
-                  Transform.translate(
-                    offset: Offset(offset, 0),
-                    child: DecoratedBox(
-                      decoration: offset > 0
-                          ? const BoxDecoration(
-                              border: Border(
-                                left: BorderSide(
-                                  color: AppColors.outlineVariant,
-                                  width: 1.0,
-                                ),
-                              ),
-                            )
-                          : const BoxDecoration(),
-                      child: scaffoldChild,
-                    ),
-                  ),
-                ],
-              );
+                    );
+                  }
+                });
+              }
+              return _buildContent(viewState);
             },
           ),
-
-          // Левая зона интерактивного свайпа "назад"
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: 32,
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragStart: _onEdgeDragStart,
-              onHorizontalDragUpdate: _onEdgeDragUpdate,
-              onHorizontalDragEnd: _onEdgeDragEnd,
-              onHorizontalDragCancel: _onEdgeDragCancel,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildContent(
-    List<ShoppingItem> items,
-    List<AppStore> allStores,
-    Map<String, ItemTag> tagsMap,
-    Map<String, String> storeRenames,
-  ) {
-    final currentUser = ref.watch(authStateProvider).value;
-    final currency = ref.watch(currencyProvider);
-    final familyMembers =
-        ref.watch(familyMembersStreamProvider).value ?? const [];
-    final isFiltered = _isFiltered(allStores);
-    final visibleItems = _getVisibleItems(items, allStores, storeRenames);
-    final normalizedSelectedStores = _normalizeSelectedStores(
-      _selectedStoreKeys,
-      storeRenames,
-      allStores,
-    );
-    final effectiveQuickTag =
-        _quickTag != null ? (tagsMap[_quickTag!.id] ?? _quickTag) : null;
-    final effectiveQuickStoreName =
-        (_quickStoreName != null && _quickStoreName!.isNotEmpty)
-            ? resolveSyncedStoreKey(_quickStoreName!, storeRenames, allStores)
-            : _quickStoreName;
-    final pendingItems = visibleItems.where((item) => !item.isDone).toList();
-    final purchasedItems = visibleItems.where((item) => item.isDone).toList();
+  Widget _buildContent(ShoppingListViewState viewState) {
+    final colors = AppThemeColors.of(context);
+    final allStores = ref.watch(allStoresProvider);
+    final avatarLookup = ref.watch(authorAvatarLookupProvider);
+    final filterNotifier =
+        ref.read(shoppingListViewFilterProvider(_listKey).notifier);
 
-    final unfilteredActiveItems = items
-        .where((item) => !_pendingDeleteItemIds.contains(item.id))
-        .toList();
-    final unfilteredPendingCount =
-        unfilteredActiveItems.where((item) => !item.isDone).length;
-    final unfilteredPurchasedCount =
-        unfilteredActiveItems.where((item) => item.isDone).length;
-
-    if (unfilteredPendingCount > 0) {
+    if (viewState.unfilteredPendingCount > 0) {
       _hadUnpurchasedItems = true;
       _shouldCelebrateCompletion = false;
-    } else if (unfilteredPurchasedCount > 0 && _hadUnpurchasedItems) {
+    } else if (viewState.unfilteredPurchasedCount > 0 && _hadUnpurchasedItems) {
       _hadUnpurchasedItems = false;
       _shouldCelebrateCompletion = true;
     }
-
-    final pendingTotal = pendingItems.fold<double>(
-      0.0,
-      (sum, item) =>
-          sum +
-          (item.estimatedPrice != null
-              ? item.estimatedPrice! * item.quantity
-              : 0.0),
-    );
-    final purchasedTotal = purchasedItems.fold<double>(
-      0.0,
-      (sum, item) =>
-          sum +
-          (item.estimatedPrice != null
-              ? item.estimatedPrice! * item.quantity
-              : 0.0),
-    );
 
     return Stack(
       fit: StackFit.expand,
@@ -1158,289 +678,431 @@ class _SingleShoppingListScreenState
                 constraints: const BoxConstraints(
                   maxWidth: AppSpacing.maxContentWidth,
                 ),
-                child: Builder(
-                  builder: (context) {
-                    final mediaQuery = MediaQuery.of(context);
-                    return MediaQuery(
-                      data: mediaQuery.copyWith(
-                        padding: mediaQuery.padding.copyWith(
-                          bottom: MediaQuery.paddingOf(context).bottom + 72.0,
-                        ),
-                      ),
-                      child: CustomScrollView(
-                        primary: false,
-                        scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
-              keyboardDismissBehavior:
-                  ScrollViewKeyboardDismissBehavior.onDrag,
-              physics: visibleItems.isEmpty
-                  ? const NeverScrollableScrollPhysics()
-                  : const SnappyBouncingScrollPhysics(),
-              slivers: [
-              SliverIgnorePointer(
-                ignoring: _isInlineAddFocused,
-                sliver: ShoppingListSliverAppBar(
-                  shoppingList: widget.shoppingList,
-                  onNavigateBack: _navigateBack,
-                ),
-              ),
-
-              const SliverToBoxAdapter(
-                child: SyncStatusBanner(),
-              ),
-
-              // Панель фильтрации и группировки Notion
-              if (items.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: RepaintBoundary(
-                    child: IgnorePointer(
-                      ignoring: _isInlineAddFocused,
-                      child: ShoppingListFilterBar(
-                      items: items,
-                      allStores: allStores,
-                      currentGrouping: _currentGrouping,
-                      onGroupingChanged: (mode) =>
-                          setState(() => _currentGrouping = mode),
-                      selectedStores: normalizedSelectedStores,
-                      selectedTags: _selectedTagIds,
-                      selectedAuthors: _selectedAuthors,
-                      onStoresChanged: (stores) =>
-                          setState(() => _selectedStoreKeys = stores),
-                      onTagsChanged: (tags) =>
-                          setState(() => _selectedTagIds = tags),
-                      onAuthorsChanged: (authors) =>
-                          setState(() => _selectedAuthors = authors),
-                      onResetFilters: () {
-                        setState(() {
-                          _selectedStoreKeys = null;
-                          _selectedTagIds = null;
-                          _selectedAuthors = null;
-                        });
-                      },
-                      totalListPrice: pendingTotal + purchasedTotal,
-                    ),
-                  ),
-                  ),
-                ),
-
-              // Пустое состояние списка
-              if (visibleItems.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      bottom: MediaQuery.of(context).viewPadding.bottom + 84,
-                    ),
-                    child: isFiltered
-                        ? EmptyState(
-                            icon: Icons.filter_alt_off_outlined,
-                            title: context.l10n.noFilterResultsTitle,
-                            message: context.l10n.noFilterResultsPrompt,
-                          )
-                        : EmptyState(
-                            imageAsset: MascotAssets.emptyBag,
-                            title: context.l10n.emptyShoppingListTitle,
-                            message: context.l10n.emptyShoppingListPrompt,
-                          ),
-                  ),
-                )
-              else ...[
-                // Zone 1: К ПОКУПКЕ
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.screenPadding,
-                      16,
-                      AppSpacing.screenPadding + 14,
-                      8,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              context.l10n.toBuySection,
-                              style: AppTextStyles.bodyPrimary.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '(${pendingItems.length})',
-                              style: AppTextStyles.bodySecondary.copyWith(
-                                color: AppColors.textTertiary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (pendingTotal > 0)
-                          Flexible(
-                            child: Tooltip(
-                              message:
-                                  '${context.l10n.estimatedTotal}: ${formatCurrencyExact(pendingTotal, currency: currency)}',
-                              child: Text(
-                                formatCurrencySmart(
-                                  pendingTotal,
-                                  currency: currency,
-                                ),
-                                style: AppTextStyles.price(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textSecondary,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                child: CustomScrollView(
+                  primary: false,
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(600.0),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  physics: const SnappyBouncingScrollPhysics(),
+                  slivers: [
+                          FocusSliverIgnorePointer(
+                            ignoringListenable: _isInlineAddFocusedNotifier,
+                            sliver: ShoppingListSliverAppBar(
+                              shoppingList: widget.shoppingList,
+                              onNavigateBack: _navigateBack,
+                              showSearchAction:
+                                  viewState.allActiveItems.isNotEmpty,
+                              isSearchActive: _isSearchVisible ||
+                                  viewState.searchQuery.trim().isNotEmpty,
+                              onToggleSearch: _toggleSearch,
+                              onExportChecklist: widget.showOverflowActions
+                                  ? () => _exportChecklist(viewState)
+                                  : null,
+                              onDuplicateList: widget.showOverflowActions
+                                  ? _duplicateCurrentList
+                                  : null,
+                              onScanReceipt: widget.showOverflowActions
+                                  ? () => _scanReceipt(viewState)
+                                  : null,
                             ),
                           ),
-                      ],
-                    ),
-                  ),
-                ),
 
-                if (pendingItems.isEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24.0),
-                      child: EmptyState(
-                        imageAsset: MascotAssets.allDone,
-                        title: context.l10n.allPurchasedDone,
-                        celebrate: _shouldCelebrateCompletion && !isFiltered,
-                      ),
-                    ),
-                  )
-                else
-                  ..._buildGroupedSlivers(
-                    pendingItems,
-                    allStores,
-                    storeRenames,
-                    tagsMap,
-                    currentUser,
-                    familyMembers,
-                  ),
+                          const SliverToBoxAdapter(
+                            child: SyncStatusBanner(),
+                          ),
 
-                // Zone 2: КУПЛЕНО
-                if (purchasedItems.isNotEmpty) ...[
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.screenPadding,
-                        16,
-                        AppSpacing.screenPadding + 14,
-                        8,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                context.l10n.purchasedSection,
-                                style: AppTextStyles.bodyPrimary.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 14,
+                          if (widget.shoppingList.isArchived &&
+                              !_restoredFromArchive)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.screenPadding,
+                                  AppSpacing.xs,
+                                  AppSpacing.screenPadding,
+                                  AppSpacing.xs,
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.sm,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.surfaceVariant,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: colors.outlineVariant,
+                                      width: 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.inventory_2_outlined,
+                                        size: 18,
+                                        color: colors.textSecondary,
+                                      ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                      Expanded(
+                                        child: Text(
+                                          context.l10n.archivedListBanner,
+                                          style: AppTextStyles.bodySecondary
+                                              .copyWith(
+                                            color: colors.textSecondary,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                      TextButton(
+                                        onPressed: _restoreArchivedList,
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.sm,
+                                            vertical: 6,
+                                          ),
+                                          minimumSize: const Size(44, 36),
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.padded,
+                                        ),
+                                        child: Text(
+                                          context.l10n.unarchiveAction,
+                                          style: AppTextStyles.labelSmall
+                                              .copyWith(
+                                            color: colors.primaryText,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                '(${purchasedItems.length})',
-                                style: AppTextStyles.bodySecondary.copyWith(
-                                  color: AppColors.textTertiary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
+                            ),
+
+                          if (_isSearchVisible ||
+                              viewState.searchQuery.trim().isNotEmpty)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.screenPadding,
+                                  AppSpacing.xs,
+                                  AppSpacing.screenPadding,
+                                  AppSpacing.xs,
+                                ),
+                                child: TextField(
+                                  key: const ValueKey('list_search_field'),
+                                  controller: _searchController,
+                                  focusNode: _searchFocusNode,
+                                  textInputAction: TextInputAction.search,
+                                  style: AppTextStyles.bodyPrimary.copyWith(
+                                    color: colors.textPrimary,
+                                    fontSize: 15,
+                                  ),
+                                  decoration: InputDecoration(
+                                    filled: false,
+                                    fillColor: Colors.transparent,
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: AppSpacing.sm,
+                                    ),
+                                    hintText: context.l10n.searchItemsHint,
+                                    hintStyle:
+                                        AppTextStyles.bodySecondary.copyWith(
+                                      color: colors.textTertiary,
+                                      fontSize: 15,
+                                    ),
+                                    prefixIcon: Icon(
+                                      Icons.search_rounded,
+                                      size: 19,
+                                      color: colors.textSecondary,
+                                    ),
+                                    prefixIconConstraints: const BoxConstraints(
+                                      minWidth: 34,
+                                      minHeight: 34,
+                                    ),
+                                    suffixIcon: IconButton(
+                                      key: const ValueKey(
+                                        'list_search_clear_button',
+                                      ),
+                                      tooltip: context.l10n.clearSearchTooltip,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 44,
+                                        minHeight: 44,
+                                      ),
+                                      icon: Icon(
+                                        Icons.close_rounded,
+                                        size: 18,
+                                        color: colors.textSecondary,
+                                      ),
+                                      onPressed: _clearSearch,
+                                    ),
+                                    border: UnderlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color: colors.outlineVariant,
+                                      ),
+                                    ),
+                                    enabledBorder: UnderlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color: colors.outlineVariant,
+                                      ),
+                                    ),
+                                    focusedBorder: UnderlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color: colors.primary,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                  onChanged: _onSearchQueryChanged,
+                                  onSubmitted: (value) {
+                                    _searchDebounceTimer?.cancel();
+                                    ref
+                                        .read(
+                                          shoppingListViewFilterProvider(
+                                            _listKey,
+                                          ).notifier,
+                                        )
+                                        .setSearchQuery(value);
+                                  },
+                                ),
+                              ),
+                            ),
+
+                          // Панель фильтрации и группировки Notion
+                          if (viewState.allActiveItems.isNotEmpty)
+                            SliverToBoxAdapter(
+                              child: RepaintBoundary(
+                                child: ValueListenableBuilder<bool>(
+                                  valueListenable: _isInlineAddFocusedNotifier,
+                                  child: ShoppingListFilterBar(
+                                    items: viewState.allActiveItems,
+                                    allStores: allStores,
+                                    currentGrouping: viewState.grouping,
+                                    onGroupingChanged:
+                                        filterNotifier.setGrouping,
+                                    selectedStores:
+                                        viewState.normalizedSelectedStores,
+                                    selectedTags: viewState.selectedTagIds,
+                                    selectedAuthors: viewState.selectedAuthors,
+                                    onStoresChanged:
+                                        filterNotifier.setSelectedStores,
+                                    onTagsChanged:
+                                        filterNotifier.setSelectedTagIds,
+                                    onAuthorsChanged:
+                                        filterNotifier.setSelectedAuthors,
+                                    onResetFilters: filterNotifier.resetFilters,
+                                    totalListPrice: viewState.totalListPrice,
+                                  ),
+                                  builder: (context, isFocused, child) {
+                                    return IgnorePointer(
+                                      ignoring: isFocused,
+                                      child: child,
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+
+                          // Пустое состояние списка (естественная прокрутка без переполнения на 320dp/2.0x)
+                          if (viewState.visibleItems.isEmpty)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  AppSpacing.md,
+                                  AppSpacing.md,
+                                  AppSpacing.md,
+                                  MediaQuery.viewPaddingOf(context).bottom +
+                                      96,
+                                ),
+                                child: viewState.searchQuery.trim().isNotEmpty
+                                    ? EmptyState(
+                                        icon: Icons.search_off_rounded,
+                                        title:
+                                            context.l10n.noSearchResultsTitle,
+                                        message:
+                                            context.l10n.noSearchResultsPrompt,
+                                        actionLabel:
+                                            context.l10n.clearSearchAction,
+                                        actionVariant:
+                                            AppButtonVariant.secondary,
+                                        onAction: _clearSearch,
+                                      )
+                                    : viewState.isFiltered
+                                        ? EmptyState(
+                                            icon:
+                                                Icons.filter_alt_off_outlined,
+                                            title: context
+                                                .l10n.noFilterResultsTitle,
+                                            message: context
+                                                .l10n.noFilterResultsPrompt,
+                                            actionLabel:
+                                                context.l10n.resetFiltersAction,
+                                            actionVariant:
+                                                AppButtonVariant.secondary,
+                                            onAction:
+                                                filterNotifier.resetFilters,
+                                          )
+                                        : Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              EmptyState(
+                                                imageAsset:
+                                                    MascotAssets.emptyBag,
+                                                imageHeight: 164,
+                                                title: context.l10n
+                                                    .emptyShoppingListTitle,
+                                                message: context.l10n
+                                                    .emptyShoppingListPrompt,
+                                              ),
+                                              FrequentPurchasesSection(
+                                                familyId: widget
+                                                    .shoppingList.familyId,
+                                                existingItemNames: viewState
+                                                    .allActiveItems
+                                                    .map(
+                                                      (item) => item.name
+                                                          .trim()
+                                                          .toLowerCase(),
+                                                    )
+                                                    .toSet(),
+                                                addingKeys:
+                                                    _addingSuggestionKeys,
+                                                onAddSuggestion:
+                                                    _quickAddSuggestion,
+                                              ),
+                                            ],
+                                          ),
+                              ),
+                            )
+                          else ...[
+                            // Zone 1: К ПОКУПКЕ
+                            SliverToBoxAdapter(
+                              child: ListZoneHeader(
+                                title: context.l10n.toBuySection,
+                                count: viewState.pendingItems.length,
+                                total: viewState.pendingTotal,
+                                isPurchasedZone: false,
+                              ),
+                            ),
+
+                            if (viewState.pendingItems.isEmpty)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 24.0,
+                                  ),
+                                  child: EmptyState(
+                                    imageAsset: MascotAssets.allDone,
+                                    title: context.l10n.allPurchasedDone,
+                                    celebrate: _shouldCelebrateCompletion &&
+                                        !viewState.isFiltered,
+                                  ),
+                                ),
+                              )
+                            else
+                              ..._buildGroupedSlivers(
+                                viewState,
+                                avatarLookup,
+                              ),
+
+                            // Zone 2: КУПЛЕНО
+                            if (viewState.purchasedItems.isNotEmpty) ...[
+                              SliverToBoxAdapter(
+                                child: ListZoneHeader(
+                                  title: context.l10n.purchasedSection,
+                                  count: viewState.purchasedItems.length,
+                                  total: viewState.purchasedTotal,
+                                  isPurchasedZone: true,
+                                  onClearPurchased: () => _clearPurchasedItems(
+                                    viewState.purchasedItems,
+                                  ),
+                                ),
+                              ),
+                              SliverPadding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.screenPadding,
+                                ),
+                                sliver: _buildItemsSliver(
+                                  items: viewState.purchasedItems,
+                                  disableImplicitAnimation:
+                                      viewState.searchQuery.trim().isNotEmpty ||
+                                      viewState.purchasedItems.length >
+                                          _animatedListThreshold,
+                                  avatarLookup: avatarLookup,
                                 ),
                               ),
                             ],
-                          ),
-                          if (purchasedTotal > 0)
-                            Flexible(
-                              child: Tooltip(
-                                message:
-                                    '${context.l10n.estimatedTotal}: ${formatCurrencyExact(purchasedTotal, currency: currency)}',
-                                child: Text(
-                                  formatCurrencySmart(
-                                    purchasedTotal,
-                                    currency: currency,
-                                  ),
-                                  style: AppTextStyles.price(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.textTertiary,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+
+                            // Нижний отступ под док быстрого ввода
+                            SliverToBoxAdapter(
+                              child: Builder(
+                                builder: (ctx) => SizedBox(
+                                  height: MediaQuery.paddingOf(ctx).bottom + 110,
                                 ),
                               ),
                             ),
+                          ],
                         ],
                       ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenPadding,
-                    ),
-                    sliver: SliverImplicitlyAnimatedList<ShoppingItem>(
-                      items: purchasedItems,
-                      areItemsTheSame: (a, b) => a.id == b.id,
-                      itemBuilder: (context, animation, item, index) {
-                        final isFirst = index == 0;
-                        final isLast = index == purchasedItems.length - 1;
-                        return _buildItemTransition(
-                          animation,
-                          _buildDismissibleItemTile(
-                            item,
-                            isFirst,
-                            isLast,
-                            currentUser,
-                            familyMembers,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-
-                // Нижний отступ под док быстрого ввода
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: 110),
-                ),
-              ],
-            ],
+              ),
+            ),
           ),
-                    );
-                  },
-                ),
         ),
-      ),
-    ),
-  ),
 
-        // Умный док быстрого ввода в стиле Notion
-        SmartActionDock(
-          controller: _inlineAddController,
-          focusNode: _inlineAddFocusNode,
-          hasInlineText: _hasInlineText,
-          isInlineAddFocused: _isInlineAddFocused,
-          quickQuantity: _quickQuantity,
-          quickStoreName: effectiveQuickStoreName,
-          quickTag: effectiveQuickTag,
-          onQuantityChanged: (qty) => setState(() => _quickQuantity = qty),
-          onStoreChanged: (store) => setState(() => _quickStoreName = store),
-          onTagChanged: (tag) => setState(() => _quickTag = tag),
-          onResetAll: _resetQuickAdd,
-          onQuickAdd: _quickAddText,
-          onOpenFullForm: () => _addItem(
-            mode: ItemInputMode.manual,
-            initialName: _hasInlineText ? _inlineAddController.text : null,
-          ),
+        // Умный док быстрого ввода в стиле Notion (изолирован от ребилда списка)
+        ListenableBuilder(
+          listenable: _quickAddListenable,
+          builder: (context, _) {
+            return Consumer(
+              builder: (context, dockRef, _) {
+                final storeRenames = dockRef.watch(storeRenamesProvider);
+                final allStores = dockRef.watch(allStoresProvider);
+                final tagsMap = dockRef.watch(tagsByIdProvider);
+                final quickTag = _quickTagNotifier.value;
+                final quickStoreName = _quickStoreNameNotifier.value;
+                final effectiveQuickTag =
+                    quickTag != null ? (tagsMap[quickTag.id] ?? quickTag) : null;
+                final effectiveQuickStoreName =
+                    (quickStoreName != null && quickStoreName.isNotEmpty)
+                        ? resolveSyncedStoreKey(
+                            quickStoreName,
+                            storeRenames,
+                            allStores,
+                          )
+                        : quickStoreName;
+                final hasInlineText = _hasInlineTextNotifier.value;
+
+                return SmartActionDock(
+                  contentKey: _dockContentKey,
+                  controller: _inlineAddController,
+                  focusNode: _inlineAddFocusNode,
+                  hasInlineText: hasInlineText,
+                  isInlineAddFocused: _isInlineAddFocusedNotifier.value,
+                  quickQuantity: _quickQuantityNotifier.value,
+                  quickStoreName: effectiveQuickStoreName,
+                  quickTag: effectiveQuickTag,
+                  onQuantityChanged: (qty) =>
+                      _quickQuantityNotifier.value = qty,
+                  onStoreChanged: (store) =>
+                      _quickStoreNameNotifier.value = store,
+                  onTagChanged: (tag) => _quickTagNotifier.value = tag,
+                  onResetAll: _resetQuickAdd,
+                  onQuickAdd: _quickAddText,
+                  onOpenFullForm: () => _addItem(
+                    mode: ItemInputMode.manual,
+                    initialName:
+                        hasInlineText ? _inlineAddController.text : null,
+                  ),
+                  onOpenVoice: widget.showQuickVoiceAndScan
+                      ? () => _addItem(mode: ItemInputMode.voice)
+                      : null,
+                  onOpenScanner: widget.showQuickVoiceAndScan
+                      ? () => _addItem(mode: ItemInputMode.scan)
+                      : null,
+                );
+              },
+            );
+          },
         ),
       ],
     );

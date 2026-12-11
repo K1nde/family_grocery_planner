@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:family_grocery_planner/core/localization/locale_provider.dart';
@@ -29,6 +30,7 @@ import 'package:family_grocery_planner/ui/screens/settings/stores_settings_scree
 import 'package:family_grocery_planner/ui/screens/settings/tags_settings_screen.dart';
 import 'package:family_grocery_planner/ui/screens/settings/widgets/language_picker_sheet.dart';
 import 'package:family_grocery_planner/ui/screens/shopping_list/shopping_list_screen.dart';
+import 'package:family_grocery_planner/ui/screens/shopping_list/single_shopping_list_screen.dart';
 import 'package:family_grocery_planner/ui/screens/shopping_list/widgets/notion_edit_list_dialog.dart';
 import 'package:family_grocery_planner/ui/screens/shopping_list/widgets/shopping_list_sliver_app_bar.dart';
 import 'package:family_grocery_planner/ui/screens/statistics/providers/statistics_providers.dart';
@@ -304,6 +306,12 @@ void main() {
           familyAllItemsStreamProvider.overrideWith(
             (ref, familyId) => Stream.value(const <ShoppingItem>[]),
           ),
+          familyPendingItemsStreamProvider.overrideWith(
+            (ref, familyId) => Stream.value(const <ShoppingItem>[]),
+          ),
+          familyRecentItemsStreamProvider.overrideWith(
+            (ref, familyId) => Stream.value(const <ShoppingItem>[]),
+          ),
           firestoreSyncMetaStreamProvider.overrideWith(
             (ref) => Stream.value(const FirestoreSyncMeta()),
           ),
@@ -324,7 +332,7 @@ void main() {
     }
 
     testWidgets(
-      'renders translucent blurred dock without overflow on compact 360x640 at 1.3x text scale',
+      'renders translucent nav dock without BackdropFilter blur or overflow on compact 360x640 at 1.3x text scale',
       (tester) async {
         tester.view.physicalSize = const Size(360, 640);
         tester.view.devicePixelRatio = 1.0;
@@ -339,10 +347,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.byType(BackdropFilter), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
         expect(
           find.ancestor(
-            of: find.byType(BackdropFilter),
+            of: find.byType(AnimatedPositionedDirectional),
             matching: find.byWidgetPredicate(
               (widget) =>
                   widget is Container &&
@@ -464,6 +472,121 @@ void main() {
           tester.widget<RoundedListIcon>(find.byType(RoundedListIcon)).filled,
           isTrue,
         );
+      },
+    );
+
+    testWidgets(
+      'excludes background tabs from semantics when SingleShoppingListScreen is open',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          final l10n = AppLocalizationsRu();
+          final activeList = ShoppingList(
+            id: 'list_1',
+            familyId: 'fam_1',
+            name: 'На неделю',
+            createdBy: 'user_1',
+            createdAt: DateTime(2026, 1, 1),
+            updatedAt: DateTime(2026, 1, 1),
+          );
+
+          final testRouter = GoRouter(
+            initialLocation: '/shopping-list',
+            routes: [
+              GoRoute(
+                path: '/shopping-list',
+                builder: (context, state) => const ShoppingListScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':listId',
+                    pageBuilder: (context, state) {
+                      final listId = state.pathParameters['listId'] ?? '';
+                      final extra = state.extra is ShoppingList
+                          ? state.extra! as ShoppingList
+                          : null;
+                      return MaterialPage<void>(
+                        key: state.pageKey,
+                        child: ShoppingListDetailRouteScreen(
+                          listId: listId,
+                          initialList: extra,
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          );
+          addTearDown(testRouter.dispose);
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                currentFamilyIdProvider.overrideWithValue('fam_1'),
+                authStateProvider.overrideWith(
+                  (ref) => Stream.value(
+                    const UserProfile(
+                      uid: 'user_1',
+                      email: 'sam@sambag.app',
+                      displayName: 'Сэм',
+                      familyId: 'fam_1',
+                    ),
+                  ),
+                ),
+                currentFamilyProvider.overrideWith(
+                  (ref) => Stream.value(
+                    const Family(
+                      id: 'fam_1',
+                      name: 'Семья',
+                      ownerId: 'user_1',
+                      inviteCode: 'ABC123',
+                      memberIds: ['user_1'],
+                    ),
+                  ),
+                ),
+                familyMembersStreamProvider.overrideWith(
+                  (ref) => Stream.value(const <Map<String, dynamic>>[]),
+                ),
+                shoppingListsStreamProvider.overrideWith(
+                  (ref, familyId) => Stream.value([activeList]),
+                ),
+                familyAllItemsStreamProvider.overrideWith(
+                  (ref, familyId) => Stream.value(const <ShoppingItem>[]),
+                ),
+                familyPendingItemsStreamProvider.overrideWith(
+                  (ref, familyId) => Stream.value(const <ShoppingItem>[]),
+                ),
+                familyRecentItemsStreamProvider.overrideWith(
+                  (ref, familyId) => Stream.value(const <ShoppingItem>[]),
+                ),
+                itemsByListStreamProvider.overrideWith(
+                  (ref, arg) => Stream.value(const <ShoppingItem>[]),
+                ),
+                firestoreSyncMetaStreamProvider.overrideWith(
+                  (ref) => Stream.value(const FirestoreSyncMeta()),
+                ),
+                customStoresProvider.overrideWith(_TestCustomStoresNotifier.new),
+                customTagsProvider.overrideWith(_TestCustomTagsNotifier.new),
+              ],
+              child: MaterialApp.router(
+                routerConfig: testRouter,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                locale: const Locale('ru'),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          testRouter.go('/shopping-list/list_1', extra: activeList);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(SingleShoppingListScreen), findsOneWidget);
+          expect(find.bySemanticsLabel(l10n.tabStats), findsNothing);
+          expect(find.bySemanticsLabel(l10n.tabProfile), findsNothing);
+        } finally {
+          handle.dispose();
+        }
       },
     );
   });
@@ -640,7 +763,7 @@ void main() {
 
         final containerOnlyOnboarding = ProviderContainer(
           overrides: [
-            familyAllItemsStreamProvider('fam_1').overrideWithValue(
+            familyRecentItemsStreamProvider('fam_1').overrideWithValue(
               AsyncData(starterItems),
             ),
           ],
@@ -666,7 +789,7 @@ void main() {
 
         final containerWithReal = ProviderContainer(
           overrides: [
-            familyAllItemsStreamProvider('fam_1').overrideWithValue(
+            familyRecentItemsStreamProvider('fam_1').overrideWithValue(
               AsyncData([...starterItems, realItem]),
             ),
           ],

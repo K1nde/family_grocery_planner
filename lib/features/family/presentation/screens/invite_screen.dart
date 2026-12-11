@@ -9,62 +9,143 @@ import '../../../../core/utils/invite_link_parser.dart';
 import '../../../../core/utils/invite_share_service.dart';
 import '../../../../models/family.dart';
 import '../../../../ui/components/buttons/springy_button.dart';
+import '../../../../ui/components/dialogs/confirm_dialog.dart';
 import '../../../../ui/components/feedback/app_snackbar.dart';
 import '../../../../ui/components/qr/notion_qr_code_view.dart';
-import '../../../../ui/theme/app_colors.dart';
+import '../../../../ui/components/security/screen_privacy_guard.dart';
+import '../../../../ui/theme/app_radius.dart';
 import '../../../../ui/theme/app_scroll_physics.dart';
 import '../../../../ui/theme/app_spacing.dart';
 import '../../../../ui/theme/app_text_styles.dart';
+import '../../../../ui/theme/app_theme.dart';
 
 /// Модальный экран приглашения в семью в стиле Notion (Modal Page Sheet).
 /// Открывается шторкой снизу вверх, как подразделы настроек.
-class InviteScreen extends StatelessWidget {
+class InviteScreen extends StatefulWidget {
   final Family family;
+  final bool canRotateCode;
+  final Future<String> Function()? onRotateCode;
 
-  const InviteScreen({super.key, required this.family});
+  const InviteScreen({
+    super.key,
+    required this.family,
+    this.canRotateCode = false,
+    this.onRotateCode,
+  });
 
-  static Future<void> show(BuildContext context, Family family) {
+  static Future<void> show(
+    BuildContext context,
+    Family family, {
+    bool canRotateCode = false,
+    Future<String> Function()? onRotateCode,
+  }) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
-        builder: (_) => InviteScreen(family: family),
+        builder: (_) => InviteScreen(
+          family: family,
+          canRotateCode: canRotateCode,
+          onRotateCode: onRotateCode,
+        ),
       ),
     );
   }
 
+  @override
+  State<InviteScreen> createState() => _InviteScreenState();
+}
+
+class _InviteScreenState extends State<InviteScreen> {
+  late String _inviteCode;
+  bool _isRotating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _inviteCode = widget.family.inviteCode;
+  }
+
+  @override
+  void didUpdateWidget(covariant InviteScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.family.inviteCode != widget.family.inviteCode) {
+      _inviteCode = widget.family.inviteCode;
+    }
+  }
+
   void _copyCode(BuildContext context) {
     unawaited(HapticFeedback.lightImpact());
-    final code = family.inviteCode;
+    final code = _inviteCode;
     Clipboard.setData(ClipboardData(text: code));
     showAppSnackBar(context, context.l10n.codeCopiedSuccess(code));
   }
 
   Future<void> _shareInvite(BuildContext context) async {
     unawaited(HapticFeedback.selectionClick());
-    final code = family.inviteCode;
-    final link = InviteLinkParser.buildDeepLink(code);
-    final message = context.l10n.shareInviteMessage(family.name, code, link);
+    final code = _inviteCode;
+    final link = InviteLinkParser.buildUniversalLink(code);
+    final message = context.l10n.shareInviteMessage(
+      widget.family.name,
+      code,
+      link,
+    );
     final shared = await InviteShareService.shareText(message);
     if (!shared && context.mounted) {
       showAppSnackBar(context, context.l10n.inviteLinkCopiedSuccess);
     }
   }
 
+  Future<void> _confirmAndRotateCode(BuildContext context) async {
+    final onRotate = widget.onRotateCode;
+    if (_isRotating || onRotate == null) return;
+
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: context.l10n.rotateInviteCodeDialogTitle,
+      message: context.l10n.rotateInviteCodeDialogMessage,
+      confirmLabel: context.l10n.rotateInviteCodeConfirm,
+      cancelLabel: context.l10n.cancel,
+      isDestructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isRotating = true);
+    try {
+      final newCode = await onRotate();
+      if (!mounted) return;
+      setState(() => _inviteCode = newCode);
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnackBar(
+        this.context,
+        this.context.l10n.rotateInviteCodeFailed,
+        isError: true,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isRotating = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final code = family.inviteCode;
+    final colors = AppThemeColors.of(context);
+    final code = _inviteCode;
+    final family = widget.family;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    return ScreenPrivacyGuard(
+      child: Scaffold(
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: colors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
             size: 18,
-            color: AppColors.textPrimary,
+            color: colors.textPrimary,
           ),
           tooltip: context.l10n.closeButton,
           onPressed: () {
@@ -86,12 +167,12 @@ class InviteScreen extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
           child: Divider(
             height: 1,
             thickness: 1,
-            color: AppColors.outlineVariant,
+            color: colors.outlineVariant,
           ),
         ),
       ),
@@ -119,7 +200,7 @@ class InviteScreen extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodySecondary.copyWith(
                           fontSize: 13.5,
-                          color: AppColors.textSecondary,
+                          color: colors.textSecondary,
                           height: 1.4,
                         ),
                       ),
@@ -129,7 +210,7 @@ class InviteScreen extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodySecondary.copyWith(
                           fontSize: 12.5,
-                          color: AppColors.textTertiary,
+                          color: colors.textTertiary,
                         ),
                       ),
 
@@ -138,7 +219,7 @@ class InviteScreen extends StatelessWidget {
                       // QR-код прямо на холсте без лишней внешней обёртки
                       Center(
                         child: NotionQrCodeView(
-                          data: InviteLinkParser.buildDeepLink(code),
+                          data: InviteLinkParser.buildUniversalLink(code),
                           size: 176,
                         ),
                       ),
@@ -153,25 +234,25 @@ class InviteScreen extends StatelessWidget {
                           style: AppTextStyles.labelSmall.copyWith(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.textSecondary,
+                            color: colors.textSecondary,
                             letterSpacing: 0.5,
                           ),
                         ),
                       ),
                       Material(
-                        color: AppColors.surface,
+                        color: colors.surface,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: const BorderSide(
-                            color: AppColors.outlineVariant,
+                          borderRadius: AppRadius.mediumBorder,
+                          side: BorderSide(
+                            color: colors.outlineVariant,
                             width: 1.0,
                           ),
                         ),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppRadius.mediumBorder,
                           splashColor: Colors.transparent,
                           highlightColor:
-                              AppColors.outlineVariant.withValues(alpha: 0.15),
+                              colors.outlineVariant.withValues(alpha: 0.15),
                           onTap: () => _copyCode(context),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
@@ -184,13 +265,13 @@ class InviteScreen extends StatelessWidget {
                                   width: 30,
                                   height: 30,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF4F0F7),
-                                    borderRadius: BorderRadius.circular(7),
+                                    color: colors.notionPurpleBg,
+                                    borderRadius: AppRadius.smallBorder,
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.tag_rounded,
                                     size: 16,
-                                    color: Color(0xFF9065B0),
+                                    color: colors.notionPurple,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -201,17 +282,17 @@ class InviteScreen extends StatelessWidget {
                                       fontSize: 17,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 3.5,
-                                      color: AppColors.textPrimary,
+                                      color: colors.textPrimary,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                const Icon(
+                                Icon(
                                   Icons.copy_rounded,
                                   size: 16,
-                                  color: AppColors.textSecondary,
+                                  color: colors.textSecondary,
                                 ),
                               ],
                             ),
@@ -232,24 +313,24 @@ class InviteScreen extends StatelessWidget {
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.textPrimary,
-                            borderRadius: BorderRadius.circular(8),
+                            color: colors.textPrimary,
+                            borderRadius: AppRadius.smallBorder,
                           ),
                           child: Center(
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.ios_share_rounded,
                                   size: 16,
-                                  color: Colors.white,
+                                  color: colors.surface,
                                 ),
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: Text(
                                     context.l10n.shareInviteLinkButton,
                                     style: AppTextStyles.authButtonLabel.copyWith(
-                                      color: Colors.white,
+                                      color: colors.surface,
                                       fontWeight: FontWeight.w600,
                                       fontSize: 14.5,
                                     ),
@@ -262,6 +343,67 @@ class InviteScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+
+                      if (widget.canRotateCode && widget.onRotateCode != null) ...[
+                        const SizedBox(height: 10),
+                        SpringyButton(
+                          scaleDown: 0.97,
+                          onTap: _isRotating
+                              ? null
+                              : () => _confirmAndRotateCode(context),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              borderRadius: AppRadius.smallBorder,
+                              border: Border.all(
+                                color: colors.outlineVariant,
+                                width: 1.0,
+                              ),
+                            ),
+                            child: Center(
+                              child: _isRotating
+                                  ? SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: colors.textSecondary,
+                                      ),
+                                    )
+                                  : Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.refresh_rounded,
+                                          size: 16,
+                                          color: colors.textSecondary,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            context.l10n.rotateInviteCodeButton,
+                                            style: AppTextStyles.bodySecondary
+                                                .copyWith(
+                                              color: colors.textPrimary,
+                                              fontWeight: FontWeight.w500,
+                                              fontSize: 13.5,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -269,6 +411,7 @@ class InviteScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

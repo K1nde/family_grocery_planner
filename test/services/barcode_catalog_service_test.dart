@@ -1,14 +1,30 @@
 import 'dart:convert';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:family_grocery_planner/features/items/services/barcode_catalog_service.dart';
+import 'package:family_grocery_planner/features/items/services/barcode_local_cache.dart';
 import 'package:family_grocery_planner/features/items/services/kroger_product_service.dart';
 import 'package:family_grocery_planner/features/items/services/open_food_facts_service.dart';
 import 'package:family_grocery_planner/features/items/services/walmart_product_service.dart';
 import 'package:family_grocery_planner/ui/components/fields/store_selector.dart';
 
 void main() {
+  setUpAll(() {
+    FakeFirebaseFirestore();
+  });
+
+  setUp(() {
+    BarcodeCatalogService.clearMemoryCacheForTesting();
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  tearDown(() {
+    BarcodeCatalogService.clearMemoryCacheForTesting();
+  });
   group('BarcodeProductInfo Model Tests', () {
     test('roundtrip serialization toMap and fromMap', () {
       const original = BarcodeProductInfo(
@@ -95,6 +111,26 @@ void main() {
       expect(info, isNotNull);
       expect(info!.name.contains('Milka'), isTrue);
       expect(info.source, 'Open Food Facts');
+    });
+
+    test('отдаёт приоритет уменьшенной миниатюре image_front_small_url вместо полноразмерной image_url', () async {
+      final mockClient = MockClient((request) async {
+        final jsonBody = jsonEncode({
+          'status': 1,
+          'product': {
+            'product_name': 'Oat Milk',
+            'image_url': 'https://images.openfoodfacts.org/oat_full.jpg',
+            'image_front_small_url': 'https://images.openfoodfacts.org/oat_400.jpg',
+          },
+        });
+        return http.Response(jsonBody, 200, headers: {'content-type': 'application/json'});
+      });
+
+      final service = OpenFoodFactsService(client: mockClient);
+      final info = await service.lookup('7622210449283');
+
+      expect(info, isNotNull);
+      expect(info!.imageUrl, 'https://images.openfoodfacts.org/oat_400.jpg');
     });
 
     test('возвращает null если товар не найден (status = 0 или 404)', () async {
@@ -308,5 +344,243 @@ void main() {
       expect(product.brand, 'Private Selection');
       expect(product.suggestedStore, StoreType.kroger);
     });
+
+    test('повторяет временные сбои 503/429 и FirebaseFunctionsException unavailable', () async {
+      var offCalls = 0;
+      final offClient = MockClient((_) async {
+        offCalls++;
+        if (offCalls == 1) {
+          return http.Response('Service Unavailable', 503);
+        }
+        return http.Response(
+          jsonEncode({
+            'status': 1,
+            'product': {'product_name': 'Retry Yogurt'},
+          }),
+          200,
+        );
+      });
+      final offInfo = await OpenFoodFactsService(
+        client: offClient,
+        sleep: (_) async {},
+      ).lookup('555555555555', expandVariants: false);
+      expect(offCalls, 2);
+      expect(offInfo?.name, 'Retry Yogurt');
+
+      var walmartCalls = 0;
+      final walmartClient = MockClient((_) async {
+        walmartCalls++;
+        if (walmartCalls == 1) {
+          return http.Response('Too Many Requests', 429);
+        }
+        return http.Response(
+          jsonEncode({
+            'items': [
+              {'title': 'Great Value Oats'},
+            ],
+          }),
+          200,
+        );
+      });
+      final walmartInfo = await WalmartProductService(
+        client: walmartClient,
+        isCloudAvailable: () => false,
+        sleep: (_) async {},
+      ).lookup('666666666666');
+      expect(walmartCalls, 2);
+      expect(walmartInfo?.name, 'Great Value Oats');
+
+      var krogerCloudCalls = 0;
+      final krogerInfo = await KrogerProductService(
+        client: MockClient((_) async => http.Response('{}', 404)),
+        isCloudAvailable: () => true,
+        sleep: (_) async {},
+        cloudCaller: (_, _) async {
+          krogerCloudCalls++;
+          if (krogerCloudCalls == 1) {
+            throw FirebaseFunctionsException(
+              message: 'Temporary unavailable',
+              code: 'unavailable',
+            );
+          }
+          return {
+            'product': {
+              'barcode': '777777777777',
+              'name': 'Simple Truth Almonds',
+              'suggestedStore': 'kroger',
+              'source': 'Kroger API',
+            },
+          };
+        },
+      ).lookup('777777777777');
+      expect(krogerCloudCalls, 2);
+      expect(krogerInfo?.name, 'Simple Truth Almonds');
+    });
+
+    test('кэширует результаты на устройстве и в Firestore и работает офлайн после перезапуска', () async {
+      final fakeFirestore = FakeFirebaseFirestore();
+      var onlineCalls = 0;
+      final onlineClient = MockClient((_) async {
+        onlineCalls++;
+        return http.Response(
+          jsonEncode({
+            'status': 1,
+            'product': {
+              'product_name': 'Greek Yogurt',
+              'brands': 'Chobani',
+            },
+          }),
+          200,
+        );
+      });
+
+      final localCache = BarcodeLocalCache();
+      final onlineService = BarcodeCatalogService(
+        openFoodFactsService: OpenFoodFactsService(
+          client: onlineClient,
+          sleep: (_) async {},
+        ),
+        walmartProductService: WalmartProductService(
+          client: MockClient((_) async => http.Response('{}', 404)),
+          isCloudAvailable: () => false,
+          sleep: (_) async {},
+        ),
+        krogerProductService: KrogerProductService(
+          client: MockClient((_) async => http.Response('{}', 404)),
+          isCloudAvailable: () => false,
+          sleep: (_) async {},
+        ),
+        localCache: localCache,
+      );
+
+      final first = await onlineService.lookupOnline(
+        '888888888888',
+        firestore: fakeFirestore,
+        familyId: 'fam_offline',
+      );
+      expect(first, isNotNull);
+      expect(first!.name, contains('Greek Yogurt'));
+      expect(onlineCalls, 1);
+
+      // Wait briefly for fire-and-forget Firestore write to settle.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      final firestoreSnap = await fakeFirestore
+          .collection('families')
+          .doc('fam_offline')
+          .collection('barcode_cache')
+          .doc('888888888888')
+          .get();
+      expect(firestoreSnap.exists, isTrue);
+
+      // Simulate restart + offline HTTP failure.
+      BarcodeCatalogService.clearMemoryCacheForTesting();
+      var offlineHttpCalls = 0;
+      final offlineService = BarcodeCatalogService(
+        openFoodFactsService: OpenFoodFactsService(
+          client: MockClient((_) async {
+            offlineHttpCalls++;
+            return http.Response('offline', 503);
+          }),
+          sleep: (_) async {},
+        ),
+        walmartProductService: WalmartProductService(
+          client: MockClient((_) async {
+            offlineHttpCalls++;
+            return http.Response('offline', 503);
+          }),
+          isCloudAvailable: () => false,
+          sleep: (_) async {},
+        ),
+        krogerProductService: KrogerProductService(
+          client: MockClient((_) async {
+            offlineHttpCalls++;
+            return http.Response('offline', 503);
+          }),
+          isCloudAvailable: () => false,
+          sleep: (_) async {},
+        ),
+        localCache: BarcodeLocalCache(),
+      );
+
+      final fromLocal = await offlineService.lookupOnline('888888888888');
+      expect(fromLocal, isNotNull);
+      expect(fromLocal!.name, contains('Greek Yogurt'));
+      expect(offlineHttpCalls, 0);
+
+      // Clear both memory & local caches to verify Firestore family cache fallback.
+      BarcodeCatalogService.clearMemoryCacheForTesting();
+      await BarcodeLocalCache().clear();
+      final fromFirestore = await offlineService.lookupOnline(
+        '888888888888',
+        firestore: fakeFirestore,
+        familyId: 'fam_offline',
+      );
+      expect(fromFirestore, isNotNull);
+      expect(fromFirestore!.name, contains('Greek Yogurt'));
+      expect(offlineHttpCalls, 0);
+    });
+
+    test(
+      'запрашивает api.upcitemdb.com не более одного раза на код без дубля из KrogerProductService',
+      () async {
+        var upcDbCalls = 0;
+        final sharedClient = MockClient((request) async {
+          if (request.url.host == 'api.upcitemdb.com') {
+            upcDbCalls++;
+            return http.Response(
+              jsonEncode({
+                'code': 'OK',
+                'items': [
+                  {
+                    'title': 'Simple Truth Organic Oat Milk',
+                    'brand': 'Simple Truth',
+                    'category': 'Dairy',
+                    'offers': [
+                      {
+                        'merchant': 'Kroger.com',
+                        'domain': 'kroger.com',
+                        'price': 4.29,
+                      },
+                    ],
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response('{"status": 0}', 404);
+        });
+
+        final service = BarcodeCatalogService(
+          openFoodFactsService: OpenFoodFactsService(
+            client: MockClient((_) async => http.Response('{"status": 0}', 404)),
+            sleep: (_) async {},
+          ),
+          walmartProductService: WalmartProductService(
+            client: sharedClient,
+            isCloudAvailable: () => false,
+            sleep: (_) async {},
+          ),
+          krogerProductService: KrogerProductService(
+            client: sharedClient,
+            isCloudAvailable: () => false,
+            sleep: (_) async {},
+          ),
+        );
+
+        final found = await service.lookupOnline(
+          '011110417004',
+          preferredStore: StoreType.kroger,
+        );
+
+        expect(upcDbCalls, 1);
+        expect(found, isNotNull);
+        expect(found!.name, 'Simple Truth Organic Oat Milk');
+        expect(found.suggestedStore, StoreType.kroger);
+        expect(found.source, 'Kroger');
+        expect(found.estimatedPrice, 4.29);
+      },
+    );
   });
 }

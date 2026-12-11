@@ -9,7 +9,6 @@ import 'package:family_grocery_planner/ui/theme/app_theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 Widget _wrapTestApp(Widget child) {
   return MaterialApp(
@@ -28,10 +27,6 @@ Widget _wrapTestApp(Widget child) {
 }
 
 void main() {
-  setUpAll(() {
-    GoogleFonts.config.allowRuntimeFetching = false;
-  });
-
   group('AppControlStates unit resolution', () {
     test('enforces loading > disabled > error > pressed > hovered > focused > normal priority',
         () {

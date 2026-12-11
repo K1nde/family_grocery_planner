@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/localization/app_localizations_ext.dart';
 import '../../../components/feedback/app_snackbar.dart';
 import '../../../theme/app_avatars.dart';
-import '../../../theme/app_colors.dart';
+import '../../../theme/app_radius.dart';
+import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/app_theme.dart';
 import '../controllers/settings_controller.dart';
 
 /// Плавающее модальное окно выбора аватара профиля в стиле Notion.
@@ -17,38 +19,42 @@ void showAvatarPickerSheet(
   showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'AvatarPickerModal',
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.black.withValues(alpha: 0.25),
     transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (dialogCtx, anim1, anim2) {
+      final dialogColors = AppThemeColors.of(dialogCtx);
       return Center(
         child: Material(
           color: Colors.transparent,
           child: Container(
-            width: MediaQuery.of(dialogCtx).size.width * 0.88,
+            width: MediaQuery.sizeOf(dialogCtx).width * 0.88,
             constraints: BoxConstraints(
               maxWidth: 350,
-              maxHeight: MediaQuery.of(dialogCtx).size.height * 0.85,
+              maxHeight: MediaQuery.sizeOf(dialogCtx).height * 0.85,
             ),
             decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
+              color: dialogColors.surface,
+              borderRadius: AppRadius.mediumBorder,
               border: Border.all(
-                color: AppColors.outlineVariant,
+                color: dialogColors.outlineVariant,
                 width: 1.0,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.10),
+                  color: Colors.black
+                      .withValues(alpha: dialogColors.isDark ? 0.36 : 0.10),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
               ],
             ),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: ListenableBuilder(
               listenable: controller,
               builder: (context, _) {
+                final colors = AppThemeColors.of(context);
+                final brightness = Theme.of(context).brightness;
                 return SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -57,75 +63,79 @@ void showAvatarPickerSheet(
                     // Заголовок и кнопка назад
                     Row(
                       children: [
-                        InkWell(
+                        IconButton(
+                          tooltip: context.l10n.backButtonTooltip,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
                           splashColor: Colors.transparent,
                           highlightColor: Colors.transparent,
-                          borderRadius: BorderRadius.circular(6),
-                          onTap: () => Navigator.of(dialogCtx).pop(),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: 4,
-                              horizontal: 2,
-                            ),
-                            child: Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              size: 18,
-                              color: AppColors.textPrimary,
-                            ),
+                          onPressed: () => Navigator.of(dialogCtx).pop(),
+                          icon: Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 18,
+                            color: colors.textPrimary,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
                             context.l10n.changeProfilePhoto,
                             style: AppTextStyles.titleMedium.copyWith(
                               fontWeight: FontWeight.w700,
                               fontSize: 15.5,
-                              color: AppColors.textPrimary,
+                              color: colors.textPrimary,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppSpacing.md + 2),
 
                     // Кнопка «Выбрать из галереи» в стиле Notion
                     InkWell(
                       splashColor: Colors.transparent,
                       highlightColor:
-                          AppColors.outlineVariant.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
+                          colors.outlineVariant.withValues(alpha: 0.15),
+                      borderRadius: AppRadius.smallBorder,
                       onTap: () {
                         final errorMsg = context.l10n.uploadImageFailed;
                         Navigator.of(dialogCtx).pop();
                         controller.pickImageFromGallery(
+                          userId: userId,
                           errorText: errorMsg,
                           onError: (message) {
                             if (parentContext.mounted) {
-                              showAppSnackBar(parentContext, message);
+                              showAppSnackBar(
+                                parentContext,
+                                message,
+                                isError: true,
+                              );
                             }
                           },
                         );
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
+                          horizontal: AppSpacing.md,
                           vertical: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.background,
-                          borderRadius: BorderRadius.circular(8),
+                          color: colors.background,
+                          borderRadius: AppRadius.smallBorder,
                           border: Border.all(
-                            color: AppColors.outlineVariant,
+                            color: colors.outlineVariant,
                             width: 1.0,
                           ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.photo_library_outlined,
                               size: 18,
-                              color: AppColors.primaryAccent,
+                              color: colors.primaryAccent,
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -134,27 +144,27 @@ void showAvatarPickerSheet(
                                 style: AppTextStyles.bodyPrimary.copyWith(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13,
-                                  color: AppColors.textPrimary,
+                                  color: colors.textPrimary,
                                 ),
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               Icons.chevron_right,
                               size: 18,
-                              color: AppColors.textTertiary,
+                              color: colors.textTertiary,
                             ),
                           ],
                         ),
                       ),
                     ),
 
-                    const SizedBox(height: 14),
-                    const Divider(
+                    const SizedBox(height: AppSpacing.md + 2),
+                    Divider(
                       height: 1,
                       thickness: 1,
-                      color: AppColors.outlineVariant,
+                      color: colors.outlineVariant,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
 
                     // Сетка пресетных аватаров в стиле Notion
                     Text(
@@ -162,7 +172,7 @@ void showAvatarPickerSheet(
                       style: AppTextStyles.labelSmall.copyWith(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary,
+                        color: colors.textSecondary,
                         letterSpacing: 0.3,
                       ),
                     ),
@@ -187,43 +197,62 @@ void showAvatarPickerSheet(
                           itemBuilder: (context, index) {
                             final isSelected =
                                 controller.customAvatarFile == null &&
+                                (controller.customAvatarUrl == null ||
+                                    controller.customAvatarUrl!.isEmpty) &&
                                 controller.selectedPresetAvatar == index;
-                            final avatarColor = AppAvatars.getAvatarColor(index);
-                            final avatarBg =
-                                AppAvatars.getAvatarBackgroundColor(index);
-                            return InkWell(
-                              splashColor: Colors.transparent,
-                              highlightColor: Colors.transparent,
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () {
-                                final errorMsg =
-                                    context.l10n.profileUpdateFailed;
-                                controller.selectPresetAvatar(
-                                  index,
-                                  userId: userId,
-                                  onError: () {
-                                    if (parentContext.mounted) {
-                                      showAppSnackBar(parentContext, errorMsg);
-                                    }
-                                  },
-                                );
-                                Navigator.of(dialogCtx).pop();
-                              },
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: avatarBg,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? avatarColor
-                                        : avatarColor.withValues(alpha: 0.22),
-                                    width: isSelected ? 1.8 : 0.9,
+                            final avatarColor = AppAvatars.getAvatarColor(
+                              index,
+                              brightness: brightness,
+                            );
+                            final avatarBg = AppAvatars.getAvatarBackgroundColor(
+                              index,
+                              brightness: brightness,
+                            );
+                            return Semantics(
+                              button: true,
+                              selected: isSelected,
+                              label: context.l10n.avatarOptionSemantics(
+                                index + 1,
+                              ),
+                              excludeSemantics: true,
+                              child: InkWell(
+                                splashColor: Colors.transparent,
+                                highlightColor: Colors.transparent,
+                                borderRadius: AppRadius.buttonBorder,
+                                onTap: () {
+                                  final errorMsg =
+                                      context.l10n.profileUpdateFailed;
+                                  controller.selectPresetAvatar(
+                                    index,
+                                    userId: userId,
+                                    onError: () {
+                                      if (parentContext.mounted) {
+                                        showAppSnackBar(
+                                          parentContext,
+                                          errorMsg,
+                                          isError: true,
+                                        );
+                                      }
+                                    },
+                                  );
+                                  Navigator.of(dialogCtx).pop();
+                                },
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: avatarBg,
+                                    borderRadius: AppRadius.buttonBorder,
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? avatarColor
+                                          : avatarColor.withValues(alpha: 0.22),
+                                      width: isSelected ? 1.8 : 0.9,
+                                    ),
                                   ),
-                                ),
-                                child: Center(
-                                  child: AppAvatarGlyph(
-                                    avatarIndex: index,
-                                    size: 42,
+                                  child: Center(
+                                    child: AppAvatarGlyph(
+                                      avatarIndex: index,
+                                      size: 42,
+                                    ),
                                   ),
                                 ),
                               ),

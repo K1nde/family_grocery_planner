@@ -4,8 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../theme/app_colors.dart';
+import '../../theme/app_radius.dart';
+import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/app_theme.dart';
 
 /// Элемент выпадающего меню в стиле Notion.
 class NotionDropdownMenuItem<T> {
@@ -71,11 +73,12 @@ class NotionDropdownMenu<T> extends StatelessWidget {
   }
 
   Widget _buildRow(BuildContext context, NotionDropdownMenuItem<T> item) {
+    final colors = AppThemeColors.of(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
         splashColor: Colors.transparent,
-        highlightColor: AppColors.outlineVariant.withValues(alpha: 0.15),
+        highlightColor: colors.outlineVariant.withValues(alpha: 0.15),
         onTap: () {
           HapticFeedback.selectionClick();
           final scope = _NotionPopoverScope.maybeOf(context);
@@ -87,21 +90,21 @@ class NotionDropdownMenu<T> extends StatelessWidget {
           onSelected(item.value);
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 9),
           child: Row(
             children: [
               if (item.leading != null) ...[
                 item.leading!,
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
               ] else if (item.icon != null) ...[
                 Icon(
                   item.icon,
                   size: 15,
                   color: item.isSelected
-                      ? AppColors.primary
-                      : AppColors.textSecondary,
+                      ? colors.primaryAccent
+                      : colors.textSecondary,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
               ],
               Expanded(
                 child: Text(
@@ -111,8 +114,8 @@ class NotionDropdownMenu<T> extends StatelessWidget {
                     fontWeight:
                         item.isSelected ? FontWeight.w600 : FontWeight.w400,
                     color: item.isSelected
-                        ? AppColors.primary
-                        : AppColors.textPrimary,
+                        ? colors.primaryAccent
+                        : colors.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -124,17 +127,17 @@ class NotionDropdownMenu<T> extends StatelessWidget {
                   '(${item.count})',
                   style: AppTextStyles.bodySecondary.copyWith(
                     fontSize: 11.5,
-                    color: AppColors.textTertiary,
+                    color: colors.textTertiary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
               if (item.isSelected) ...[
-                const SizedBox(width: 8),
-                const Icon(
+                const SizedBox(width: AppSpacing.sm),
+                Icon(
                   Icons.check_rounded,
                   size: 16,
-                  color: AppColors.primary,
+                  color: colors.primaryAccent,
                 ),
               ],
             ],
@@ -156,7 +159,7 @@ Future<T?> showNotionAnchoredPopover<T>({
   required WidgetBuilder builder,
   double width = 220.0,
   double? maxHeight,
-  String barrierLabel = 'Popover',
+  String? barrierLabel,
 }) {
   final overlayState = Overlay.maybeOf(context, rootOverlay: true);
   final renderBox =
@@ -202,6 +205,7 @@ Future<T?> showNotionAnchoredPopover<T>({
         barrierColor: Colors.transparent,
         onDismiss: removeEntry,
         contentBuilder: (contentCtx, overlayMaxHeight) {
+          final colors = AppThemeColors.of(contentCtx);
           final effectiveMaxHeight = maxHeight != null
               ? math.min(maxHeight, overlayMaxHeight)
               : overlayMaxHeight;
@@ -212,15 +216,16 @@ Future<T?> showNotionAnchoredPopover<T>({
               child: Container(
                 constraints: BoxConstraints(maxHeight: effectiveMaxHeight),
                 decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(10),
+                  color: colors.surface,
+                  borderRadius: AppRadius.buttonBorder,
                   border: Border.all(
-                    color: AppColors.outlineVariant,
+                    color: colors.outlineVariant,
                     width: 1.0,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
+                      color: Colors.black
+                          .withValues(alpha: colors.isDark ? 0.36 : 0.12),
                       blurRadius: 18,
                       offset: const Offset(0, 6),
                     ),
@@ -241,7 +246,8 @@ Future<T?> showNotionAnchoredPopover<T>({
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: barrierLabel,
+    barrierLabel:
+        barrierLabel ?? MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 140),
     transitionBuilder: (ctx, anim1, anim2, child) {
@@ -268,6 +274,7 @@ Future<T?> showNotionAnchoredPopover<T>({
       final effectiveMaxHeight =
           maxHeight ?? math.max(160.0, screenHeight - top - 32.0);
 
+      final colors = AppThemeColors.of(ctx);
       return Stack(
         children: [
           Positioned.fill(
@@ -285,15 +292,16 @@ Future<T?> showNotionAnchoredPopover<T>({
               child: Container(
                 constraints: BoxConstraints(maxHeight: effectiveMaxHeight),
                 decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(10),
+                  color: colors.surface,
+                  borderRadius: AppRadius.buttonBorder,
                   border: Border.all(
-                    color: AppColors.outlineVariant,
+                    color: colors.outlineVariant,
                     width: 1.0,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
+                      color: Colors.black
+                          .withValues(alpha: colors.isDark ? 0.36 : 0.12),
                       blurRadius: 18,
                       offset: const Offset(0, 6),
                     ),
@@ -318,7 +326,7 @@ Future<T?> showNotionDropdownPopover<T>({
   required ValueChanged<T> onSelected,
   double width = 200.0,
   double? maxHeight,
-  String barrierLabel = 'Menu',
+  String? barrierLabel,
 }) {
   return showNotionAnchoredPopover<T>(
     context: context,
@@ -542,37 +550,45 @@ class _NotionAnchoredOverlayWidgetState
       bottom = null;
     }
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) dismiss();
-      },
-      child: Stack(
-        children: [
-          // Барьер кликов мимо поповера
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: dismiss,
-              child: Container(color: widget.barrierColor),
-            ),
-          ),
-          // Карточка поповера (Positioned теперь непосредственный ребенок Stack)
-          Positioned(
-            left: left,
-            top: top,
-            bottom: bottom,
-            width: popoverWidth,
-            child: FadeTransition(
-              opacity: _fadeAnimation,
-              child: ScaleTransition(
-                alignment: scaleAlignment,
-                scale: _scaleAnimation,
-                child: widget.contentBuilder(context, maxHeight),
+    return Semantics(
+      scopesRoute: true,
+      explicitChildNodes: true,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) dismiss();
+        },
+        child: Stack(
+          children: [
+            // Барьер кликов мимо поповера
+            Positioned.fill(
+              child: Semantics(
+                button: true,
+                label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: dismiss,
+                  child: Container(color: widget.barrierColor),
+                ),
               ),
             ),
-          ),
-        ],
+            // Карточка поповера (Positioned теперь непосредственный ребенок Stack)
+            Positioned(
+              left: left,
+              top: top,
+              bottom: bottom,
+              width: popoverWidth,
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: ScaleTransition(
+                  alignment: scaleAlignment,
+                  scale: _scaleAnimation,
+                  child: widget.contentBuilder(context, maxHeight),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
